@@ -299,7 +299,7 @@ const cs = {
   timersHint: 'Klikni, jakmile si ve hře odměnu vyzvedneš. Odpočet běží od té chvíle, i když stránku zavřeš.',
   timers: {
     meat: { name: 'Maso od Sida', detail: 'Sid v Aquayamě, 10 návnad maso', every: 'přesně 10 dní od vyzvednutí' },
-    bob: { name: 'Bob', detail: 'Rio Tropical u ohniště v táboře, minihra až o 10 mincí', every: 'každých 7 dní, nový den o půlnoci UTC' },
+    bob: { name: 'Bob', detail: 'Rio Tropical u ohniště v táboře, minihra až o 10 mincí', every: 'přesně 7 dní od vyzvednutí' },
     factory: { name: 'Továrna na nábytek', every: 'každé 2 dny' },
   } as Record<TimerId, TimerText>,
   timerIdle: 'Zatím nespuštěno',
@@ -644,7 +644,7 @@ const en: Strings = {
   timersHint: 'Click as soon as you collect the reward in the game. The countdown runs from then on, even with this page closed.',
   timers: {
     meat: { name: 'Meat from Sid', detail: 'Sid in Aquayama, 10 meat baits', every: 'exactly 10 days after collecting' },
-    bob: { name: 'Bob', detail: 'Rio Tropical by the camp bonfire, minigame for up to 10 coins', every: 'every 7 days, new day at midnight UTC' },
+    bob: { name: 'Bob', detail: 'Rio Tropical by the camp bonfire, minigame for up to 10 coins', every: 'exactly 7 days after collecting' },
     factory: { name: 'Furniture factory', every: 'every 2 days' },
   },
   timerIdle: 'Not started yet',
