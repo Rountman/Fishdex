@@ -22,6 +22,13 @@ describe('canCatch', () => {
     expect(canCatch(club, progress({}))).toBe(false);
     expect(canCatch(club, progress({ [club.id]: { caught: false, caughtGlowing: false, unlocked: true } }))).toBe(true);
   });
+  it('needs a Lucky Raft fish unlocked, unless it bites elsewhere too', () => {
+    const raft = FISH.find(f => f.areas.length === 1 && f.areas[0] === 'lucky-raft')!;
+    expect(canCatch(raft, progress({}))).toBe(false);
+    expect(canCatch(raft, progress({ [raft.id]: { caught: false, caughtGlowing: false, unlocked: true } }))).toBe(true);
+    const barracuda = FISH.find(f => f.areas.includes('lucky-raft') && f.areas.length > 1)!;
+    expect(canCatch(barracuda, progress({}))).toBe(true);
+  });
 });
 
 describe('area list in the URL', () => {

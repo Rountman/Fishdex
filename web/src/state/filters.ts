@@ -1,6 +1,6 @@
 // Filter state, its URL form (shareable links) and how it applies to the fish list.
 import { AREAS } from '../data';
-import type { Fish, Schedule } from '../data/types';
+import { isUnlockArea, type Fish, type Schedule } from '../data/types';
 import { BAITS, SPOTS, type Bait, type Spot } from '../i18n/dictionaries';
 import type { FishProgress, Progress } from '../progress/schema';
 import { matches, type SearchIndex } from './search';
@@ -38,7 +38,7 @@ export type Filters = {
   bait: ReadonlySet<Bait>;      // empty = any; otherwise fish takes at least one
   status: Status;
   bred: Bred;                   // only applies while area = backyard
-  unlocked: Bred;               // "Odemčeno: mám / nemám", only applies while area = club
+  unlocked: Bred;               // "Odemčeno: mám / nemám", only applies while area = club or Lucky Raft
   breeder: number | null;       // Chovatelé entry no.: only that player's backyard fish (area = backyard)
   hour: number | null;          // 0–23: catchable during that hour
   month: number | null;         // 1–12: in season during that month
@@ -74,7 +74,7 @@ export function parseFilters(params: URLSearchParams, areaIds: ReadonlySet<strin
     bait: new Set((params.get('bait') ?? '').split(',').filter((b): b is Bait => b in BAITS)),
     status: STATUSES.includes(status) ? status : 'all',
     bred: area === 'backyard' && (bred === 'yes' || bred === 'no') ? bred : '',
-    unlocked: area === 'club' && (unl === 'yes' || unl === 'no') ? unl : '',
+    unlocked: isUnlockArea(area) && (unl === 'yes' || unl === 'no') ? unl : '',
     breeder: area === 'backyard' ? int(params.get('breeder'), 1, 999999999) : null,
     hour: int(params.get('hour'), 0, 23),
     month: int(params.get('month'), 1, 12),
@@ -94,7 +94,7 @@ export function serializeFilters(f: Filters): Record<string, string | null> {
     bait: f.bait.size ? [...f.bait].join(',') : null,
     status: f.status === 'all' ? null : f.status,
     bred: f.area === 'backyard' && f.bred ? f.bred : null,
-    unl: f.area === 'club' && f.unlocked ? f.unlocked : null,
+    unl: isUnlockArea(f.area) && f.unlocked ? f.unlocked : null,
     breeder: f.area === 'backyard' && f.breeder !== null ? String(f.breeder) : null,
     hour: f.hour === null ? null : String(f.hour),
     month: f.month === null ? null : String(f.month),
@@ -176,8 +176,8 @@ function predicate(f: Filters, progress: Progress, index: SearchIndex, skip?: Fa
       if (spot && f.spotOnly && !onlyAtSpot(x, spot.area)) return false;
       if (f.area === 'backyard' && f.bred === 'yes' && !s.bred) return false;
       if (f.area === 'backyard' && f.bred === 'no' && s.bred) return false;
-      if (f.area === 'club' && f.unlocked === 'yes' && !s.unlocked) return false;
-      if (f.area === 'club' && f.unlocked === 'no' && s.unlocked) return false;
+      if (isUnlockArea(f.area) && f.unlocked === 'yes' && !s.unlocked) return false;
+      if (isUnlockArea(f.area) && f.unlocked === 'no' && s.unlocked) return false;
       if (f.area === 'backyard' && f.breeder !== null && breederFish && !breederFish.has(x.id)) return false;
     }
     if (skip !== 'rarity' && f.rarity.size && !f.rarity.has(x.rarity)) return false;
@@ -261,5 +261,5 @@ export function facets(fish: readonly Fish[], f: Filters, progress: Progress, in
 /** Number of active filters, search excluded (shown on the mobile "Filtry (n)" button). */
 export const activeFilterCount = (f: Filters) =>
   (f.area ? 1 : 0) + (f.spot ? 1 : 0) + (f.spot && f.spotOnly ? 1 : 0) + f.rarity.size + f.bait.size + (f.status !== 'all' ? 1 : 0) +
-  (f.area === 'backyard' && f.bred ? 1 : 0) + (f.area === 'backyard' && f.breeder !== null ? 1 : 0) + (f.area === 'club' && f.unlocked ? 1 : 0) + (f.hour !== null ? 1 : 0) + (f.month !== null ? 1 : 0) +
+  (f.area === 'backyard' && f.bred ? 1 : 0) + (f.area === 'backyard' && f.breeder !== null ? 1 : 0) + (isUnlockArea(f.area) && f.unlocked ? 1 : 0) + (f.hour !== null ? 1 : 0) + (f.month !== null ? 1 : 0) +
   (f.sizeMin !== null || f.sizeMax !== null ? 1 : 0);

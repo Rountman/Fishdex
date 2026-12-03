@@ -93,8 +93,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Ryby z Backyard (`areas` obsahuje `backyard`) mají navíc třetí nezávislý stav
   `bred` = „mám za domem“ (ikonka domku na kartě, přepínač v detailu).
   Ostatní ryby ho nemají.
-- Ryby z Clubu (`areas` obsahuje `club`) mají obdobně nezávislý stav `unlocked` = „odemčeno v klubu“
-  (ikonka otevřeného zámku na kartě, přepínač v detailu, filtr „Odemčeno: mám / nemám“ při vybraném Clubu, URL `unl=`).
+- Ryby z Clubu a z Lucky Raft (`UNLOCK_AREAS` v `data/types.ts`) mají obdobně nezávislý stav `unlocked` = „odemčeno“
+  (v klubu za klubové body / fishcoiny; u Lucky Raft rozhodnutí uživatele, wiki zamyká jen celý raft na úrovni 100)
+  (ikonka otevřeného zámku na kartě, přepínač v detailu, filtr „Odemčeno: mám / nemám“ při vybraném Clubu nebo Lucky Raft, URL `unl=`).
 - Ovládání karty ryby:
   - klik → přepne `caught`
   - Shift+klik nebo klik na ikonku záře → přepne `caughtGlowing`
@@ -148,7 +149,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Filtry: Skrýt chycené (`chide=1`), **Jen co můžu chytit** (výchozí zapnuto, `cown=0` = vypnuto) a Oblasti
   jako multi-výběr (`carea=laketown,club`, NEBO; starý odkaz s jednou oblastí platí dál); URL `tab=current`.
   Klik na řádek otevře detail.
-- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu jen s `unlocked`.
+- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu a Lucky Raft jen s `unlocked`
+  (Barracuda bere i jinde, takže zůstane).
   Jinde se tyhle ryby nechytají, takže bez toho stavu je skryje celé.
 - Mockup: `prototypes/b-aktualni/`.
 
@@ -226,7 +228,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   návštěvník vidí jen svůj.
 - Schéma: `fishdex:progress:v2` → `{ version, updatedAt, fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, caughtAt? } }, furniture: { [id]: { owned, ownedAt? } } }`.
   v1 (bez `furniture`) se migruje, klíč v1 zůstává jako záloha.
-  `bred` jen u ryb z Backyard, `unlocked` jen u ryb z Clubu.
+  `bred` jen u ryb z Backyard, `unlocked` jen u ryb z Clubu a Lucky Raft.
   Ukládej jen ryby s aspoň jedním `true`.
 - Při změně schématu přidej migraci z předchozí verze, nikdy data tiše nezahazuj.
 - Pokud localStorage není dostupný (anonymní režim, blokace), web musí

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Area } from '../data/types';
+import { isUnlockArea, type Area } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { spotLabel } from '../i18n/format';
 import type { Facets, Tally } from '../state/filters';
@@ -61,7 +61,7 @@ export function AreaIndex({ areas, facets, area, spot, onSelect }: Props) {
                       label={a.name} tally={tally} pressed={area === a.id && !spot} onClick={() => onSelect(a.id)}
                       extra={kind === 'backyard' ? (
                         <span className={styles.bred}>{t.bredNote} {tally.bred}<span className="of">/{tally.total}</span></span>
-                      ) : a.id === 'club' && (
+                      ) : isUnlockArea(a.id) && (
                         <span className={styles.bred}>{t.unlockedLabel} {tally.unlocked}<span className="of">/{tally.total}</span></span>
                       )}
                     />

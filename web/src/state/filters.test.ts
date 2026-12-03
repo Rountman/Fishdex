@@ -111,6 +111,16 @@ describe('applyFilters', () => {
     expect(locationPatch('club').unlocked).toBe('');
   });
 
+  it('Lucky Raft fish have "odemčeno" too', () => {
+    const raft = FISH.filter(f => f.areas.includes('lucky-raft'));
+    const p: Progress = { ...emptyProgress(), fish: { [raft[0].id]: { caught: false, caughtGlowing: false, unlocked: true } } };
+    expect(ids(run({ area: 'lucky-raft', unlocked: 'yes' }, p))).toEqual([raft[0].id]);
+    expect(run({ area: 'lucky-raft', unlocked: 'no' }, p)).toHaveLength(raft.length - 1);
+    expect(facets(FISH, { ...EMPTY_FILTERS }, p, index).areas.get('lucky-raft')?.unlocked).toBe(1);
+    expect(parseFilters(new URLSearchParams('area=lucky-raft&unl=no'), areaIds).unlocked).toBe('no');
+    expect(serializeFilters({ ...EMPTY_FILTERS, area: 'lucky-raft', unlocked: 'yes' }).unl).toBe('yes');
+  });
+
   it('hour filter hides unknown times', () => {
     const atNoon = run({ hour: 12 });
     expect(ids(atNoon)).not.toContain('flathead-catfish'); // time: null

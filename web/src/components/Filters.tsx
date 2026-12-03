@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { SIZE_BOUNDS } from '../data';
-import type { Area } from '../data/types';
+import { isUnlockArea, type Area } from '../data/types';
 import { baitLabel, spotLabel } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { cap } from '../i18n/strings';
@@ -149,7 +149,7 @@ function Controls({ filters: f, facets, areas, mobile, onChange, sort, onSort, b
           ))}
         </div>
       )}
-      {f.area === 'club' && (
+      {isUnlockArea(f.area) && (
         <div className={styles.row} role="group" aria-labelledby={ids.unlocked}>
           <span className={styles.label} id={ids.unlocked}>{t.unlockedLabel}</span>
           {(['', 'yes', 'no'] as const).map(v => (
@@ -224,7 +224,7 @@ function ActiveChips({ filters: f, areas, onChange, breeders }: Pick<Props, 'fil
     const l = `${t.yard}: ${f.bred === 'yes' ? t.yardHave : t.yardNot}`;
     chips.push({ key: 'bred', label: l, text: l, clear: { bred: '' } });
   }
-  if (f.area === 'club' && f.unlocked) {
+  if (isUnlockArea(f.area) && f.unlocked) {
     const l = `${t.unlockedLabel}: ${f.unlocked === 'yes' ? t.yardHave : t.yardNot}`;
     chips.push({ key: 'unlocked', label: l, text: l, clear: { unlocked: '' } });
   }

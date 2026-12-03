@@ -12,7 +12,7 @@ export type FishProgress = {
   caughtGlowing: boolean;
   /** "Mám za domem" – only for Backyard fish. */
   bred?: boolean;
-  /** "Odemčeno" – only for Club fish (unlocked in the club for club points or fishcoins). */
+  /** "Odemčeno" – only for Club and Lucky Raft fish (UNLOCK_AREAS in data/types.ts). */
   unlocked?: boolean;
   /** ISO date-time of the first time the fish was marked caught. */
   caughtAt?: string;

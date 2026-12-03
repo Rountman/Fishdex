@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { COLLECTIONS, fishImage, isBackyard, isClub } from '../data';
-import type { Fish, Unlock } from '../data/types';
+import { COLLECTIONS, fishImage, isBackyard } from '../data';
+import { unlockArea, type Fish, type Unlock } from '../data/types';
 import { altName, baitLabel, fishName, fmtNum, fmtPrice, fmtRecord, fmtSeason, fmtSize, fmtTime, fruitLabel, itemName } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { useModal } from '../hooks/useModal';
@@ -60,6 +60,7 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
   const tm = fmtTime(fish.time, lang), se = fmtSeason(fish.season, lang);
   const rec = fmtRecord(fish.record);
   const name = fishName(fish, lang);
+  const unl = unlockArea(fish);
   return (
     <article className={styles.sheet} data-caught={state.caught} data-glow={state.caughtGlowing}>
       <button type="button" className={`icon-btn icon-btn--close ${styles.close}`} aria-label={t.close} onClick={onClose}>×</button>
@@ -88,9 +89,9 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
             <span className="box" aria-hidden="true" />{t.tBred}
           </button>
         )}
-        {isClub(fish) && (
+        {unl && (
           <button type="button" className={`toggle ${styles.wide}`} aria-pressed={!!state.unlocked} onClick={() => onToggle(fish.id, 'unlocked')}>
-            <span className="box" aria-hidden="true" />{t.tUnlocked}
+            <span className="box" aria-hidden="true" />{t.tUnlocked(unl)}
           </button>
         )}
       </div>

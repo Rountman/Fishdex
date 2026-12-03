@@ -17,6 +17,16 @@ export const ZONED_AREAS = ['palm-island', 'moray-tournament'] as const;
 export type ZonedArea = typeof ZONED_AREAS[number];
 export const isZonedArea = (id: string): id is ZonedArea => (ZONED_AREAS as readonly string[]).includes(id);
 
+/**
+ * Areas whose fish are unlocked one by one, the "Odemčeno" state: the club (club points / fishcoins, fishao.net)
+ * and Lucky Raft (user decision; the wiki only locks the whole raft at level 100).
+ */
+export const UNLOCK_AREAS = ['club', 'lucky-raft'] as const;
+export type UnlockArea = typeof UNLOCK_AREAS[number];
+export const isUnlockArea = (id: string): id is UnlockArea => (UNLOCK_AREAS as readonly string[]).includes(id);
+/** Where the fish's "Odemčeno" state belongs, null = the fish has none. */
+export const unlockArea = (f: { areas: readonly string[] }): UnlockArea | null => f.areas.find(isUnlockArea) ?? null;
+
 /** How a fish becomes catchable (fishao.net), besides being in its area. */
 export type Unlock =
   | { kind: 'set'; set: string }              // complete a furniture set (furnitureCollections id)

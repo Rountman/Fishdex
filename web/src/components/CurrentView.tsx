@@ -24,7 +24,7 @@ type Props = {
   /** Picked areas, empty = all. */
   picked: readonly string[];
   hideCaught: boolean;
-  /** "Jen co můžu chytit": hide backyard fish I do not breed and club fish not unlocked yet. */
+  /** "Jen co můžu chytit": hide backyard fish I do not breed and club / Lucky Raft fish not unlocked yet. */
   catchable: boolean;
   onPicked: (areas: string[]) => void;
   onHideCaught: (hide: boolean) => void;

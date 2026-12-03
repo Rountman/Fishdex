@@ -1,6 +1,6 @@
 // UI copy for both languages. Fish names, baits and spots come from data + dictionaries.
 
-import type { ZonedArea } from '../data/types';
+import type { UnlockArea, ZonedArea } from '../data/types';
 import type { TimerId } from '../timers/timers';
 
 export type Lang = 'cs' | 'en';
@@ -37,7 +37,7 @@ const cs = {
   areasLabel: 'Oblasti', areasAll: 'Všechny oblasti',
   areasN: (n: number) => `${n} ${csPlural(n, 'oblast', 'oblasti', 'oblastí')}`,
   catchable: 'Jen co můžu chytit',
-  catchableNote: 'Za domem jen ryby, které tam chováš, v klubu jen odemčené.',
+  catchableNote: 'Za domem jen ryby, které tam chováš, v klubu a na Lucky Raftu jen odemčené.',
   area: 'Oblast',
   spotNote: 'Ryby, které v této oblasti berou jen tady, ne ve volné vodě.',
   spotNoteShared: 'Ryby, které berou tady; některé i na jiných místech oblasti.',
@@ -79,7 +79,7 @@ const cs = {
   glowAria: (n: string) => `${n}: zářivá varianta`,
   bredAria: (n: string) => `${n}: mám za domem`,
   unlockedNote: 'Odemčeno',
-  unlockedAria: (n: string) => `${n}: odemčeno v klubu`,
+  unlockedAria: (n: string, a: UnlockArea) => `${n}: odemčeno ${a === 'club' ? 'v klubu' : 'na Lucky Raftu'}`,
   rarityAria: (r: number) => `rarita ${r} z 5`,
   unsure: 'Nejisté: zdroje se liší',
   rarer: (n: number, r: number) => `${n}× vzácnější než ostatní ${r}★ ryby`,
@@ -104,7 +104,7 @@ const cs = {
   sellSpoken: (min: number, max: number) => `výkup přibližně ${min} až ${max} fishbucks`,
   anyTime: 'Kdykoliv', allYear: 'Celý rok',
   overnight: 'přes půlnoc',
-  tCaught: 'Ulovena', tGlow: 'Zářivá ulovena', tBred: 'Mám za domem', tUnlocked: 'Odemčeno v klubu', close: 'Zavřít',
+  tCaught: 'Ulovena', tGlow: 'Zářivá ulovena', tBred: 'Mám za domem', tUnlocked: (a: UnlockArea): string => (a === 'club' ? 'Odemčeno v klubu' : 'Odemčeno na Lucky Raftu'), close: 'Zavřít',
   emptyTitle: 'Na téhle stránce nic.',
   emptyQuery: (q: string) => `Hledání „${q}“ nenašlo žádnou rybu.`,
   emptyFilters: 'Žádná ryba neodpovídá zvoleným filtrům.',
@@ -414,7 +414,7 @@ const en: Strings = {
   areasLabel: 'Areas', areasAll: 'All areas',
   areasN: n => `${n} areas`,
   catchable: 'Only what I can catch',
-  catchableNote: 'Backyard fish only if you breed them there, club fish only once unlocked.',
+  catchableNote: 'Backyard fish only if you breed them there, club and Lucky Raft fish only once unlocked.',
   area: 'Area',
   spotNote: 'Fish that bite only here in this area, not in the open water.',
   spotNoteShared: 'Fish that bite here; some at other spots of the area too.',
@@ -456,7 +456,7 @@ const en: Strings = {
   glowAria: n => `${n}: glowing variant`,
   bredAria: n => `${n}: in my backyard`,
   unlockedNote: 'Unlocked',
-  unlockedAria: n => `${n}: unlocked in the club`,
+  unlockedAria: (n, a) => `${n}: unlocked ${a === 'club' ? 'in the club' : 'on Lucky Raft'}`,
   rarityAria: r => `rarity ${r} of 5`,
   unsure: 'Uncertain: sources disagree',
   rarer: (n, r) => `${n}× rarer than other ${r}★ fish`,
@@ -481,7 +481,7 @@ const en: Strings = {
   sellSpoken: (min, max) => `sells for about ${min} to ${max} fishbucks`,
   anyTime: 'Any time', allYear: 'All year',
   overnight: 'past midnight',
-  tCaught: 'Caught', tGlow: 'Glowing caught', tBred: 'In my backyard', tUnlocked: 'Unlocked in the club', close: 'Close',
+  tCaught: 'Caught', tGlow: 'Glowing caught', tBred: 'In my backyard', tUnlocked: a => (a === 'club' ? 'Unlocked in the club' : 'Unlocked on Lucky Raft'), close: 'Close',
   emptyTitle: 'Nothing on this page.',
   emptyQuery: q => `No fish matches “${q}”.`,
   emptyFilters: 'No fish matches the selected filters.',

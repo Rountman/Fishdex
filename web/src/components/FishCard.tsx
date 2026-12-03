@@ -1,6 +1,6 @@
 import { memo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { fishImage, isBackyard, isClub } from '../data';
-import { isZonedArea, type Fish } from '../data/types';
+import { fishImage, isBackyard } from '../data';
+import { isZonedArea, unlockArea, type Fish } from '../data/types';
 import { baitLabel, fishName, fmtPrice, fmtRecord, fmtSeason, fmtSize, fmtTime, spotLabel } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import type { FishProgress, ProgressField } from '../progress/schema';
@@ -72,7 +72,7 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Pro
   };
 
   const yard = isBackyard(fish);
-  const club = isClub(fish);
+  const unl = unlockArea(fish);
   const cls = pressing ? `${styles.card} ${styles.pressing}` : styles.card;
 
   return (
@@ -130,7 +130,7 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Pro
           {fish.areas.length > 1 && <span className="of"> +{fish.areas.length - 1}</span>}
         </p>
         {yard && state.bred && <p className={styles.bred}>{t.bredNote}</p>}
-        {club && state.unlocked && <p className={styles.bred}>{t.unlockedNote}</p>}
+        {unl && state.unlocked && <p className={styles.bred}>{t.unlockedNote}</p>}
       </div>
       <button
         type="button" className={`icon-btn icon-btn--glow ${styles.glow}`}
@@ -144,10 +144,10 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Pro
           onClick={() => onToggle(fish.id, 'bred')}
         ><HouseIcon /></button>
       )}
-      {club && (
+      {unl && (
         <button
           type="button" className={`icon-btn icon-btn--unlocked ${styles.bredBtn}`}
-          aria-pressed={!!state.unlocked} aria-label={t.unlockedAria(name)}
+          aria-pressed={!!state.unlocked} aria-label={t.unlockedAria(name, unl)}
           onClick={() => onToggle(fish.id, 'unlocked')}
         ><UnlockIcon /></button>
       )}
