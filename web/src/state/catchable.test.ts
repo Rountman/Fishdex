@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { FISH } from '../data';
+import { emptyProgress, type Progress } from '../progress/schema';
+import { inAreas, parseAreaList, serializeAreaList } from './areaList';
+import { canCatch } from './catchable';
+
+const progress = (fish: Progress['fish']): Progress => ({ ...emptyProgress(), fish });
+const yard = FISH.find(f => f.areas.includes('backyard'))!;
+const club = FISH.find(f => f.areas.includes('club'))!;
+const open = FISH.find(f => !f.areas.includes('backyard') && !f.areas.includes('club'))!;
+
+describe('canCatch', () => {
+  it('lets anyone catch fish outside the backyard and the club', () => {
+    expect(canCatch(open, progress({}))).toBe(true);
+  });
+  it('needs a backyard fish bred behind the house', () => {
+    expect(canCatch(yard, progress({}))).toBe(false);
+    expect(canCatch(yard, progress({ [yard.id]: { caught: true, caughtGlowing: true } }))).toBe(false);
+    expect(canCatch(yard, progress({ [yard.id]: { caught: false, caughtGlowing: false, bred: true } }))).toBe(true);
+  });
+  it('needs a club fish unlocked', () => {
+    expect(canCatch(club, progress({}))).toBe(false);
+    expect(canCatch(club, progress({ [club.id]: { caught: false, caughtGlowing: false, unlocked: true } }))).toBe(true);
+  });
+});
+
+describe('area list in the URL', () => {
+  const areas = [{ id: 'laketown' }, { id: 'rio-tropical' }, { id: 'club' }];
+  it('keeps known ids in data order, once', () => {
+    expect(parseAreaList('club,laketown,nowhere,club', areas)).toEqual(['laketown', 'club']);
+    expect(parseAreaList('rio-tropical', areas)).toEqual(['rio-tropical']);
+    expect(parseAreaList(null, areas)).toEqual([]);
+    expect(parseAreaList(' , ', areas)).toEqual([]);
+  });
+  it('round-trips and drops an empty selection', () => {
+    expect(serializeAreaList(['laketown', 'club'])).toBe('laketown,club');
+    expect(serializeAreaList([])).toBeNull();
+  });
+  it('matches any selected area, everything when none', () => {
+    expect(inAreas(['laketown', 'marshville'], [])).toBe(true);
+    expect(inAreas(['laketown', 'marshville'], ['club', 'marshville'])).toBe(true);
+    expect(inAreas(['laketown'], ['club'])).toBe(false);
+  });
+});

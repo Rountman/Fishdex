@@ -40,6 +40,7 @@ import {
   serializeFurnitureSort, sortFurniture, type FurnitureSort,
   type FurnitureFilters as FurnitureFilterState,
 } from './state/furnitureFilters';
+import { parseAreaList, serializeAreaList } from './state/areaList';
 import { shouldShowHint, usePrefs } from './state/prefs';
 import { TABS, type Tab } from './state/tabs';
 import { buildIndex } from './state/search';
@@ -95,8 +96,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(() => parseTab(readParams().get('tab')));
   const [ffilters, setFFilters] = useState<FurnitureFilterState>(() => parseFurnitureFilters(readParams(), COLLECTION_IDS));
   const [fsort, setFSort] = useState<FurnitureSort>(() => parseFurnitureSort(readParams()));
-  const [curArea, setCurArea] = useState(() => { const a = readParams().get('carea'); return a && AREA_IDS.has(a) ? a : ''; });
+  const [curAreas, setCurAreas] = useState(() => parseAreaList(readParams().get('carea'), CURRENT_AREAS));
   const [curHide, setCurHide] = useState(() => readParams().get('chide') === '1');
+  // on unless the link says cown=0
+  const [curOwn, setCurOwn] = useState(() => readParams().get('cown') !== '0');
   // Hráči: who I compare with (entry number), what (null = whatever the player publishes) and where
   const [vs, setVs] = useState(() => parseVs(readParams().get('vs')));
   const [vsWhat, setVsWhat] = useState(() => parseWhat(readParams().get('vwhat')));
@@ -114,11 +117,11 @@ export default function App() {
     writeParams({
       ...serializeFilters(filters), sort: serializeSort(sort), view: view === 'progress' ? 'progress' : null, fish: openId,
       tab: tab === 'fish' ? null : tab, ...serializeFurnitureFilters(ffilters), fsort: serializeFurnitureSort(fsort),
-      carea: curArea || null, chide: curHide ? '1' : null,
+      carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0',
       vs: tab === 'breeders' && vs !== null ? String(vs) : null,
       vwhat: tab === 'breeders' && vs !== null ? vsWhat : null, varea: tab === 'breeders' && vs !== null ? vsArea : null,
     });
-  }, [filters, sort, view, openId, tab, ffilters, fsort, curArea, curHide, vs, vsWhat, vsArea]);
+  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, vs, vsWhat, vsArea]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
@@ -320,7 +323,8 @@ export default function App() {
             ) : tab === 'current' ? (
               <CurrentView
                 fish={FISH} areas={CURRENT_AREAS} progress={p.progress} offset={offset} zoneName={zoneName}
-                area={curArea} hideCaught={curHide} onArea={setCurArea} onHideCaught={setCurHide} onOpen={setOpenId}
+                picked={curAreas} hideCaught={curHide} catchable={curOwn}
+                onPicked={setCurAreas} onHideCaught={setCurHide} onCatchable={setCurOwn} onOpen={setOpenId}
               />
             ) : tab === 'timers' ? (
               <TimersView

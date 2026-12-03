@@ -1,0 +1,15 @@
+.picker { display: inline-flex; align-items: center; gap: var(--space-2); }
+.label { font-size: var(--fs-ui); color: var(--color-ink-soft); }
+.btn { min-width: 180px; max-width: 280px; }
+.value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel { width: 460px; }
+.list { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: var(--space-4); max-height: min(60vh, 440px); overflow-y: auto; }
+.list li { break-inside: avoid; }
+
+@media (max-width: 600px) {
+  .picker { flex-wrap: wrap; width: 100%; }
+  .btn { flex: 1; max-width: none; }
+  /* phones: the list opens in place, full width, instead of a popover that would leave the screen */
+  .panel { position: static; width: 100%; margin-top: var(--space-2); }
+  .list { columns: 1; }
+}

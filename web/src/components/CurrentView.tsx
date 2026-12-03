@@ -5,8 +5,11 @@ import type { Area, Fish } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { fishName, fmtDay, fmtDuration, fmtSeason, fmtTime } from '../i18n/format';
 import type { Progress } from '../progress/schema';
+import { inAreas } from '../state/areaList';
+import { canCatch } from '../state/catchable';
 import { bitesAtHour, inSeasonMonth } from '../state/filters';
 import { DAY_MIN, offsetLabel, shiftTime, toHHMM } from '../time/zone';
+import { AreaPicker } from './AreaPicker';
 import { Stars } from './Stars';
 import styles from './CurrentView.module.css';
 
@@ -18,10 +21,14 @@ type Props = {
   /** Minutes the picked zone is ahead of UTC. */
   offset: number;
   zoneName: string;
-  area: string;
+  /** Picked areas, empty = all. */
+  picked: readonly string[];
   hideCaught: boolean;
-  onArea: (area: string) => void;
+  /** "Jen co můžu chytit": hide backyard fish I do not breed and club fish not unlocked yet. */
+  catchable: boolean;
+  onPicked: (areas: string[]) => void;
   onHideCaught: (hide: boolean) => void;
+  onCatchable: (on: boolean) => void;
   onOpen: (id: string) => void;
 };
 
@@ -47,7 +54,7 @@ function useNow() {
 
 const minuteOfDay = (ms: number) => Math.floor((ms % 86_400_000) / MINUTE);
 
-export function CurrentView({ fish, areas, progress, offset, zoneName, area, hideCaught, onArea, onHideCaught, onOpen }: Props) {
+export function CurrentView({ fish, areas, progress, offset, zoneName, picked, hideCaught, catchable, onPicked, onHideCaught, onCatchable, onOpen }: Props) {
   const { lang, t } = useI18n();
   const c = t.cur;
   const now = useNow();
@@ -57,7 +64,9 @@ export function CurrentView({ fish, areas, progress, offset, zoneName, area, hid
   const [expanded, setExpanded] = useState<ReadonlySet<Key>>(new Set());
 
   const game = minuteOfDay(now);
-  const keep = (f: Fish) => (!area || f.areas.includes(area)) && !(hideCaught && progress.fish[f.id]?.caught);
+  const here = (f: Fish) => inAreas(f.areas, picked);
+  const open = (f: Fish) => !catchable || canCatch(f, progress);
+  const keep = (f: Fish) => here(f) && open(f) && !(hideCaught && progress.fish[f.id]?.caught);
   const local = (f: Fish) => shiftTime(f.time, offset);
 
   const section = <T extends { fish: Fish }>(key: Key, title: string, note: string, all: T[], when: (x: T) => [ReactNode, ReactNode], urgent: (x: T) => boolean) => {
@@ -69,7 +78,10 @@ export function CurrentView({ fish, areas, progress, offset, zoneName, area, hid
         <h3 id={`cur-${key}`}>{title} <span className={styles.count}>{rows.length}</span></h3>
         <p className={`note ${styles.note}`}>{note}</p>
         {rows.length === 0 ? (
-          <p className={styles.empty}>{hideCaught && all.some(x => !area || x.fish.areas.includes(area)) ? c.emptyCaught : c.empty}</p>
+          <p className={styles.empty}>{
+            hideCaught && all.some(x => here(x.fish) && open(x.fish)) ? c.emptyCaught
+              : catchable && all.some(x => here(x.fish)) ? c.emptyLocked : c.empty
+          }</p>
         ) : (
           <ul className={styles.rows}>
             {shown.map(x => {
@@ -139,13 +151,11 @@ export function CurrentView({ fish, areas, progress, offset, zoneName, area, hid
           <button type="button" className="toggle" aria-pressed={hideCaught} onClick={() => onHideCaught(!hideCaught)}>
             <span className="box" aria-hidden="true" />{c.hideCaught}
           </button>
-          <label className={styles.areaPick}>
-            <span>{c.area}</span>
-            <select value={area} onChange={e => onArea(e.target.value)}>
-              <option value="">{c.allAreas}</option>
-              {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </label>
+          <button type="button" className="toggle" aria-pressed={catchable} aria-describedby="cur-catchable" onClick={() => onCatchable(!catchable)}>
+            <span className="box" aria-hidden="true" />{t.catchable}
+          </button>
+          <AreaPicker areas={areas} selected={picked} onChange={onPicked} />
+          <p className={`note ${styles.filterNote}`} id="cur-catchable">{t.catchableNote}</p>
         </div>
       </div>
 
