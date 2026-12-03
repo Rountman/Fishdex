@@ -23,24 +23,15 @@ export type MarketFilters = {
   place: string;
   /** Fish name, Czech or English (the Ryby search). */
   q: string;
-  /** Today's price in fishbucks, null = no bound. Fish without a price today never match a bound. */
-  min: number | null;
-  max: number | null;
   /** "Jen co můžu chytit", on by default. */
   catchable: boolean;
 };
-export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', min: null, max: null, catchable: true };
+export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true };
 
 /** price = most expensive first, cheap = cheapest first; fish without a price today always last. */
 export const SORTS = ['price', 'cheap', 'name'] as const;
 export type MarketSort = typeof SORTS[number];
 
-export const PRICE_LIMIT = 10_000_000;
-const fb = (v: string | null) => {
-  if (!v || !/^\d{1,8}$/.test(v)) return null;
-  const n = Number(v);
-  return n <= PRICE_LIMIT ? n : null;
-};
 const validPlace = (v: string | null, areas: readonly Area[]) =>
   v && areas.some(a => a.id === v || a.spots.some(s => `${a.id}:${s}` === v)) ? v : '';
 
@@ -48,8 +39,7 @@ export function parseMarket(p: URLSearchParams, areas: readonly Area[] = AREAS):
   const sort = p.get('msort');
   return {
     filters: {
-      place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100),
-      min: fb(p.get('mmin')), max: fb(p.get('mmax')), catchable: p.get('mown') !== '0',
+      place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100), catchable: p.get('mown') !== '0',
     },
     sort: (SORTS as readonly string[]).includes(sort ?? '') ? sort as MarketSort : 'price',
   };
@@ -58,8 +48,6 @@ export function parseMarket(p: URLSearchParams, areas: readonly Area[] = AREAS):
 export const serializeMarket = (f: MarketFilters, sort: MarketSort) => ({
   marea: f.place || null,
   mq: f.q || null,
-  mmin: f.min === null ? null : String(f.min),
-  mmax: f.max === null ? null : String(f.max),
   mown: f.catchable ? null : '0',
   msort: sort === 'price' ? null : sort,
 });
@@ -69,13 +57,8 @@ export type Row = { fish: Fish; today: Today | null };
 /** The Ryby filters doing the location and the name search. */
 const asFilters = (f: MarketFilters): Filters => ({ ...EMPTY_FILTERS, ...locationPatch(f.place), q: f.q });
 
-/** "Jen co můžu chytit" and the price bounds, the market's own filters. */
-function keep(r: Row, f: MarketFilters, progress: Progress): boolean {
-  if (f.catchable && !canCatch(r.fish, progress)) return false;
-  if (f.min === null && f.max === null) return true;
-  if (!r.today) return false;
-  return (f.min === null || r.today.price >= f.min) && (f.max === null || r.today.price <= f.max);
-}
+/** "Jen co můžu chytit", the market's own filter. */
+const keep = (r: Row, f: MarketFilters, progress: Progress) => !f.catchable || canCatch(r.fish, progress);
 
 export function marketRows(
   fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, sort: MarketSort, lang: Lang, index: SearchIndex,

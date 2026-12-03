@@ -4,7 +4,7 @@ import type { Area } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { fishName, fmtNum, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
-import { PRICE_LIMIT, SORTS, type MarketFilters, type MarketSort, type Row } from '../market/market';
+import { SORTS, type MarketFilters, type MarketSort, type Row } from '../market/market';
 import { isTradePct, TRADE_MAX, TRADE_MIN, tradePrice } from '../market/trade';
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
@@ -35,12 +35,11 @@ const when = (ms: number, lang: Lang) =>
   new Date(ms).toLocaleString(lang, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** Older than this, the slip says the prices may no longer be today's. */
 const OLD_MS = 30 * 3600e3;
-const fbValue = (v: string) => (/^\d{1,8}$/.test(v) && Number(v) <= PRICE_LIMIT ? Number(v) : null);
 
 export function MarketView({ rows, total, areas, facets, market, filters, sort, trade, mobile, areaName, onFilters, onSort, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
-  const ids = { search: useId(), place: useId(), price: useId(), pct: useId(), sort: useId(), own: useId() };
+  const ids = { search: useId(), place: useId(), pct: useId(), sort: useId(), own: useId() };
   const { data, status } = market;
   // the percent field may be mid-edit ("", "1"); the saved value changes only when it is valid
   const [draft, setDraft] = useState<string | null>(null);
@@ -121,21 +120,6 @@ export function MarketView({ rows, total, areas, facets, market, filters, sort, 
               </select>
             </label>
           )}
-          <div className={styles.field} role="group" aria-labelledby={ids.price}>
-            <span id={ids.price}>{m.price}</span>
-            <label className={filterStyles.sizeField}>
-              <span className="visually-hidden">{m.from}</span>
-              <input type="number" inputMode="numeric" min={0} max={PRICE_LIMIT} className={filterStyles.sizeInput} placeholder={m.from}
-                value={filters.min ?? ''} onChange={e => onFilters({ min: fbValue(e.target.value) })} />
-            </label>
-            <span aria-hidden="true">–</span>
-            <label className={filterStyles.sizeField}>
-              <span className="visually-hidden">{m.to}</span>
-              <input type="number" inputMode="numeric" min={0} max={PRICE_LIMIT} className={filterStyles.sizeInput} placeholder={m.to}
-                value={filters.max ?? ''} onChange={e => onFilters({ max: fbValue(e.target.value) })} />
-            </label>
-            <span>FB</span>
-          </div>
           <label className={styles.field} htmlFor={ids.sort}>
             <span>{m.sortLabel}</span>
             <select id={ids.sort} className={filterStyles.select} value={sort} onChange={e => onSort(e.target.value as MarketSort)}>
@@ -152,7 +136,7 @@ export function MarketView({ rows, total, areas, facets, market, filters, sort, 
           <p>{m.empty}</p>
           {filters.catchable
             ? <button type="button" className="link" onClick={() => onFilters({ catchable: false })}>{m.showLocked}</button>
-            : <button type="button" className="link" onClick={() => onFilters({ place: '', q: '', min: null, max: null })}>{m.clear}</button>}
+            : <button type="button" className="link" onClick={() => onFilters({ place: '', q: '' })}>{m.clear}</button>}
         </div>
       ) : (
         <ul className={styles.grid}>

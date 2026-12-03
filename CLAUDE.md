@@ -172,13 +172,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
   místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
   a přepínač obchodní ceny, pod ním hledání podle jména (`mq=`, stejné jako v Rybách), Jen co můžu chytit (výchozí
-  zapnuto, `mown=0`), Cena od–do FB (`mmin`, `mmax`; jen dnešní cena) a Řadit (Nejdražší / Nejlevnější /
-  Podle abecedy, `msort=cheap|name`). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
+  zapnuto, `mown=0`) a Řadit (Nejdražší / Nejlevnější / Podle abecedy, `msort=cheap|name`). Cenový filtr od–do
+  nemá (rozhodnutí uživatele). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
   hvězdy, oblast, dnešní cena velkým písmem, zářivá, obchod. Změnu „od včera“ ani odhad rozpětí Trh neukazuje.
   URL `tab=market`.
 - **Obchodní cena** = podíl z dnešní ceny (u zářivé ze zářivé) pro obchod mezi hráči; výchozí zapnuto na 90 %,
   jde vypnout a změnit (1–200 %). Uloženo v `fishdex:prefs:v1` (`trade: { on, pct }`), ne v URL.
-- Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ (na konci řazení, cenový filtr ji skryje).
+- Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ (na konci řazení).
   Detail ryby: řádek „Dnes na trhu“ (cena, zářivá, obchod) vedle odhadu `Fish.price`.
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je
   otevřený Trh nebo detail ryby.

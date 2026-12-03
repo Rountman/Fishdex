@@ -50,10 +50,12 @@ describe('marketRows', () => {
     expect(rows({ q: gar.names.cs.normalize('NFD').replace(/[̀-ͯ]/g, '') }).map(x => x.fish.id)).toContain(gar.id);
   });
 
-  it('filters by today’s price; a bound hides fish without a price today', () => {
-    expect(rows({ min: 20000, max: 40000 }).map(x => x.fish.netId).sort()).toEqual([528, 732]);
-    expect(rows({ max: 10 }).every(x => x.today && x.today.price <= 10)).toBe(true);
-    expect(rows({ min: 1 }, 'price', progress(), null)).toEqual([]);
+  it('shows today’s price and the shiny one, and every fish even without the API', () => {
+    expect(rows().find(x => x.fish.netId === 528)!.today).toEqual({ price: 38949, shiny: 116847 });
+    expect(rows().filter(x => x.today).every(x => Math.abs(x.today!.shiny - 3 * x.today!.price) <= 2)).toBe(true);
+    const off = rows({}, 'price', progress(), null);
+    expect(off).toHaveLength(FISH.length);
+    expect(off.every(x => x.today === null)).toBe(true);
   });
 
   it('takes one area or one spot, as in the Ryby tab', () => {
@@ -73,17 +75,18 @@ describe('marketRows', () => {
   });
 
   it('counts fish per location under the search and the market filters', () => {
-    const f = marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, min: 20000 }, progress(), index);
-    expect(f.all.total).toBe(1);                         // only Albino Alligator Gar: the other one is a club fish
-    expect(f.areas.get('marshville')?.total).toBe(1);
-    expect(f.areas.get('club')).toBeUndefined();          // Deepsea Lizardfish is a club fish, not unlocked
+    const club = FISH.find(f => f.netId === 732)!;       // Deepsea Lizardfish, a club fish
+    const q = club.names.en;
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, progress(), index).areas.get('club')).toBeUndefined();
+    const unlocked = progress({ [club.id]: { caught: false, caughtGlowing: false, unlocked: true } });
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, unlocked, index).areas.get('club')?.total).toBe(1);
   });
 });
 
 describe('URL and trade price', () => {
   it('round-trips the filters, defaults stay out of the URL', () => {
-    expect(serializeMarket(DEFAULT_MARKET_FILTERS, 'price')).toEqual({ marea: null, mq: null, mmin: null, mmax: null, mown: null, msort: null });
-    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', min: 100, max: 5000, catchable: false };
+    expect(serializeMarket(DEFAULT_MARKET_FILTERS, 'price')).toEqual({ marea: null, mq: null, mown: null, msort: null });
+    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false };
     const q = serializeMarket(f, 'cheap');
     const back = parseMarket(new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]));
     expect(back).toEqual({ filters: f, sort: 'cheap' });
