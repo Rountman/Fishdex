@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fishdex – ceny z trhu
 // @namespace    https://rountman.github.io/Fishdex/
-// @version      1.0.0
+// @version      1.1.0
 // @description  Když otevřeš trh na fishao.net, pošle dnešní ceny do Fishdexu. V záložce Trh je pak uvidí všichni.
 // @match        https://www.fishao.net/wiki/market*
 // @match        https://fishao.net/wiki/market*
@@ -21,8 +21,8 @@
 (function () {
   'use strict';
   const API = 'https://fishdex-api.entonypecka.workers.dev/market/submit';
-  /** A reload within this time sends nothing again (the menu command "poslat teď" always sends). */
-  const QUIET_MS = 20 * 60 * 1000;
+  /** Prices change once a day: after a successful send, nothing more that day (the menu command "poslat teď" always sends). */
+  const today = () => new Date().toDateString();
 
   function key(ask) {
     let k = GM_getValue('key', '');
@@ -49,7 +49,7 @@
   }
 
   async function send(force) {
-    if (!force && Date.now() - GM_getValue('sentAt', 0) < QUIET_MS) return;
+    if (!force && GM_getValue('sentDay', '') === today()) return;
     const k = key(false);
     if (!k) { note('Fishdex: chybí klíč (menu Tampermonkey → Fishdex: změnit klíč).', false); return; }
     let body;
@@ -68,7 +68,7 @@
         let j = {};
         try { j = JSON.parse(r.responseText); } catch { /* not JSON */ }
         if (r.status === 200) {
-          GM_setValue('sentAt', Date.now());
+          GM_setValue('sentDay', today());
           note('Fishdex: ceny odeslány (' + j.fish + ' ryb, ' + (j.result === 'new' ? 'nové' : 'beze změny') + ')'
             + (j.outOfRangeCount ? ', mimo náš odhad: ' + j.outOfRangeCount + ' (detail v konzoli)' : '') + '.', true);
           if (j.outOfRangeCount) console.info('Fishdex: ceny mimo náš odhad', j.outOfRange);

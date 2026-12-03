@@ -29,10 +29,8 @@ type Props = {
   onOpen: (id: string) => void;
 };
 
-const when = (ms: number, lang: Lang) =>
-  new Date(ms).toLocaleString(lang, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-/** Older than this, the slip says the prices may no longer be today's. */
-const OLD_MS = 30 * 3600e3;
+/** Prices change once a day: only the day matters, no time. */
+const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'numeric', year: 'numeric' });
 
 export function MarketView({ rows, total, areas, facets, market, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
@@ -51,14 +49,15 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
       <div className={styles.head}>
         <div className={styles.slip} aria-live="polite">
           <p className={styles.k}>{m.title}</p>
-          {data && <p className={styles.since}>{m.since(when(data.seenAt, lang))}<span className={styles.z}>{m.checked(when(data.checkedAt, lang))}</span></p>}
+          {/* the last day someone sent prices; checkedAt moves on even when they did not change */}
+          {data && <p className={styles.since}>{m.since(day(data.checkedAt, lang))}</p>}
           {status === 'loading' && <p className={styles.status}>{m.loading}</p>}
           {status === 'none' && <p className={styles.status}>{m.none}</p>}
           {(status === 'off' || status === 'error' || status === 'stale') && (
             <p className={styles.status} data-warn>{status === 'stale' ? m.stale : status === 'off' ? m.off : m.error}</p>
           )}
-          {/* prices change daily; nobody sent newer ones for over a day */}
-          {data && status !== 'stale' && openedAt - data.checkedAt > OLD_MS && <p className={styles.status} data-warn>{m.old}</p>}
+          {/* prices change daily; nobody sent today's yet */}
+          {data && status !== 'stale' && day(data.checkedAt, lang) !== day(openedAt, lang) && <p className={styles.status} data-warn>{m.old}</p>}
           <p className={`note ${styles.slipNote}`}>{m.source}</p>
         </div>
 

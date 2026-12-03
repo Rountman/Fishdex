@@ -160,7 +160,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   HTTP 403 i z Workeru), proto je **nahrává správce uživatelským skriptem** `web/public/fishdex-market.user.js`
   (Tampermonkey, instalace z `<Pages>/fishdex-market.user.js`): když správce sám otevře stránku trhu, skript vezme
   `/wiki/market/__data.json`, který prohlížeč stejně načte, a pošle ho na `POST /market/submit` s klíčem
-  `MARKET_SUBMIT_KEY` (`wrangler secret`, nikdy v repu; v skriptu se zadá při prvním spuštění). Nic neběží na pozadí.
+  `MARKET_SUBMIT_KEY` (`wrangler secret`, nikdy v repu; v skriptu se zadá při prvním spuštění). Nic neběží na pozadí; po úspěšném odeslání
+  už ten den skript neposílá (ceny se mění jednou denně), menu „poslat ceny teď“ pošle vždy. Aby se trh otevíral sám:
+  úvodní stránka prohlížeče nebo Plánovač úloh Windows jednou denně (normální prohlížeč, žádný headless).
   Blokaci NIKDY neobcházet (podvržený User-Agent, headless prohlížeč, proxy, jiné IP); ceny z Firestore
   fishao-tracker.cz (App Check) taky ne.
 - Worker (`worker/src/market.ts`: SvelteKit devalue, čte se jako JSON, nic se nespouští) drží ceny v D1 (`market`,
@@ -168,7 +170,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (`worker/src/market-base.json` z `build-data.ts`) a neznámá id: kontrola vzorce na všech rybách. Web: `GET /market`
   → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
   Hodinový cron (`refreshMarket`, `POST /admin/market/refresh`) je v kódu, ale vypnutý (`crons = []`), dokud nás
-  fishao.net nepustí. Bez cen Trh řekne „zatím nemáme“, ceny starší než 30 h označí jako možná neplatné.
+  fishao.net nepustí. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
+  podle `checkedAt`), žádný čas; když nejsou z dneška, upozorní na to.
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
   místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
   a přepínač obchodní ceny, pod ním hledání podle jména (`mq=`, stejné jako v Rybách), Jen co můžu chytit (výchozí
