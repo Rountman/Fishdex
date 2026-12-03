@@ -8,6 +8,7 @@ const API = 'https://api.test';
 const WEB = 'https://rountman.github.io';
 const ADMIN = '428601328571514900';
 const HOUR = 3600e3;
+const KEY = 'market-key-0123456789abcdef';
 
 let clock: number;
 let db: ReturnType<typeof memoryDb>;
@@ -36,7 +37,7 @@ beforeEach(() => {
   discordId = ADMIN;
   app = createApp({
     db, fetch: fakeFetch, now: () => clock,
-    config: { clientId: 'cid', clientSecret: 'secret', adminIds: new Set([ADMIN]), allowedOrigins: [WEB] },
+    config: { clientId: 'cid', clientSecret: 'secret', adminIds: new Set([ADMIN]), allowedOrigins: [WEB], marketKey: KEY },
   });
 });
 
@@ -139,5 +140,50 @@ describe('POST /admin/market/refresh', () => {
     const res = await call('POST', '/admin/market/refresh', token);
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'market_failed', reason: 'HTTP 403' });
+  });
+});
+
+describe('POST /market/submit (the admin userscript)', () => {
+  const submit = (body: string, key: string | null = KEY) =>
+    app(new Request(`${API}/market/submit`, { method: 'POST', headers: key ? { Authorization: `Bearer ${key}` } : {}, body }));
+
+  it('needs the market key', async () => {
+    expect((await submit(page.body, null)).status).toBe(401);
+    expect((await submit(page.body, 'x'.repeat(32))).status).toBe(401);
+    const off = createApp({ db, fetch: fakeFetch, now: () => clock, config: { clientId: 'c', clientSecret: 's', adminIds: new Set(), allowedOrigins: [] } });
+    const res = await off(new Request(`${API}/market/submit`, { method: 'POST', headers: { Authorization: `Bearer ${KEY}` }, body: page.body }));
+    expect(res.status).toBe(503);
+    expect(rows()).toEqual([]);
+  });
+
+  it('stores the prices for everyone and checks them against our formula', async () => {
+    const res = await submit(page.body);
+    expect(res.status).toBe(200);
+    const body = await res.json() as { result: string; fish: number; outOfRangeCount: number; unknown: string[] };
+    expect(body.result).toBe('new');
+    expect(body.fish).toBe(620);
+    expect(body.outOfRangeCount).toBe(0);              // the 100 real prices fit the formula
+    expect(body.unknown).toHaveLength(520);            // the made-up padding ids
+    expect(((await (await call('GET', '/market')).json()) as { prices: Record<string, number[]> }).prices['528']).toEqual([38949, 116847, 95]);
+    clock += HOUR;
+    expect(((await (await submit(page.body)).json()) as { result: string }).result).toBe('same');
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('flags prices the formula would not expect', async () => {
+    const wrong = fullMarket();
+    wrong['528'] = [5, 15, 0];
+    const body = await (await submit(encodeMarket(wrong))).json() as { outOfRangeCount: number; outOfRange: { id: string }[] };
+    expect(body.outOfRangeCount).toBe(1);
+    expect(body.outOfRange[0].id).toBe('528');
+  });
+
+  it('rejects a page that is not the market, keeping the last prices', async () => {
+    await submit(page.body);
+    const res = await submit('{"nodes":[]}');
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: 'bad_market', reason: 'no prices in the page data' });
+    expect((await submit('x'.repeat(300 * 1024))).status).toBe(413);
+    expect(rows()).toHaveLength(1);
   });
 });

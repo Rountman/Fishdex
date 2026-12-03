@@ -30,7 +30,9 @@ type Props = {
 
 const when = (ms: number, lang: Lang) =>
   new Date(ms).toLocaleString(lang, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
-const fbValue = (v: string) => (/^\d{1,8}$/.test(v) && Number(v) <= PRICE_LIMIT ? Number(v) : null);
+/** Older than this, the slip says the prices may no longer be today's. */
+const OLD_MS = 30 * 3600e3;
+const fbValue =(v: string) => (/^\d{1,8}$/.test(v) && Number(v) <= PRICE_LIMIT ? Number(v) : null);
 
 export function MarketView({ fish, areas, progress, market, filters, sort, trade, onFilters, onSort, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
@@ -44,6 +46,7 @@ export function MarketView({ fish, areas, progress, market, filters, sort, trade
 
   // the percent field may be mid-edit ("", "1"); the saved value changes only when it is valid
   const [draft, setDraft] = useState<string | null>(null);
+  const [openedAt] = useState(Date.now);
 
   const fb = (n: number) => `${fmtNum(n, lang)} FB`;
   const sortHead = (key: MarketSort, label: string, dir: 'ascending' | 'descending', num = true) => (
@@ -68,9 +71,12 @@ export function MarketView({ fish, areas, progress, market, filters, sort, trade
             </p>
           )}
           {status === 'loading' && <p className={styles.status}>{m.loading}</p>}
+          {status === 'none' && <p className={styles.status}>{m.none}</p>}
           {(status === 'off' || status === 'error' || status === 'stale') && (
             <p className={styles.status} data-warn>{status === 'stale' ? m.stale : status === 'off' ? m.off : m.error}</p>
           )}
+          {/* prices change daily; nobody sent newer ones for over a day */}
+          {data && status !== 'stale' && openedAt - data.checkedAt > OLD_MS && <p className={styles.status} data-warn>{m.old}</p>}
           <p className={`note ${styles.slipNote}`}>{m.source}</p>
         </div>
 

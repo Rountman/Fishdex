@@ -156,11 +156,19 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 
 ## Záložka Trh
 
-- Dnešní ceny ve Fish Marketu z fishao.net/wiki/market. Worker je stahuje **cron každou hodinu**
-  (`worker/src/market.ts`: SvelteKit `__data.json`, formát devalue, čte se jako JSON, nic se nespouští) a drží
-  v D1 (`market`, řádek na každou změnu cen, 90 dní). Web: `GET /market` → `{ seenAt, checkedAt, prices:
-  { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`. Admin může stáhnout hned:
-  `POST /admin/market/refresh`. Když stažení selže nebo se stránka změní, zůstává poslední snímek.
+- Dnešní ceny ve Fish Marketu z fishao.net/wiki/market. **fishao.net blokuje automatické požadavky** (Cloudflare,
+  HTTP 403 i z Workeru), proto je **nahrává správce uživatelským skriptem** `web/public/fishdex-market.user.js`
+  (Tampermonkey, instalace z `<Pages>/fishdex-market.user.js`): když správce sám otevře stránku trhu, skript vezme
+  `/wiki/market/__data.json`, který prohlížeč stejně načte, a pošle ho na `POST /market/submit` s klíčem
+  `MARKET_SUBMIT_KEY` (`wrangler secret`, nikdy v repu; v skriptu se zadá při prvním spuštění). Nic neběží na pozadí.
+  Blokaci NIKDY neobcházet (podvržený User-Agent, headless prohlížeč, proxy, jiné IP); ceny z Firestore
+  fishao-tracker.cz (App Check) taky ne.
+- Worker (`worker/src/market.ts`: SvelteKit devalue, čte se jako JSON, nic se nespouští) drží ceny v D1 (`market`,
+  řádek na každou změnu cen, 90 dní). Odpověď na odeslání hlásí ceny mimo 0,9–2,25× našeho základu
+  (`worker/src/market-base.json` z `build-data.ts`) a neznámá id: kontrola vzorce na všech rybách. Web: `GET /market`
+  → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
+  Hodinový cron (`refreshMarket`, `POST /admin/market/refresh`) je v kódu, ale vypnutý (`crons = []`), dokud nás
+  fishao.net nepustí. Bez cen Trh řekne „zatím nemáme“, ceny starší než 30 h označí jako možná neplatné.
 - Filtry **jen** Oblasti (multi, `marea=`), Cena od–do FB (`mmin`, `mmax`; dnešní cena, bez ní odhad rozpětí)
   a Jen co můžu chytit (výchozí zapnuto, `mown=0`). Řazení hlavičkou: Dnes (výchozí, od nejdražší), Od včera,
   Ryba (`msort=`). URL `tab=market`.
@@ -193,7 +201,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   s ostatními filtry („on má, já ne“ = Chovatel + Za domem: nemám). Dokud se registr nenačte, nezužuje nic.
 - Detail ryby z Backyardu: řádek Chovatelé se jmény hráčů (max. 6 + „a N dalších“), jméno = filtr Chovatel.
 - Backend `worker/` (Cloudflare Worker + D1): `GET /breeders`, `/auth/login|callback`, `GET|PUT|DELETE /me`,
-  `GET /breeders/:id/catches`, `POST /breeders/:id/report`, `/admin/*`, a pro Trh `GET /market` + cron (viz Záložka Trh).
+  `GET /breeders/:id/catches`, `POST /breeders/:id/report`, `/admin/*`, a pro Trh `GET /market` + `POST /market/submit` (viz Záložka Trh).
   Seznam nese jen počty úlovků (`counts`), samotné
   ryby se stahují po jednom hráči. Server přijme jen ID ryb z Backyardu (`worker/src/backyard.json`) a u úlovků jen známé
   ryby (`worker/src/fish.json`; oba generuje `build-data.ts` z `data/`), CORS jen Pages + localhost, rate limit zápisů a nahlášení.

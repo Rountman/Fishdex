@@ -1,7 +1,7 @@
 // Today's Fish Market prices from our API, loaded only when a view needs them. The last answer is
 // kept in localStorage (guarded like everything else), so prices show at once and survive an outage.
 import { useEffect, useRef, useState } from 'react';
-import { api, API_URL } from '../breeders/api';
+import { api, API_URL, ApiError } from '../breeders/api';
 import { browserStorage } from '../progress/storage';
 import type { MarketData } from './market';
 
@@ -11,9 +11,10 @@ const FRESH_MS = 15 * 60e3;
 
 /**
  * off = no API in this build, idle = not asked yet, loading = first load, ok = prices shown,
- * stale = refresh failed, the last known prices are shown, error = no prices at all.
+ * stale = refresh failed, the last known prices are shown, none = the API has no prices yet,
+ * error = the API could not be reached.
  */
-export type MarketStatus = 'off' | 'idle' | 'loading' | 'ok' | 'stale' | 'error';
+export type MarketStatus = 'off' | 'idle' | 'loading' | 'ok' | 'stale' | 'none' | 'error';
 export type MarketState = { status: MarketStatus; data: MarketData | null };
 
 type Cached = { savedAt: number; data: MarketData };
@@ -58,7 +59,9 @@ export function useMarket(wanted: boolean): MarketState {
         writeCache(data);
         setState({ status: 'ok', data });
       })
-      .catch(() => setState(s => ({ status: s.data ? 'stale' : 'error', data: s.data })));
+      .catch((e: unknown) => setState(s => ({
+        status: s.data ? 'stale' : e instanceof ApiError && e.status === 404 ? 'none' : 'error', data: s.data,
+      })));
   }, [wanted]);
 
   // asked for and nothing yet: the effect above is loading it

@@ -478,6 +478,12 @@ async function main() {
   await writeFile(join(REPO, 'worker', 'src', 'backyard.json'), JSON.stringify(backyard, null, 1) + '\n');
   // and, for comparing journals, only fish the game has
   await writeFile(join(REPO, 'worker', 'src', 'fish.json'), JSON.stringify(fish.map(f => f.id).sort(), null, 1) + '\n');
+  // and, to check submitted market prices against our formula, the base price per fishao.net id
+  const bases = Object.fromEntries(net.fish.flatMap(n => {
+    const b = basePrice(n, levels);
+    return b === null ? [] : [[String(n.id), Math.round(b * 1000) / 1000]];
+  }));
+  await writeFile(join(REPO, 'worker', 'src', 'market-base.json'), JSON.stringify(bases, null, 1) + '\n');
   // official Palm Island map (1000x1000 webp, ~90 kB), the zone grid is drawn over it
   await mkdir(OUT_MAPS, { recursive: true });
   await copyFile(join(REPO, 'images', 'maps', 'palm-island.webp'), join(OUT_MAPS, 'palm-island.webp'));

@@ -2,7 +2,7 @@
 // the outside world (database, Discord, clock) comes in through `Deps`, so tests run it in Node.
 import BACKYARD_LIST from './backyard.json';
 import FISH_LIST from './fish.json';
-import { latestMarket, MarketError, refreshMarket } from './market';
+import { checkPrices, decodeMarket, latestMarket, MarketError, refreshMarket, storeMarket, type Prices } from './market';
 import { cleanCatches, cleanFish, cleanNick, nickKey, type Catches } from './validate';
 
 /** Every fish of the game: what can be published as caught / glowing. */
@@ -24,6 +24,8 @@ export type Config = {
   adminIds: ReadonlySet<string>;
   /** Origins the web app runs on: CORS and where login may return to. */
   allowedOrigins: readonly string[];
+  /** `wrangler secret put MARKET_SUBMIT_KEY`: the admin's userscript sends market prices with it; empty = off. */
+  marketKey?: string;
 };
 export type Deps = { db: Db; config: Config; fetch: typeof fetch; now: () => number };
 
@@ -34,6 +36,8 @@ export const REPORT_LIMIT = 10;          // per reporter per 24 h
 export const AUTO_HIDE_REPORTS = 3;
 /** Two full lists of all fish are about 22 kB. */
 const MAX_BODY = 64 * 1024;
+/** The wiki's market page data is about 33 kB. */
+const MAX_MARKET = 256 * 1024;
 
 const DISCORD_AUTHORIZE = 'https://discord.com/oauth2/authorize';
 const DISCORD_TOKEN = 'https://discord.com/api/oauth2/token';
@@ -364,6 +368,31 @@ export function createApp(deps: Deps) {
     return json(req, { seenAt: r.seen_at, checkedAt: r.checked_at, prices: JSON.parse(r.prices) as unknown }, 200,
       { 'Cache-Control': 'public, max-age=300' });
   }
+  /**
+   * The admin's userscript on fishao.net/wiki/market sends the page data it loaded (__data.json, as text).
+   * Only with the market key. The answer lists prices our formula would not expect, to check it on every fish.
+   */
+  async function submitMarket(req: Request) {
+    if (!config.marketKey) throw new HttpError(503, 'not_configured');
+    const m = /^Bearer (\S{20,200})$/.exec(req.headers.get('Authorization') ?? '');
+    // compare hashes, not the strings, so the time taken says nothing about the key
+    if (!m || await sha256(m[1]) !== await sha256(config.marketKey)) throw new HttpError(401, 'unauthorized');
+    const text = await req.text();
+    if (text.length > MAX_MARKET) throw new HttpError(413, 'too_large');
+    let prices: Prices;
+    try {
+      prices = decodeMarket(text);
+    } catch (e) {
+      if (e instanceof MarketError) throw new HttpError(422, 'bad_market', { reason: e.message });
+      throw e;
+    }
+    const result = await storeMarket(db, prices, now());
+    const { outOfRange, unknown } = checkPrices(prices);
+    return json(req, {
+      result, fish: Object.keys(prices).length, outOfRangeCount: outOfRange.length, outOfRange: outOfRange.slice(0, 50), unknown,
+    });
+  }
+
   /** Admin: fetch now instead of waiting for the next cron run (e.g. right after a deploy). */
   async function refreshNow(req: Request) {
     await requireAdmin(req);
@@ -383,6 +412,7 @@ export function createApp(deps: Deps) {
 
     if (path === '/breeders' && m === 'GET') return list(req);
     if (path === '/market' && m === 'GET') return market(req);
+    if (path === '/market/submit' && m === 'POST') return submitMarket(req);
     if (path === '/admin/market/refresh' && m === 'POST') return refreshNow(req);
     if (path === '/auth/login' && m === 'GET') return login(url);
     if (path === '/auth/callback' && m === 'GET') return callback(url);
