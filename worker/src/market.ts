@@ -19,6 +19,9 @@ export type Prices = Record<string, [number, number, number]>;
 
 export class MarketError extends Error {}
 
+/** devalue's index for -0 (e.g. a "since yesterday" of -0 %). */
+const NEGATIVE_ZERO = -6;
+
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export function decodeMarket(text: string): Prices {
@@ -30,6 +33,9 @@ export function decodeMarket(text: string): Prices {
     const data = isObj(node) && node.type === 'data' ? node.data : null;
     if (!Array.isArray(data) || !isObj(data[0]) || typeof data[0].prices !== 'number') continue;
     const at = (i: unknown): unknown => {
+      // devalue writes a few values as negative "indices"; -0 is the only one a price or a change can be
+      // (-1 undefined, -2 hole, -3 NaN, -4/-5 ±Infinity stay errors)
+      if (i === NEGATIVE_ZERO) return 0;
       if (typeof i !== 'number' || !Number.isInteger(i) || i < 0 || i >= data.length) throw new MarketError(`bad index ${String(i)}`);
       return data[i];
     };

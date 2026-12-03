@@ -63,6 +63,18 @@ describe('decodeMarket', () => {
     for (const [id, v] of Object.entries(REAL)) expect(p[id], id).toEqual(v);
   });
 
+  it('reads -0 the way devalue writes it (index -6), e.g. no change since yesterday', () => {
+    const prices = fullMarket();
+    prices['14'] = [118, 355, -0];
+    const body = encodeMarket(prices);
+    expect(body).toContain('"change":-6');
+    expect(decodeMarket(body)['14']).toEqual([118, 355, 0]);
+    // the other special values (undefined, NaN, Infinity) are not prices
+    for (const special of [-1, -3, -4]) {
+      expect(() => decodeMarket(body.replace('"change":-6', `"change":${special}`))).toThrow(MarketError);
+    }
+  });
+
   it('rejects anything that is not the market page', () => {
     const bad = [
       'not json', '{}', '{"nodes":[]}',

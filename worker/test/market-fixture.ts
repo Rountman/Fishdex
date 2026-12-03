@@ -23,6 +23,7 @@ export function encodeMarket(prices: Prices): string {
   const data: unknown[] = [{ prices: 1 }, map];
   const seen = new Map<number, number>();
   const ref = (v: number) => {
+    if (Object.is(v, -0)) return -6;                  // devalue's NEGATIVE_ZERO, as fishao.net sends it
     if (!seen.has(v)) { seen.set(v, data.length); data.push(v); }
     return seen.get(v)!;
   };
