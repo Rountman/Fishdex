@@ -39,7 +39,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   A–H jako Palm Island (`EFPT_PALM_ISLAND_ZONE_*`; „Vnější oblast“ = A … „Malé ostrovy“ = H), zóny
   Palm Islandu z něj sedí s fishao.net. Bundle se čte jako text, nespouští se.
   Jeho odhad ceny (`estimated_prices`) web **nepoužívá** (vynechává „× vzácnější“). Ceny od hráčů z jejich
-  Firestore nebereme.
+  Firestore nebereme. **Váhy šancí podle hvězd** (`RATING_SPAWN_WEIGHTS`, bundle z 2026-12-03) používá
+  „Kam dnes na ryby“ v Trhu (`STAR_WEIGHT` v `web/src/market/profit.ts`, ruční opis s datem).
 - **Ceny ryb** (ověřeno 2026-12-03, viz `web/src/market/estimate.ts` a test proti 100 cenám z fishao.net):
   základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × (1 + L / 40) / factor`, L = nejnižší úroveň odemčení
   lokací ryby (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), `factor` z fishao.net
@@ -188,6 +189,18 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (rozhodnutí uživatele); čtečka dostane text „prodej se vyplatí / nevyplatí“.
   Filtr **Jen v plusu** (`mplus=1`, `inPlus` v `market/market.ts`): jen ryby, jejichž dnešní (obyčejná) cena je aspoň
   obchodní cena; ukáže se a platí jen se zapnutou obchodní cenou.
+- **Kam dnes na ryby** (`market/profit.ts`, `BestSpots`), úplně nahoře v Trhu: 4 dlaždice s nejlepšími kombinacemi
+  lokace (i místa a zóny) × návnada (těsto, rostlinná, nástraha, hmyz) podle **výnosnosti** (na webu nikdy „ROI“),
+  pod nimi čistý zisk na nához; klik = filtr Lokace. „Zobrazit všechny“ rozbalí tabulku jen s lokací, návnadou a
+  výnosností. Model uživatelovy tabulky (ověřeno 2026-12-03, test proti `fixtures/profit-table-2026-12-03.json`):
+  šance ryby = váha hvězd (fishao-tracker.cz) × faktor / max(1, Σ faktorů ryb se stejnými hvězdami v té vodě na tu
+  návnadu), hodnota náhozu = 0,85 × Σ šance × dnešní cena, náklad = návnada za kus (rostlinná 79/40, nástraha 150/25,
+  hmyz 150/20, těsto 0; od uživatele) + 5,25 FB (pevná částka z tabulky), výnosnost = (hodnota − náklad) / náklad.
+  Molo, člun, vor a za plotem = volná voda oblasti + ryby místa (jako tracker i tabulka, jinak než filtry Ryb);
+  farma, pyramida, továrna, nádrže a zóny jen svoje ryby. Jen ryby **v sezóně** dnešního dne UTC (rozhodnutí
+  uživatele; tabulka počítá celý rok), denní doba ani pruty se nepočítají, „Jen co můžu chytit“ po oblastech
+  (Backyard `bred`, Club a Lucky Raft `unlocked`). Čísla tabulky se nereprodukují: bere jiné „průměrné“ ceny
+  (komunitní ceník trackeru?), ne dnešní z fishao.net. Shody, které na cenách nezávisí, sedí všechny.
 - Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ na svém místě v pořadí.
   Detail ryby: řádek „Dnes na trhu“ (cena, zářivá, obchod) vedle odhadu `Fish.price`.
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je

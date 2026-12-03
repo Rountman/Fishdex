@@ -8,6 +8,8 @@ import type { MarketFilters, Row } from '../market/market';
 import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf, type Trade } from '../market/trade';
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
+import type { Profit } from '../market/profit';
+import { BestSpots } from './BestSpots';
 import { SearchIcon } from './icons';
 import { Stars } from './Stars';
 import filterStyles from './Filters.module.css';
@@ -19,6 +21,8 @@ type Props = {
   areas: readonly Area[];
   facets: Facets;
   market: MarketState;
+  /** "Kam dnes na ryby", best yield first; null = no prices. */
+  best: readonly Profit[] | null;
   filters: MarketFilters;
   trade: { on: boolean; pct: number };
   /** Phones: no location index column, a select above the cards instead. */
@@ -32,7 +36,7 @@ type Props = {
 /** Prices change once a day: only the day matters, no time. */
 const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-export function MarketView({ rows, total, areas, facets, market, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
+export function MarketView({ rows, total, areas, facets, market, best, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const ids = { search: useId(), place: useId(), pct: useId(), own: useId() };
@@ -57,6 +61,8 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
   return (
     <div className={styles.view}>
       <h2 className="visually-hidden">{m.title}</h2>
+
+      <BestSpots list={best} areaName={areaName} onPlace={place => onFilters({ place })} />
 
       <div className={styles.head}>
         <div className={styles.slip} aria-live="polite">

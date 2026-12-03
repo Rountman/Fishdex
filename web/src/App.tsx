@@ -27,6 +27,8 @@ import { areaScores, journalOf, split, WHATS, type What } from './breeders/compa
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
 import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters } from './market/market';
+import { mmdd } from './current/current';
+import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
 import { MOBILE, useMediaQuery } from './hooks/useMediaQuery';
@@ -273,6 +275,11 @@ export default function App() {
     [tab, market.data, mFilters, p.progress, lang, mTradePct]);
   const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct) : null),
     [tab, market.data, mFilters, p.progress, mTradePct]);
+  // "Kam dnes na ryby": today's prices, fish in season this UTC day, "Jen co můžu chytit" like the cards
+  const mBest = useMemo(
+    () => (tab === 'market' && market.data ? profits(FISH, AREAS, market.data, mmdd(Date.now()), p.progress, mFilters.catchable) : null),
+    [tab, market.data, p.progress, mFilters.catchable],
+  );
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);
   /** From the register or a fish detail: the journal grid with one player's backyard. */
@@ -348,7 +355,7 @@ export default function App() {
               />
             ) : tab === 'market' ? (
               <MarketView
-                rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} filters={mFilters}
+                rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} best={mBest} filters={mFilters}
                 trade={prefs.trade} mobile={mobile} areaName={areaName}
                 onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
               />

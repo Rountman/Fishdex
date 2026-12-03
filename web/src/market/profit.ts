@@ -1,0 +1,108 @@
+// "Kam dnes na ryby": what one cast earns at each location with each of the four shop baits, at
+// today's Fish Market prices. The model of the user's spreadsheet, worked out 2026-12-03:
+//
+//   chance of a fish = STAR_WEIGHT[stars] × factor / max(1, Σ factors of the fish with the same stars in that
+//                      water on that bait, itself included)                  (fishao-tracker.cz, its exact formula)
+//   value of a cast  = SPOT_QUALITY × Σ chance × today's price
+//   cost of a cast   = bait price per piece + CAST_COST
+//   profit           = value − cost,   yield ("výnosnost" on the site) = profit / cost
+//
+// - STAR_WEIGHT = the chance that a fish of those stars bites at all; fish with the same stars share it (by
+//   "× rarer"), a star level nobody has there is lost. Read from the fishao-tracker.cz bundle
+//   (RATING_SPAWN_WEIGHTS, app.19baaa9769.min.js, 2026-12-03); its fish table shows these chances.
+// - The table's 7 pairs of rows with the very same number come out the same here too (whatever the prices), and
+//   which water × bait has any fish matches all 160 cells. Its numbers themselves differ: it used other prices
+//   ("average", not today's fishao.net price: e.g. Golden Cave Catfish 631 FB against 4 227 FB) and counts fish
+//   out of season too. We count only fish in season that day (user decision); `day: null` = the whole year.
+// - Bait prices from the user (2026-12-03): vegetal 79 FB / 40, lures 150 FB / 25, insects 150 FB / 20,
+//   dough free. The table adds 5.25 FB to every cast on top of the bait (CAST_COST, meaning unknown): its costs
+//   per cast are exactly 5.25 / 7.225 / 11.25 / 12.75.
+// - Rods and time of day are not counted (as in the table).
+// - Waters like the tracker and the table: a pier, boat, raft or enclosure adds its own fish to the open water of
+//   its area; farm, pyramid, factory, ponds and zones are their own waters (their fish only).
+import { isUnlockArea, type Area, type Fish } from '../data/types';
+import type { Bait, Spot } from '../i18n/dictionaries';
+import type { Progress } from '../progress/schema';
+import { inSeasonOn } from '../current/current';
+import type { MarketData } from './market';
+
+export const PROFIT_BAITS = ['Dough', 'Vegetal', 'Lures', 'Insects'] as const satisfies readonly Bait[];
+export type ProfitBait = typeof PROFIT_BAITS[number];
+
+/** Price of one piece of bait in fishbucks (shop pack price / pieces). */
+export const BAIT_PRICE: Record<ProfitBait, number> = { Dough: 0, Vegetal: 79 / 40, Lures: 150 / 25, Insects: 150 / 20 };
+/** Added to every cast by the user's table (its meaning is not known), fishbucks. */
+export const CAST_COST = 5.25;
+/** "Spot quality" of the table: 85 % of the full value. */
+export const SPOT_QUALITY = 0.85;
+/** Chance per cast that a fish of these stars bites, shared by the fish with the same stars (fishao-tracker.cz). */
+export const STAR_WEIGHT = { 1: 0.58, 2: 0.24, 3: 0.067, 4: 0.017, 5: 0.00048 } as const;
+/** Spots that are part of their area's open water: their fish come on top of the area's. */
+const OPEN_SPOTS: ReadonlySet<Spot> = new Set<Spot>(['Pier', 'Boat', 'Raft', 'Enclosure']);
+
+export const castCost = (b: ProfitBait) => BAIT_PRICE[b] + CAST_COST;
+
+export type Water = { area: string; spot: Spot | null };
+export type Profit = Water & {
+  bait: ProfitBait;
+  /** Fish that bite there on that bait that day. */
+  fish: number;
+  /** Fishbucks per cast. */
+  value: number;
+  cost: number;
+  profit: number;
+  /** profit / cost, 1 = +100 %. */
+  yield: number;
+};
+
+/** A fish can be caught in this area: a backyard needs it bred, the club and Lucky Raft need it unlocked. */
+const canCatchIn = (f: Fish, area: Area, progress: Progress) => {
+  const s = progress.fish[f.id];
+  return area.kind === 'backyard' ? !!s?.bred : isUnlockArea(area.id) ? !!s?.unlocked : true;
+};
+
+/** The fish of one water: open water = fish of the area without a spot there. */
+function waterFish(fish: readonly Fish[], area: Area, spot: Spot | null): Fish[] {
+  const inArea = fish.filter(f => f.areas.includes(area.id));
+  const open = inArea.filter(f => !f.spots[area.id]?.length);
+  if (spot === null) return area.open ? open : [];
+  const own = inArea.filter(f => f.spots[area.id]?.includes(spot));
+  return area.open && OPEN_SPOTS.has(spot) ? [...open, ...own] : own;
+}
+
+/** Chance per cast of each fish in `biting` (one water, one bait). */
+export function chances(biting: readonly Fish[]): number[] {
+  const factor = (f: Fish) => 1 / (f.rarer ?? 1);
+  const share: Record<number, number> = {};
+  for (const f of biting) share[f.rarity] = (share[f.rarity] ?? 0) + factor(f);
+  return biting.map(f => (STAR_WEIGHT[f.rarity] * factor(f)) / Math.max(1, share[f.rarity]));
+}
+
+/**
+ * One value per water and bait with at least one fish, best yield first. `day` = "MM-DD" (UTC): only fish in
+ * season then, null = all year. `catchable` = "Jen co můžu chytit".
+ */
+export function profits(
+  fish: readonly Fish[], areas: readonly Area[], data: MarketData, day: string | null, progress: Progress, catchable: boolean,
+): Profit[] {
+  const out: Profit[] = [];
+  const inSeason = day === null ? fish : fish.filter(f => inSeasonOn(f.season, day));
+  for (const area of areas) {
+    const pool = catchable ? inSeason.filter(f => canCatchIn(f, area, progress)) : inSeason;
+    for (const spot of [null, ...area.spots]) {
+      const water = waterFish(pool, area, spot);
+      for (const bait of PROFIT_BAITS) {
+        const biting = water.filter(f => f.bait.includes(bait));
+        if (!biting.length) continue;
+        const c = chances(biting);
+        const value = SPOT_QUALITY * biting.reduce((s, f, i) => s + c[i] * (data.prices[String(f.netId)]?.[0] ?? 0), 0);
+        const cost = castCost(bait);
+        out.push({ area: area.id, spot, bait, fish: biting.length, value, cost, profit: value - cost, yield: (value - cost) / cost });
+      }
+    }
+  }
+  return out.sort((a, b) => b.yield - a.yield || b.profit - a.profit);
+}
+
+/** The Trh location filter value of a water ('area' or 'area:Spot'). */
+export const placeOf = (w: Water) => (w.spot ? `${w.area}:${w.spot}` : w.area);

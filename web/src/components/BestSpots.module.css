@@ -1,0 +1,67 @@
+/* "Kam dnes na ryby": four specimen labels, the best one wider, then the whole ranking as a plain table. */
+.best { display: grid; justify-items: start; gap: var(--space-3); }
+.best > * { margin: 0; }
+.k { color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase; }
+.status { color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+
+.tiles {
+  list-style: none; margin: 0; padding: 0; justify-self: stretch;
+  display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr)); gap: var(--space-4);
+}
+.tile {
+  position: relative; display: grid; grid-template-rows: auto auto 1fr auto; align-content: start; min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--color-ink) 14%, transparent); border-radius: var(--radius-slip);
+  background: var(--color-slip); box-shadow: var(--shadow-slip);
+}
+.tile:hover { box-shadow: var(--shadow-slip-lift); border-color: var(--color-ink); }
+.tile:first-child { border-top: 3px solid var(--color-rise); }
+.tile p { margin: 0; min-width: 0; }
+.hit { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: inherit; cursor: pointer; }
+.hit:focus-visible { outline: 2.5px solid var(--color-focus); outline-offset: -3px; }
+
+/* the rank as a catalogue number in the corner */
+.rank {
+  position: absolute; top: var(--space-2); right: var(--space-3);
+  color: var(--color-ink-faint); font: italic 700 22px/1 var(--font-display);
+}
+.place { padding-right: var(--space-6); font: var(--fw-name) 18px/1.15 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.bait {
+  justify-self: start; margin-top: var(--space-2) !important; padding: 1px 6px;
+  border: 1.5px solid var(--color-ink-faint); border-radius: 3px;
+  color: var(--color-ink-soft); font: 800 11px/1.5 var(--font-text); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.yield {
+  align-self: end; margin-top: var(--space-4) !important;
+  color: var(--color-rise); font: 700 34px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap;
+}
+.tile:first-child .yield { font-size: 44px; }
+.per { margin-top: var(--space-1) !important; color: var(--color-ink-soft); font: var(--fw-strong) var(--fs-sm)/1.2 var(--font-text); }
+.tile[data-loss] .yield { color: var(--color-danger); }
+.tile[data-loss]:first-child { border-top-color: var(--color-danger); }
+
+.note { max-width: 72ch; }
+
+.rest {
+  justify-self: stretch; max-width: 640px; border-collapse: collapse;
+  font: var(--fs-ui)/1.3 var(--font-text); font-variant-numeric: tabular-nums;
+}
+.rest th {
+  padding: var(--space-1) var(--space-3) var(--space-2) 0; border-bottom: 1.5px solid var(--color-ink); text-align: left;
+  color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase;
+}
+.rest td { padding: 5px var(--space-3) 5px 0; border-bottom: 1px dotted var(--color-ink-faint); }
+.rest th:last-child, .num { padding-right: 0; text-align: right; white-space: nowrap; }
+.num { font-weight: var(--fw-strong); color: var(--color-rise); }
+.rest tr[data-loss] .num { color: var(--color-danger); }
+
+@media (max-width: 1100px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile:first-child .yield { font-size: 34px; }
+}
+@media (max-width: 760px) {
+  .tiles { gap: var(--space-3); }
+  .tile { padding: var(--space-3); }
+  .place { font-size: 16px; }
+  .yield, .tile:first-child .yield { font-size: 26px; }
+}
