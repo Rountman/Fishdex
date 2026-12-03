@@ -70,15 +70,17 @@
 
 .prices { align-self: end; display: grid; gap: 2px; padding-top: var(--space-2); border-top: 1px dotted var(--color-ink-faint); }
 .prices p { margin: 0; font-variant-numeric: tabular-nums; }
+.price, .shiny { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); }
 .price { font: 700 30px/1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
 .price small { font: var(--fw-strong) var(--fs-sm)/1 var(--font-text); color: var(--color-ink-soft); }
 .shiny { color: var(--color-ink-soft); font-size: var(--fs-sm); }
-.tradeLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); margin-top: var(--space-1) !important; font-size: var(--fs-ui); font-weight: var(--fw-strong); }
+/* trading price right after the price it is taken from */
+.trade1, .trade2 { display: inline-flex; align-items: baseline; gap: var(--space-1); white-space: nowrap; color: var(--color-ink); font: var(--fw-strong) var(--fs-ui)/1.2 var(--font-text); font-variant-numeric: tabular-nums; }
+.trade2 { font-size: var(--fs-sm); }
 .tag {
   padding: 0 5px; border: 1.5px solid var(--color-stamp); border-radius: 3px; color: var(--color-stamp);
   font: 800 11px/1.5 var(--font-text); letter-spacing: 0.04em;
 }
-.slash { color: var(--color-ink-faint); font-weight: var(--fw-regular); }
 .noPrice { align-self: end; margin: 0; padding-top: var(--space-2); border-top: 1px dotted var(--color-ink-faint); color: var(--color-ink-faint); font: italic var(--fw-regular) var(--fs-note)/1.2 var(--font-display); }
 
 @media (max-width: 760px) {
@@ -86,4 +88,7 @@
   .count { margin-left: 0; flex-basis: 100%; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); }
   .price { font-size: 24px; }
+  .price, .shiny { column-gap: var(--space-2); }
+  .trade1, .trade2 { gap: 3px; }
+  .tag { padding: 0 3px; }
 }

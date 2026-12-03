@@ -144,14 +144,14 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
                 <p className={styles.meta}><Stars r={f.rarity} decorative /> <span>{f.areas.map(areaName).join(', ')}</span></p>
                 {today ? (
                   <div className={styles.prices}>
-                    <p className={styles.price}>{fb(today.price)}<small> FB</small></p>
-                    <p className={styles.shiny}>{m.shinyPrice(`${fb(today.shiny)} FB`)}</p>
-                    {trade.on && (
-                      <p className={styles.tradeLine}>
-                        <span className={styles.tag}>{trade.pct} %</span>
-                        <span>{fb(tradePrice(today.price, trade.pct))} <span className={styles.slash}>/</span> {fb(tradePrice(today.shiny, trade.pct))} FB</span>
-                      </p>
-                    )}
+                    <p className={styles.price}>
+                      <span>{fb(today.price)}<small> FB</small></span>
+                      {trade.on && <span className={styles.trade1}><span className={styles.tag}>{trade.pct} %</span> {fb(tradePrice(today.price, trade.pct))} FB</span>}
+                    </p>
+                    <p className={styles.shiny}>
+                      <span>{m.shinyPrice(`${fb(today.shiny)} FB`)}</span>
+                      {trade.on && <span className={styles.trade2}><span className={styles.tag}>{trade.pct} %</span> {fb(tradePrice(today.shiny, trade.pct))} FB</span>}
+                    </p>
                   </div>
                 ) : <p className={styles.noPrice}>{m.noPrice}</p>}
               </li>
