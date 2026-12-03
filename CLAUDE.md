@@ -169,13 +169,17 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
   Hodinový cron (`refreshMarket`, `POST /admin/market/refresh`) je v kódu, ale vypnutý (`crons = []`), dokud nás
   fishao.net nepustí. Bez cen Trh řekne „zatím nemáme“, ceny starší než 30 h označí jako možná neplatné.
-- Filtry **jen** Oblasti (multi, `marea=`), Cena od–do FB (`mmin`, `mmax`; dnešní cena, bez ní odhad rozpětí)
-  a Jen co můžu chytit (výchozí zapnuto, `mown=0`). Řazení hlavičkou: Dnes (výchozí, od nejdražší), Od včera,
-  Ryba (`msort=`). URL `tab=market`.
+- Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
+  místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
+  a přepínač obchodní ceny, pod ním hledání podle jména (`mq=`, stejné jako v Rybách), Jen co můžu chytit (výchozí
+  zapnuto, `mown=0`), Cena od–do FB (`mmin`, `mmax`; jen dnešní cena) a Řadit (Nejdražší / Nejlevnější /
+  Podle abecedy, `msort=cheap|name`). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
+  hvězdy, oblast, dnešní cena velkým písmem, zářivá, obchod. Změnu „od včera“ ani odhad rozpětí Trh neukazuje.
+  URL `tab=market`.
 - **Obchodní cena** = podíl z dnešní ceny (u zářivé ze zářivé) pro obchod mezi hráči; výchozí zapnuto na 90 %,
   jde vypnout a změnit (1–200 %). Uloženo v `fishdex:prefs:v1` (`trade: { on, pct }`), ne v URL.
-- Ryba bez dnešní ceny (nebo vše bez API) ukáže odhad „~min–max“ kurzívou. Detail ryby: řádek „Dnes na trhu“
-  (cena, zářivá, obchod) vedle odhadu.
+- Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ (na konci řazení, cenový filtr ji skryje).
+  Detail ryby: řádek „Dnes na trhu“ (cena, zářivá, obchod) vedle odhadu `Fish.price`.
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je
   otevřený Trh nebo detail ryby.
 

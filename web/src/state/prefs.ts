@@ -2,7 +2,7 @@
 // progress: every access guarded, missing storage just means defaults.
 import { useCallback, useState } from 'react';
 import type { Lang } from '../i18n/strings';
-import { isTradePct, TRADE_DEFAULT } from '../market/market';
+import { isTradePct, TRADE_DEFAULT } from '../market/trade';
 import { browserStorage } from '../progress/storage';
 import { DEFAULT_ZONE, isValidPref, type ZonePref } from '../time/zone';
 

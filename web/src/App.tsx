@@ -26,7 +26,7 @@ import { AREAS, COLLECTIONS, FISH, FISH_IDS, FURNITURE, FURNITURE_IDS, isBackyar
 import { areaScores, journalOf, split, WHATS, type What } from './breeders/compare';
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
-import { parseMarket, serializeMarket, todayOf, type MarketFilters, type MarketSort } from './market/market';
+import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters, type MarketSort } from './market/market';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
 import { MOBILE, useMediaQuery } from './hooks/useMediaQuery';
@@ -104,8 +104,8 @@ export default function App() {
   // on unless the link says cown=0
   const [curOwn, setCurOwn] = useState(() => readParams().get('cown') !== '0');
   // Trh: marea, mmin, mmax, mown, msort
-  const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams(), CURRENT_AREAS).filters);
-  const [mSort, setMSort] = useState<MarketSort>(() => parseMarket(readParams(), CURRENT_AREAS).sort);
+  const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams()).filters);
+  const [mSort, setMSort] = useState<MarketSort>(() => parseMarket(readParams()).sort);
   // Hráči: who I compare with (entry number), what (null = whatever the player publishes) and where
   const [vs, setVs] = useState(() => parseVs(readParams().get('vs')));
   const [vsWhat, setVsWhat] = useState(() => parseWhat(readParams().get('vwhat')));
@@ -268,6 +268,10 @@ export default function App() {
   const openFish = openId ? fishById.get(openId) ?? null : null;
   // today's prices: only fetched when the Trh tab or a fish detail needs them
   const market = useMarket(tab === 'market' || openId !== null);
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, mSort, lang, INDEX) : []),
+    [tab, market.data, mFilters, p.progress, mSort, lang]);
+  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX) : null),
+    [tab, market.data, mFilters, p.progress]);
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);
   /** From the register or a fish detail: the journal grid with one player's backyard. */
@@ -284,7 +288,7 @@ export default function App() {
     <I18nProvider lang={lang}>
       <MotionConfig reducedMotion="user">
         <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
-        <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' ? 'grid' : 'wide'}>
+        <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' || tab === 'market' ? 'grid' : 'wide'}>
           <Masthead
             total={FISH.length} caught={sum.caught} glow={sum.caughtGlowing} dark={dark}
             onLang={l => setPrefs({ lang: l })}
@@ -309,6 +313,12 @@ export default function App() {
           {/* phone: the index would land under all 615 cards; the overview (tally) carries it there */}
           {tab === 'fish' && view === 'grid' && !mobile && (
             <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.spot} onSelect={selectArea} />
+          )}
+          {tab === 'market' && mFacets && !mobile && (
+            <AreaIndex
+              areas={AREAS} facets={mFacets} area={mFilters.place.split(':')[0]} spot={mFilters.place.includes(':') ? mFilters.place : ''}
+              onSelect={place => changeMFilters({ place })} countOnly title={t.mkt.indexTitle}
+            />
           )}
 
           <main className={styles.log} id="ryby" tabIndex={-1}>
@@ -337,8 +347,9 @@ export default function App() {
               />
             ) : tab === 'market' ? (
               <MarketView
-                fish={FISH} areas={CURRENT_AREAS} progress={p.progress} market={market} filters={mFilters} sort={mSort}
-                trade={prefs.trade} onFilters={changeMFilters} onSort={setMSort} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
+                rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} filters={mFilters} sort={mSort}
+                trade={prefs.trade} mobile={mobile} areaName={areaName}
+                onFilters={changeMFilters} onSort={setMSort} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
               />
             ) : tab === 'timers' ? (
               <TimersView

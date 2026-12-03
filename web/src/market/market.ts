@@ -1,32 +1,38 @@
-// Trh tab: today's Fish Market prices (fishao.net via our API) next to our own estimate.
+// Trh tab: today's Fish Market prices (fishao.net, uploaded by the admin) as cards, with the same
+// location index and name search as the Ryby tab.
+import { AREAS } from '../data';
 import type { Area, Fish } from '../data/types';
 import type { Lang } from '../i18n/strings';
 import { fishName } from '../i18n/format';
 import type { Progress } from '../progress/schema';
-import { inAreas, parseAreaList, serializeAreaList } from '../state/areaList';
 import { canCatch } from '../state/catchable';
-import { SHINY } from './estimate';
+import { applyFilters, EMPTY_FILTERS, facets, locationPatch, type Facets, type Filters } from '../state/filters';
+import type { SearchIndex } from '../state/search';
 
 /** What GET /market returns: prices by fishao.net id, [price, shiny, % since yesterday]. */
 export type MarketData = { seenAt: number; checkedAt: number; prices: Record<string, [number, number, number]> };
-export type Today = { price: number; shiny: number; change: number };
+export type Today = { price: number; shiny: number };
 
 export const todayOf = (f: Fish, data: MarketData | null): Today | null => {
   const p = data?.prices[String(f.netId)];
-  return p ? { price: p[0], shiny: p[1], change: p[2] } : null;
+  return p ? { price: p[0], shiny: p[1] } : null;
 };
 
 export type MarketFilters = {
-  areas: string[];
-  /** Fishbucks, null = no bound. Today's price when known, otherwise the estimated range. */
+  /** '' = everywhere, an area id or '<area>:<Spot>', as in the Ryby tab. */
+  place: string;
+  /** Fish name, Czech or English (the Ryby search). */
+  q: string;
+  /** Today's price in fishbucks, null = no bound. Fish without a price today never match a bound. */
   min: number | null;
   max: number | null;
   /** "Jen co můžu chytit", on by default. */
   catchable: boolean;
 };
-export const DEFAULT_MARKET_FILTERS: MarketFilters = { areas: [], min: null, max: null, catchable: true };
+export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', min: null, max: null, catchable: true };
 
-export const SORTS = ['price', 'change', 'name'] as const;
+/** price = most expensive first, cheap = cheapest first; fish without a price today always last. */
+export const SORTS = ['price', 'cheap', 'name'] as const;
 export type MarketSort = typeof SORTS[number];
 
 export const PRICE_LIMIT = 10_000_000;
@@ -35,17 +41,23 @@ const fb = (v: string | null) => {
   const n = Number(v);
   return n <= PRICE_LIMIT ? n : null;
 };
+const validPlace = (v: string | null, areas: readonly Area[]) =>
+  v && areas.some(a => a.id === v || a.spots.some(s => `${a.id}:${s}` === v)) ? v : '';
 
-export function parseMarket(p: URLSearchParams, areas: readonly Area[]): { filters: MarketFilters; sort: MarketSort } {
+export function parseMarket(p: URLSearchParams, areas: readonly Area[] = AREAS): { filters: MarketFilters; sort: MarketSort } {
   const sort = p.get('msort');
   return {
-    filters: { areas: parseAreaList(p.get('marea'), areas), min: fb(p.get('mmin')), max: fb(p.get('mmax')), catchable: p.get('mown') !== '0' },
+    filters: {
+      place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100),
+      min: fb(p.get('mmin')), max: fb(p.get('mmax')), catchable: p.get('mown') !== '0',
+    },
     sort: (SORTS as readonly string[]).includes(sort ?? '') ? sort as MarketSort : 'price',
   };
 }
 
 export const serializeMarket = (f: MarketFilters, sort: MarketSort) => ({
-  marea: serializeAreaList(f.areas),
+  marea: f.place || null,
+  mq: f.q || null,
   mmin: f.min === null ? null : String(f.min),
   mmax: f.max === null ? null : String(f.max),
   mown: f.catchable ? null : '0',
@@ -54,52 +66,34 @@ export const serializeMarket = (f: MarketFilters, sort: MarketSort) => ({
 
 export type Row = { fish: Fish; today: Today | null };
 
-/** Price used for the price filter and sorting: today's, otherwise the estimated range. */
-const range = (r: Row): [number, number] | null =>
-  r.today ? [r.today.price, r.today.price] : r.fish.price ? [r.fish.price.min, r.fish.price.max] : null;
+/** The Ryby filters doing the location and the name search. */
+const asFilters = (f: MarketFilters): Filters => ({ ...EMPTY_FILTERS, ...locationPatch(f.place), q: f.q });
 
-function passes(r: Row, f: MarketFilters, progress: Progress, skipAreas = false): boolean {
-  if (!skipAreas && !inAreas(r.fish.areas, f.areas)) return false;
+/** "Jen co můžu chytit" and the price bounds, the market's own filters. */
+function keep(r: Row, f: MarketFilters, progress: Progress): boolean {
   if (f.catchable && !canCatch(r.fish, progress)) return false;
-  if (f.min !== null || f.max !== null) {
-    const span = range(r);
-    if (!span) return false;
-    if (f.min !== null && span[1] < f.min) return false;
-    if (f.max !== null && span[0] > f.max) return false;
-  }
-  return true;
+  if (f.min === null && f.max === null) return true;
+  if (!r.today) return false;
+  return (f.min === null || r.today.price >= f.min) && (f.max === null || r.today.price <= f.max);
 }
 
-export function marketRows(fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, sort: MarketSort, lang: Lang): Row[] {
-  const rows = fish.map(x => ({ fish: x, today: todayOf(x, data) })).filter(r => passes(r, f, progress));
-  const name = (r: Row) => fishName(r.fish, lang);
-  const byName = (a: Row, b: Row) => name(a).localeCompare(name(b), lang);
-  // fish with today's price first; the rest by their estimated top price
-  const known = (a: Row, b: Row) => Number(!!b.today) - Number(!!a.today);
-  const price = (r: Row) => r.today?.price ?? r.fish.price?.max ?? -1;
-  const change = (r: Row) => r.today?.change ?? 0;
-  const cmp = sort === 'name' ? byName
-    : sort === 'change' ? (a: Row, b: Row) => known(a, b) || change(b) - change(a) || byName(a, b)
-      : (a: Row, b: Row) => known(a, b) || price(b) - price(a) || byName(a, b);
-  return rows.sort(cmp);
+export function marketRows(
+  fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, sort: MarketSort, lang: Lang, index: SearchIndex,
+): Row[] {
+  const rows = applyFilters(fish, asFilters(f), progress, index)
+    .map(x => ({ fish: x, today: todayOf(x, data) }))
+    .filter(r => keep(r, f, progress));
+  const byName = (a: Row, b: Row) => fishName(a.fish, lang).localeCompare(fishName(b.fish, lang), lang);
+  if (sort === 'name') return rows.sort(byName);
+  const dir = sort === 'cheap' ? 1 : -1;
+  return rows.sort((a, b) => {
+    if (!a.today || !b.today) return Number(!!b.today) - Number(!!a.today) || byName(a, b);
+    return dir * (a.today.price - b.today.price) || byName(a, b);
+  });
 }
 
-/** Fish per area under the other filters (price, "Jen co můžu chytit"), for the area picker. */
-export function areaCounts(fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const x of fish) {
-    if (!passes({ fish: x, today: todayOf(x, data) }, f, progress, true)) continue;
-    for (const a of x.areas) out.set(a, (out.get(a) ?? 0) + 1);
-  }
-  return out;
+/** Counts for the location index: fish per area / spot under the search and the market's own filters. */
+export function marketFacets(fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, index: SearchIndex): Facets {
+  const pool = fish.filter(x => keep({ fish: x, today: todayOf(x, data) }, f, progress));
+  return facets(pool, asFilters(f), progress, index);
 }
-
-/** Trading between players: this share of the market price, whole fishbucks. */
-export const tradePrice = (fishbucks: number, pct: number) => Math.round((fishbucks * pct) / 100);
-/** Estimated shiny range from the estimated price range. */
-export const shinyRange = (p: { min: number; max: number }) => ({ min: p.min * SHINY, max: p.max * SHINY });
-
-export const TRADE_DEFAULT = 90;
-export const TRADE_MIN = 1;
-export const TRADE_MAX = 200;
-export const isTradePct = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= TRADE_MIN && (n as number) <= TRADE_MAX;

@@ -1,12 +1,12 @@
-/* "Trh": a price slip and the trading setting on top, filters, then one ledger of prices. */
+/* "Trh": price slip and the trading switch on top, search and filters, then big cards like the Ryby grid. */
 .view { display: grid; gap: var(--space-5); }
 
-.top { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-5) var(--space-7); }
+.head { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--space-4) var(--space-6); }
 
 /* same glued-in slip as the clock in Aktuální */
 .slip {
   position: relative; display: grid; align-content: start; gap: var(--space-1);
-  flex: 1 1 420px; max-width: 640px; padding: var(--space-4) var(--space-5);
+  flex: 1 1 380px; padding: var(--space-4) var(--space-5);
   background: var(--color-slip); border-radius: var(--radius-slip); box-shadow: var(--shadow-slip);
 }
 .slip::before {
@@ -15,88 +15,76 @@
 }
 .slip p { margin: 0; }
 .k { color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase; }
-.since { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
-.v { font: 700 30px/1.1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
-.z { color: var(--color-ink-soft); font-size: var(--fs-sm); }
+.since {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3);
+  font: 700 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums lining-nums;
+}
+.z { color: var(--color-ink-soft); font: var(--fw-regular) var(--fs-sm)/1.2 var(--font-text); }
 .status { font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
 .status[data-warn] { color: var(--color-warn); }
 .slipNote { margin-top: var(--space-1) !important; }
 
-/* trading price: a separate setting, kept apart from the filters */
+/* trading price: its own switch, kept apart from the filters */
 .trade {
   display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: var(--space-2) var(--space-3);
-  flex: 0 1 360px; padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--color-ink-faint); border-radius: var(--radius-slip);
+  flex: 0 1 340px; padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--color-ink-faint); border-radius: var(--radius-slip);
 }
 .pct { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-ui); }
 .pct input { width: 72px; }
 .pct input:disabled { opacity: 0.5; }
 .tradeNote { flex-basis: 100%; margin: 0; }
 
-.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
-.priceFilter { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.label { font-size: var(--fs-ui); color: var(--color-ink-soft); }
-.filterNote { flex-basis: 100%; margin: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
+.field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: italic var(--fw-regular) var(--fs-note)/1 var(--font-display); color: var(--color-ink-soft); }
+.field input, .field select { font-style: normal; }
+.count { margin: 0 0 0 auto; color: var(--color-ink-faint); font: var(--fw-strong) var(--fs-sm)/1 var(--font-text); }
+.ownNote { margin: 0; }
 
-.count { margin: 0; color: var(--color-ink-faint); font: var(--fw-strong) var(--fs-sm)/1 var(--font-text); }
 .empty {
-  display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px dashed var(--color-ink-faint);
-  color: var(--color-ink-soft); font: italic var(--fw-regular) 16px/1.3 var(--font-display);
+  display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-4); border: 1.5px dashed var(--color-ink-faint);
+  color: var(--color-ink-soft); font: italic var(--fw-regular) 17px/1.3 var(--font-display);
 }
 .empty p { margin: 0; }
 
-/* the ledger */
-.table { width: 100%; border-collapse: collapse; }
-.table thead th {
-  padding: 0 var(--space-2) var(--space-2); border-bottom: 2px solid var(--color-ink);
-  color: var(--color-ink-faint); font: var(--fw-strong) var(--fs-xs)/1.2 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; text-align: left;
-  white-space: nowrap;
+/* the cards: same rhythm as the Ryby grid, the price is the headline */
+.grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr)); gap: var(--space-5) var(--space-4);
 }
-.table thead th.num { text-align: right; }
-.sortBtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.sortBtn:hover, .sortBtn[aria-pressed="true"] { color: var(--color-ink); }
-.sortBtn[aria-pressed="true"] { text-decoration: underline 2px; text-underline-offset: 4px; }
-.table tbody tr { border-bottom: 1px solid var(--color-grid-bold); }
-.table tbody tr:hover { background: var(--color-paper-deep); }
-.table td { padding: var(--space-2); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: middle; }
-.num { text-align: right; }
-
-.fishCell { padding: 0; text-align: left; font-weight: inherit; width: 46%; }
-.fishBtn {
-  display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: var(--space-3);
-  width: 100%; padding: var(--space-2) var(--space-1); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.card {
+  position: relative; display: grid; grid-template-rows: auto auto auto 1fr; min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in oklch, var(--color-ink) 14%, transparent); border-radius: var(--radius-slip);
+  background: var(--color-slip); box-shadow: var(--shadow-slip);
+  content-visibility: auto; contain-intrinsic-size: auto 300px;
 }
-.img { width: 48px; height: 48px; object-fit: contain; }
-.who { display: grid; min-width: 0; }
-.name { overflow: hidden; font: var(--fw-name) 18px/1.2 var(--font-display); white-space: nowrap; text-overflow: ellipsis; }
-.fishBtn:hover .name { text-decoration: underline 1px; text-underline-offset: 3px; }
-.meta { overflow: hidden; color: var(--color-ink-soft); font-size: var(--fs-sm); white-space: nowrap; text-overflow: ellipsis; }
+.card[data-priced="false"] { border: 1.5px dashed var(--color-ink-faint); background: color-mix(in oklch, var(--color-paper) 70%, transparent); box-shadow: none; }
+.card:hover { box-shadow: var(--shadow-slip-lift); border-color: var(--color-ink); }
+.hit { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: inherit; cursor: pointer; }
+.hit:focus-visible { outline: 2.5px solid var(--color-focus); outline-offset: -3px; }
 
-.price { font-weight: var(--fw-strong); font-size: var(--fs-body); }
-.est { color: var(--color-ink-faint); font-style: italic; font-size: var(--fs-sm); }
-.none { color: var(--color-ink-faint); }
-.change { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
-.change[data-dir="up"] { color: var(--color-rise); }
-.change[data-dir="down"] { color: var(--color-danger); }
-.change[data-dir="flat"] { color: var(--color-ink-soft); }
-.tradeVal { display: inline-grid; justify-items: end; }
-.tradeVal small { color: var(--color-ink-soft); font-size: var(--fs-xs); }
+.art { position: relative; aspect-ratio: 3 / 2; margin-bottom: var(--space-3); }
+.art img { position: absolute; inset: 0; margin: auto; width: min(100%, 168px); height: 100%; object-fit: contain; }
+.card[data-priced="false"] .art img { opacity: 0.55; }
+.name { margin: 0; font: var(--fw-name) 18px/1.12 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 0 var(--space-1); margin: 2px 0 var(--space-3); color: var(--color-ink-soft); font-size: var(--fs-sm); }
 
-/* phones: each fish is a block, the numbers in a small grid with their column names */
-@media (max-width: 700px) {
+.prices { align-self: end; display: grid; gap: 2px; padding-top: var(--space-2); border-top: 1px dotted var(--color-ink-faint); }
+.prices p { margin: 0; font-variant-numeric: tabular-nums; }
+.price { font: 700 30px/1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
+.price small { font: var(--fw-strong) var(--fs-sm)/1 var(--font-text); color: var(--color-ink-soft); }
+.shiny { color: var(--color-ink-soft); font-size: var(--fs-sm); }
+.tradeLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); margin-top: var(--space-1) !important; font-size: var(--fs-ui); font-weight: var(--fw-strong); }
+.tag {
+  padding: 0 5px; border: 1.5px solid var(--color-stamp); border-radius: 3px; color: var(--color-stamp);
+  font: 800 11px/1.5 var(--font-text); letter-spacing: 0.04em;
+}
+.slash { color: var(--color-ink-faint); font-weight: var(--fw-regular); }
+.noPrice { align-self: end; margin: 0; padding-top: var(--space-2); border-top: 1px dotted var(--color-ink-faint); color: var(--color-ink-faint); font: italic var(--fw-regular) var(--fs-note)/1.2 var(--font-display); }
+
+@media (max-width: 760px) {
   .trade { flex-basis: 100%; }
-  .table, .table tbody, .table tr, .table th, .table td { display: block; }
-  .table thead tr { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); border-bottom: 2px solid var(--color-ink); padding-bottom: var(--space-2); }
-  .table thead th { display: block; padding: 0; border: 0; }
-  /* columns without a sort button say nothing on their own here */
-  .table thead th:not([aria-sort]):not(:has(button)) { display: none; }
-  .table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px var(--space-3); padding: var(--space-2) 0 var(--space-3); }
-  .fishCell { grid-column: 1 / -1; width: auto; }
-  .fishBtn { grid-template-columns: 40px minmax(0, 1fr); padding: 0; }
-  .img { width: 40px; height: 40px; }
-  .table td { display: grid; justify-items: start; align-content: start; padding: var(--space-1) 0 0; text-align: left; white-space: normal; }
-  .table td::before {
-    content: attr(data-label); color: var(--color-ink-faint);
-    font: var(--fw-strong) 11px/1.4 var(--font-text); letter-spacing: 0.06em; text-transform: uppercase;
-  }
-  .tradeVal { justify-items: start; }
+  .count { margin-left: 0; flex-basis: 100%; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-3); }
+  .price { font-size: 24px; }
 }
