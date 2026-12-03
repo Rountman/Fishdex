@@ -1,0 +1,66 @@
+// Today's Fish Market prices from our API, loaded only when a view needs them. The last answer is
+// kept in localStorage (guarded like everything else), so prices show at once and survive an outage.
+import { useEffect, useRef, useState } from 'react';
+import { api, API_URL } from '../breeders/api';
+import { browserStorage } from '../progress/storage';
+import type { MarketData } from './market';
+
+export const MARKET_KEY = 'fishdex:market:v1';
+/** The API refetches fishao.net hourly; asking more often than this brings nothing new. */
+const FRESH_MS = 15 * 60e3;
+
+/**
+ * off = no API in this build, idle = not asked yet, loading = first load, ok = prices shown,
+ * stale = refresh failed, the last known prices are shown, error = no prices at all.
+ */
+export type MarketStatus = 'off' | 'idle' | 'loading' | 'ok' | 'stale' | 'error';
+export type MarketState = { status: MarketStatus; data: MarketData | null };
+
+type Cached = { savedAt: number; data: MarketData };
+
+const isPrices = (v: unknown): v is MarketData['prices'] =>
+  !!v && typeof v === 'object' && Object.values(v).every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite));
+export const isMarketData = (v: unknown): v is MarketData => {
+  const d = v as MarketData | null;
+  return !!d && Number.isFinite(d.seenAt) && Number.isFinite(d.checkedAt) && isPrices(d.prices);
+};
+
+function readCache(): Cached | null {
+  try {
+    const raw = browserStorage()?.getItem(MARKET_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw) as Cached;
+    return Number.isFinite(c?.savedAt) && isMarketData(c.data) ? c : null;
+  } catch {
+    return null;
+  }
+}
+function writeCache(data: MarketData) {
+  try { browserStorage()?.setItem(MARKET_KEY, JSON.stringify({ savedAt: Date.now(), data } satisfies Cached)); } catch { /* shown anyway */ }
+}
+
+export function useMarket(wanted: boolean): MarketState {
+  const [state, setState] = useState<MarketState>(() => {
+    if (!API_URL) return { status: 'off', data: null };
+    const c = readCache();
+    return c ? { status: 'ok', data: c.data } : { status: 'idle', data: null };
+  });
+  const asked = useRef(false);
+
+  useEffect(() => {
+    if (!wanted || !API_URL || asked.current) return;
+    const c = readCache();
+    if (c && Date.now() - c.savedAt < FRESH_MS) return;
+    asked.current = true;
+    api.market()
+      .then(data => {
+        if (!isMarketData(data)) throw new Error('bad market data');
+        writeCache(data);
+        setState({ status: 'ok', data });
+      })
+      .catch(() => setState(s => ({ status: s.data ? 'stale' : 'error', data: s.data })));
+  }, [wanted]);
+
+  // asked for and nothing yet: the effect above is loading it
+  return wanted && state.status === 'idle' ? { status: 'loading', data: null } : state;
+}

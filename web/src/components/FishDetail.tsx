@@ -4,6 +4,7 @@ import type { Fish, Unlock } from '../data/types';
 import { altName, baitLabel, fishName, fmtNum, fmtPrice, fmtRecord, fmtSeason, fmtSize, fmtTime, fruitLabel, itemName } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { useModal } from '../hooks/useModal';
+import { tradePrice, type Today } from '../market/market';
 import type { FishProgress, ProgressField } from '../progress/schema';
 import { Where } from './FishCard';
 import { Stars } from './Stars';
@@ -19,6 +20,8 @@ type Props = {
   onClose: () => void;
   /** Backyard fish with the register on: who breeds it (null = register not loaded yet). */
   breeders?: { list: { no: number; nick: string }[] | null; onPick: (no: number) => void };
+  /** Today's Fish Market price (null = not loaded / not on the market) and the trading share, if on. */
+  market?: { today: Today | null; tradePct: number | null };
 };
 
 function UnlockLine({ u }: { u: Unlock }) {
@@ -42,17 +45,17 @@ function UnlockLine({ u }: { u: Unlock }) {
   }
 }
 
-export function FishDetail({ fish, state, areaName, zoneName, onToggle, onClose, breeders }: Props) {
+export function FishDetail({ fish, state, areaName, zoneName, onToggle, onClose, breeders, market }: Props) {
   const ref = useModal(fish !== null, onClose);
   const titleId = useId();
   return (
     <dialog ref={ref} className={styles.dialog} aria-labelledby={titleId}>
-      {fish && <Body fish={fish} state={state} areaName={areaName} zoneName={zoneName} onToggle={onToggle} titleId={titleId} onClose={onClose} breeders={breeders} />}
+      {fish && <Body fish={fish} state={state} areaName={areaName} zoneName={zoneName} onToggle={onToggle} titleId={titleId} onClose={onClose} breeders={breeders} market={market} />}
     </dialog>
   );
 }
 
-function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, breeders }: Omit<Props, 'fish'> & { fish: Fish; titleId: string }) {
+function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, breeders, market }: Omit<Props, 'fish'> & { fish: Fish; titleId: string }) {
   const { lang, t } = useI18n();
   const tm = fmtTime(fish.time, lang), se = fmtSeason(fish.season, lang);
   const rec = fmtRecord(fish.record);
@@ -133,6 +136,17 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
         <dd className={fish.size ? undefined : styles.unknown}>
           {fmtSize(fish.size) ?? t.unknownF}{fish.size && <> <span className="note">{t.avgLen(fish.size.avg)}</span></>}
         </dd>
+        {market?.today && <>
+          <dt>{t.mkt.detail}</dt>
+          <dd>
+            <strong>{fmtNum(market.today.price, lang)} FB</strong>
+            {' · '}{t.mkt.detailShiny(`${fmtNum(market.today.shiny, lang)} FB`)}
+            {market.tradePct !== null && <>
+              {' '}<span className="note">{t.mkt.detailTrade(market.tradePct,
+                `${fmtNum(tradePrice(market.today.price, market.tradePct), lang)} FB`, `${fmtNum(tradePrice(market.today.shiny, market.tradePct), lang)} FB`)}</span>
+            </>}
+          </dd>
+        </>}
         <dt>{t.sell}</dt>
         <dd className={fish.price ? undefined : styles.unknown}>
           {fish.price

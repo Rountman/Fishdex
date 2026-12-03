@@ -31,6 +31,7 @@
   --color-tape: oklch(0.90 0.05 92 / 0.72);     /* masking tape on caught slips */
   --color-focus: oklch(0.55 0.19 250);
   --color-danger: oklch(0.50 0.18 25);          /* destructive: "Nahradit" */
+  --color-rise: oklch(0.47 0.12 150);           /* market price went up (with ▲, never colour alone) */
   --color-warn: oklch(0.54 0.13 62);
 
   /* ---------- colour: bioluminescence ---------- */
@@ -174,6 +175,7 @@
     --color-tape: oklch(0.78 0.04 92 / 0.28);
     --color-focus: oklch(0.80 0.14 240);
     --color-danger: oklch(0.75 0.15 28);
+    --color-rise: oklch(0.80 0.13 150);
     --color-warn: oklch(0.82 0.12 75);
     --color-night: oklch(0.16 0.04 232);
     --rarity-1: oklch(0.78 0.02 240);
@@ -202,6 +204,7 @@
   --color-tape: oklch(0.78 0.04 92 / 0.28);
   --color-focus: oklch(0.80 0.14 240);
   --color-danger: oklch(0.75 0.15 28);
+  --color-rise: oklch(0.80 0.13 150);
   --color-warn: oklch(0.82 0.12 75);
   --color-night: oklch(0.16 0.04 232);
   --rarity-1: oklch(0.78 0.02 240);

@@ -1,4 +1,5 @@
-// Client for the Chovatelé API (worker/). The only network calls the app makes.
+// Client for our API (worker/): the Hráči register and the Fish Market prices. The only network calls the app makes.
+import type { MarketData } from '../market/market';
 
 /** Empty = the register is not configured for this build; the tab says so instead of failing. */
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
@@ -69,5 +70,7 @@ export const api = {
   report: (token: string, no: number) => call<unknown>('POST', `/breeders/${no}/report`, token),
   moderate: (token: string, no: number, action: ModAction) =>
     action === 'delete' ? call<unknown>('DELETE', `/admin/breeders/${no}`, token) : call<unknown>('POST', `/admin/breeders/${no}/${action}`, token),
+  /** Latest Fish Market prices fetched from fishao.net; 404 no_market before the first fetch. */
+  market: () => call<MarketData>('GET', '/market'),
   loginUrl: (returnTo: string) => `${API_URL}/auth/login?return=${encodeURIComponent(returnTo)}`,
 };

@@ -17,6 +17,7 @@ import { FurnitureFilters } from './components/FurnitureFilters';
 import { FurnitureIndex } from './components/FurnitureIndex';
 import { FurnitureView } from './components/FurnitureView';
 import { Masthead } from './components/Masthead';
+import { MarketView } from './components/MarketView';
 import { BackupHint, StorageNotice } from './components/Notices';
 import { Overview } from './components/Overview';
 import { TimersView } from './components/TimersView';
@@ -25,6 +26,8 @@ import { AREAS, COLLECTIONS, FISH, FISH_IDS, FURNITURE, FURNITURE_IDS, isBackyar
 import { areaScores, journalOf, split, WHATS, type What } from './breeders/compare';
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
+import { parseMarket, serializeMarket, todayOf, type MarketFilters, type MarketSort } from './market/market';
+import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
 import { MOBILE, useMediaQuery } from './hooks/useMediaQuery';
 import { fishName, itemName } from './i18n/format';
@@ -100,6 +103,9 @@ export default function App() {
   const [curHide, setCurHide] = useState(() => readParams().get('chide') === '1');
   // on unless the link says cown=0
   const [curOwn, setCurOwn] = useState(() => readParams().get('cown') !== '0');
+  // Trh: marea, mmin, mmax, mown, msort
+  const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams(), CURRENT_AREAS).filters);
+  const [mSort, setMSort] = useState<MarketSort>(() => parseMarket(readParams(), CURRENT_AREAS).sort);
   // Hráči: who I compare with (entry number), what (null = whatever the player publishes) and where
   const [vs, setVs] = useState(() => parseVs(readParams().get('vs')));
   const [vsWhat, setVsWhat] = useState(() => parseWhat(readParams().get('vwhat')));
@@ -117,11 +123,11 @@ export default function App() {
     writeParams({
       ...serializeFilters(filters), sort: serializeSort(sort), view: view === 'progress' ? 'progress' : null, fish: openId,
       tab: tab === 'fish' ? null : tab, ...serializeFurnitureFilters(ffilters), fsort: serializeFurnitureSort(fsort),
-      carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0',
+      carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0', ...serializeMarket(mFilters, mSort),
       vs: tab === 'breeders' && vs !== null ? String(vs) : null,
       vwhat: tab === 'breeders' && vs !== null ? vsWhat : null, varea: tab === 'breeders' && vs !== null ? vsArea : null,
     });
-  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, vs, vsWhat, vsArea]);
+  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, mSort, vs, vsWhat, vsArea]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
@@ -132,6 +138,7 @@ export default function App() {
 
   const changeFilters = useCallback((patch: Partial<FilterState>) => setFilters(f => ({ ...f, ...patch })), []);
   const changeFFilters = useCallback((patch: Partial<FurnitureFilterState>) => setFFilters(f => ({ ...f, ...patch })), []);
+  const changeMFilters = useCallback((patch: Partial<MarketFilters>) => setMFilters(f => ({ ...f, ...patch })), []);
 
   // ---- progress ----------------------------------------------------------
   const toastId = useRef(0);
@@ -259,6 +266,8 @@ export default function App() {
   const notice = !p.persistent ? 'off' : p.status.blocked ? 'blocked' : p.status.recovered ? 'recovered' : null;
   const hint = p.persistent && !p.status.blocked && shouldShowHint(sum.caught, prefs);
   const openFish = openId ? fishById.get(openId) ?? null : null;
+  // today's prices: only fetched when the Trh tab or a fish detail needs them
+  const market = useMarket(tab === 'market' || openId !== null);
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);
   /** From the register or a fish detail: the journal grid with one player's backyard. */
@@ -274,7 +283,7 @@ export default function App() {
   return (
     <I18nProvider lang={lang}>
       <MotionConfig reducedMotion="user">
-        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, furniture: t.skipFurniture, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
+        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
         <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' ? 'grid' : 'wide'}>
           <Masthead
             total={FISH.length} caught={sum.caught} glow={sum.caughtGlowing} dark={dark}
@@ -325,6 +334,11 @@ export default function App() {
                 fish={FISH} areas={CURRENT_AREAS} progress={p.progress} offset={offset} zoneName={zoneName}
                 picked={curAreas} hideCaught={curHide} catchable={curOwn}
                 onPicked={setCurAreas} onHideCaught={setCurHide} onCatchable={setCurOwn} onOpen={setOpenId}
+              />
+            ) : tab === 'market' ? (
+              <MarketView
+                fish={FISH} areas={CURRENT_AREAS} progress={p.progress} market={market} filters={mFilters} sort={mSort}
+                trade={prefs.trade} onFilters={changeMFilters} onSort={setMSort} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
               />
             ) : tab === 'timers' ? (
               <TimersView
@@ -385,6 +399,7 @@ export default function App() {
             list: breederEntries ? breederEntries.filter(e => e.fish.includes(openFish!.id)).sort((a, b) => b.fish.length - a.fish.length || a.no - b.no) : null,
             onPick: showBreeder,
           } : undefined}
+          market={openFish ? { today: todayOf(openFish, market.data), tradePct: prefs.trade.on ? prefs.trade.pct : null } : undefined}
         />
         <BackupDialog
           open={backupOpen} progress={p.progress} onClose={() => setBackupOpen(false)}

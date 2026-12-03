@@ -2,6 +2,7 @@
 // progress: every access guarded, missing storage just means defaults.
 import { useCallback, useState } from 'react';
 import type { Lang } from '../i18n/strings';
+import { isTradePct, TRADE_DEFAULT } from '../market/market';
 import { browserStorage } from '../progress/storage';
 import { DEFAULT_ZONE, isValidPref, type ZonePref } from '../time/zone';
 
@@ -18,6 +19,8 @@ export type Prefs = {
   hintDismissed: boolean;
   /** Caught count when the hint was last closed or a backup was made. */
   hintAckAt: number;
+  /** Trh: show a trading price (this % of the market price) next to it; on at 90 % by default. */
+  trade: { on: boolean; pct: number };
 };
 
 const defaults = (): Prefs => ({
@@ -27,6 +30,7 @@ const defaults = (): Prefs => ({
   zone: DEFAULT_ZONE,
   hintDismissed: false,
   hintAckAt: 0,
+  trade: { on: true, pct: TRADE_DEFAULT },
 });
 
 export function loadPrefs(): Prefs {
@@ -41,6 +45,7 @@ export function loadPrefs(): Prefs {
       zone: typeof v.zone === 'string' && isValidPref(v.zone) ? v.zone : d.zone,
       hintDismissed: v.hintDismissed === true,
       hintAckAt: typeof v.hintAckAt === 'number' && v.hintAckAt >= 0 ? v.hintAckAt : 0,
+      trade: { on: v.trade?.on !== false, pct: isTradePct(v.trade?.pct) ? v.trade.pct : TRADE_DEFAULT },
     };
   } catch {
     return d;
