@@ -3,10 +3,9 @@
 import { AREAS } from '../data';
 import type { Area, Fish } from '../data/types';
 import type { Lang } from '../i18n/strings';
-import { fishName } from '../i18n/format';
 import type { Progress } from '../progress/schema';
 import { canCatch } from '../state/catchable';
-import { applyFilters, EMPTY_FILTERS, facets, locationPatch, type Facets, type Filters } from '../state/filters';
+import { applyFilters, EMPTY_FILTERS, facets, locationPatch, sortFish, type Facets, type Filters } from '../state/filters';
 import type { SearchIndex } from '../state/search';
 
 /** What GET /market returns: prices by fishao.net id, [price, shiny, % since yesterday]. */
@@ -28,28 +27,17 @@ export type MarketFilters = {
 };
 export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true };
 
-/** price = most expensive first, cheap = cheapest first; fish without a price today always last. */
-export const SORTS = ['price', 'cheap', 'name'] as const;
-export type MarketSort = typeof SORTS[number];
-
 const validPlace = (v: string | null, areas: readonly Area[]) =>
   v && areas.some(a => a.id === v || a.spots.some(s => `${a.id}:${s}` === v)) ? v : '';
 
-export function parseMarket(p: URLSearchParams, areas: readonly Area[] = AREAS): { filters: MarketFilters; sort: MarketSort } {
-  const sort = p.get('msort');
-  return {
-    filters: {
-      place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100), catchable: p.get('mown') !== '0',
-    },
-    sort: (SORTS as readonly string[]).includes(sort ?? '') ? sort as MarketSort : 'price',
-  };
-}
+export const parseMarket = (p: URLSearchParams, areas: readonly Area[] = AREAS): MarketFilters => ({
+  place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100), catchable: p.get('mown') !== '0',
+});
 
-export const serializeMarket = (f: MarketFilters, sort: MarketSort) => ({
+export const serializeMarket = (f: MarketFilters) => ({
   marea: f.place || null,
   mq: f.q || null,
   mown: f.catchable ? null : '0',
-  msort: sort === 'price' ? null : sort,
 });
 
 export type Row = { fish: Fish; today: Today | null };
@@ -61,18 +49,12 @@ const asFilters = (f: MarketFilters): Filters => ({ ...EMPTY_FILTERS, ...locatio
 const keep = (r: Row, f: MarketFilters, progress: Progress) => !f.catchable || canCatch(r.fish, progress);
 
 export function marketRows(
-  fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, sort: MarketSort, lang: Lang, index: SearchIndex,
+  fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, lang: Lang, index: SearchIndex,
 ): Row[] {
-  const rows = applyFilters(fish, asFilters(f), progress, index)
+  // the Ryby order (stars, "× rarer", name), whatever the price
+  return sortFish(applyFilters(fish, asFilters(f), progress, index), 'rarity', lang)
     .map(x => ({ fish: x, today: todayOf(x, data) }))
     .filter(r => keep(r, f, progress));
-  const byName = (a: Row, b: Row) => fishName(a.fish, lang).localeCompare(fishName(b.fish, lang), lang);
-  if (sort === 'name') return rows.sort(byName);
-  const dir = sort === 'cheap' ? 1 : -1;
-  return rows.sort((a, b) => {
-    if (!a.today || !b.today) return Number(!!b.today) - Number(!!a.today) || byName(a, b);
-    return dir * (a.today.price - b.today.price) || byName(a, b);
-  });
 }
 
 /** Counts for the location index: fish per area / spot under the search and the market's own filters. */

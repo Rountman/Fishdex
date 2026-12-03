@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FISH } from '../data';
 import { emptyProgress, type Progress } from '../progress/schema';
+import { sortFish } from '../state/filters';
 import { buildIndex } from '../state/search';
 import snapshot from './fixtures/market-2026-12-03.json';
 import {
@@ -15,8 +16,8 @@ const data: MarketData = {
 const index = buildIndex(FISH);
 const progress = (fish: Progress['fish'] = {}): Progress => ({ ...emptyProgress(), fish });
 const all: MarketFilters = { ...DEFAULT_MARKET_FILTERS, catchable: false };
-const rows = (f: Partial<MarketFilters> = {}, sort: 'price' | 'cheap' | 'name' = 'price', p = progress(), d: MarketData | null = data) =>
-  marketRows(FISH, d, { ...all, ...f }, p, sort, 'cs', index);
+const rows = (f: Partial<MarketFilters> = {}, p = progress(), d: MarketData | null = data) =>
+  marketRows(FISH, d, { ...all, ...f }, p, 'cs', index);
 const byNet = (id: number) => FISH.find(f => f.netId === id)!;
 
 describe('todayOf', () => {
@@ -28,20 +29,10 @@ describe('todayOf', () => {
 });
 
 describe('marketRows', () => {
-  it('lists every fish, priced ones first, most expensive on top', () => {
+  it('lists every fish in the Ryby order (stars, × rarer, name), whatever the price', () => {
     const r = rows();
     expect(r).toHaveLength(FISH.length);
-    expect(r[0].fish.netId).toBe(528);
-    expect(r.slice(0, 100).every(x => x.today)).toBe(true);
-    expect(r[100].today).toBeNull();
-  });
-
-  it('sorts cheapest first and by name, fish without a price stay last', () => {
-    const cheap = rows({}, 'cheap');
-    expect(cheap[0].today!.price).toBe(Math.min(...Object.values(data.prices).map(p => p[0])));
-    expect(cheap[100].today).toBeNull();
-    const names = rows({}, 'name').map(x => x.fish.names.cs);
-    expect(names.slice(0, 5)).toEqual([...names].sort((a, b) => a.localeCompare(b, 'cs')).slice(0, 5));
+    expect(r.map(x => x.fish.id)).toEqual(sortFish(FISH, 'rarity', 'cs').map(x => x.id));
   });
 
   it('searches by name like the Ryby tab, Czech or English, no diacritics', () => {
@@ -53,7 +44,7 @@ describe('marketRows', () => {
   it('shows today’s price and the shiny one, and every fish even without the API', () => {
     expect(rows().find(x => x.fish.netId === 528)!.today).toEqual({ price: 38949, shiny: 116847 });
     expect(rows().filter(x => x.today).every(x => Math.abs(x.today!.shiny - 3 * x.today!.price) <= 2)).toBe(true);
-    const off = rows({}, 'price', progress(), null);
+    const off = rows({}, progress(), null);
     expect(off).toHaveLength(FISH.length);
     expect(off.every(x => x.today === null)).toBe(true);
   });
@@ -69,7 +60,7 @@ describe('marketRows', () => {
 
   it('hides backyard, club and Lucky Raft fish I cannot catch, by default', () => {
     const yard = FISH.find(f => f.areas.includes('backyard'))!;
-    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'price', 'cs', index).map(x => x.fish.id));
+    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'cs', index).map(x => x.fish.id));
     expect(ids(progress()).has(yard.id)).toBe(false);
     expect(ids(progress({ [yard.id]: { caught: false, caughtGlowing: false, bred: true } })).has(yard.id)).toBe(true);
   });
@@ -85,13 +76,13 @@ describe('marketRows', () => {
 
 describe('URL and trade price', () => {
   it('round-trips the filters, defaults stay out of the URL', () => {
-    expect(serializeMarket(DEFAULT_MARKET_FILTERS, 'price')).toEqual({ marea: null, mq: null, mown: null, msort: null });
+    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null });
     const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false };
-    const q = serializeMarket(f, 'cheap');
+    const q = serializeMarket(f);
     const back = parseMarket(new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]));
-    expect(back).toEqual({ filters: f, sort: 'cheap' });
+    expect(back).toEqual(f);
     expect(parseMarket(new URLSearchParams('marea=laketown,club&mmin=-5&mmax=abc&msort=change')))
-      .toEqual({ filters: DEFAULT_MARKET_FILTERS, sort: 'price' });
+      .toEqual(DEFAULT_MARKET_FILTERS);
   });
 
   it('takes the share of the price', () => {

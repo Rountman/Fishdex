@@ -4,7 +4,7 @@ import type { Area } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { fishName, fmtNum, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
-import { SORTS, type MarketFilters, type MarketSort, type Row } from '../market/market';
+import type { MarketFilters, Row } from '../market/market';
 import { isTradePct, TRADE_MAX, TRADE_MIN, tradePrice } from '../market/trade';
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
@@ -20,13 +20,11 @@ type Props = {
   facets: Facets;
   market: MarketState;
   filters: MarketFilters;
-  sort: MarketSort;
   trade: { on: boolean; pct: number };
   /** Phones: no location index column, a select above the cards instead. */
   mobile: boolean;
   areaName: (id: string) => string;
   onFilters: (patch: Partial<MarketFilters>) => void;
-  onSort: (sort: MarketSort) => void;
   onTrade: (trade: { on: boolean; pct: number }) => void;
   onOpen: (id: string) => void;
 };
@@ -36,15 +34,14 @@ const when = (ms: number, lang: Lang) =>
 /** Older than this, the slip says the prices may no longer be today's. */
 const OLD_MS = 30 * 3600e3;
 
-export function MarketView({ rows, total, areas, facets, market, filters, sort, trade, mobile, areaName, onFilters, onSort, onTrade, onOpen }: Props) {
+export function MarketView({ rows, total, areas, facets, market, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
-  const ids = { search: useId(), place: useId(), pct: useId(), sort: useId(), own: useId() };
+  const ids = { search: useId(), place: useId(), pct: useId(), own: useId() };
   const { data, status } = market;
   // the percent field may be mid-edit ("", "1"); the saved value changes only when it is valid
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
-  const sortLabel: Record<MarketSort, string> = { price: m.sortPrice, cheap: m.sortCheap, name: m.sortName };
   const fb = (n: number) => fmtNum(n, lang);
 
   return (
@@ -120,12 +117,6 @@ export function MarketView({ rows, total, areas, facets, market, filters, sort, 
               </select>
             </label>
           )}
-          <label className={styles.field} htmlFor={ids.sort}>
-            <span>{m.sortLabel}</span>
-            <select id={ids.sort} className={filterStyles.select} value={sort} onChange={e => onSort(e.target.value as MarketSort)}>
-              {SORTS.map(s => <option key={s} value={s}>{sortLabel[s]}</option>)}
-            </select>
-          </label>
           <p className={styles.count}>{m.shown(rows.length, total)}</p>
         </div>
         <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote}</p>

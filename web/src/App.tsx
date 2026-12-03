@@ -26,7 +26,7 @@ import { AREAS, COLLECTIONS, FISH, FISH_IDS, FURNITURE, FURNITURE_IDS, isBackyar
 import { areaScores, journalOf, split, WHATS, type What } from './breeders/compare';
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
-import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters, type MarketSort } from './market/market';
+import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters } from './market/market';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
 import { MOBILE, useMediaQuery } from './hooks/useMediaQuery';
@@ -104,8 +104,7 @@ export default function App() {
   // on unless the link says cown=0
   const [curOwn, setCurOwn] = useState(() => readParams().get('cown') !== '0');
   // Trh: marea, mmin, mmax, mown, msort
-  const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams()).filters);
-  const [mSort, setMSort] = useState<MarketSort>(() => parseMarket(readParams()).sort);
+  const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams()));
   // Hráči: who I compare with (entry number), what (null = whatever the player publishes) and where
   const [vs, setVs] = useState(() => parseVs(readParams().get('vs')));
   const [vsWhat, setVsWhat] = useState(() => parseWhat(readParams().get('vwhat')));
@@ -123,11 +122,11 @@ export default function App() {
     writeParams({
       ...serializeFilters(filters), sort: serializeSort(sort), view: view === 'progress' ? 'progress' : null, fish: openId,
       tab: tab === 'fish' ? null : tab, ...serializeFurnitureFilters(ffilters), fsort: serializeFurnitureSort(fsort),
-      carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0', ...serializeMarket(mFilters, mSort),
+      carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0', ...serializeMarket(mFilters),
       vs: tab === 'breeders' && vs !== null ? String(vs) : null,
       vwhat: tab === 'breeders' && vs !== null ? vsWhat : null, varea: tab === 'breeders' && vs !== null ? vsArea : null,
     });
-  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, mSort, vs, vsWhat, vsArea]);
+  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, vs, vsWhat, vsArea]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
@@ -268,8 +267,8 @@ export default function App() {
   const openFish = openId ? fishById.get(openId) ?? null : null;
   // today's prices: only fetched when the Trh tab or a fish detail needs them
   const market = useMarket(tab === 'market' || openId !== null);
-  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, mSort, lang, INDEX) : []),
-    [tab, market.data, mFilters, p.progress, mSort, lang]);
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX) : []),
+    [tab, market.data, mFilters, p.progress, lang]);
   const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX) : null),
     [tab, market.data, mFilters, p.progress]);
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
@@ -347,9 +346,9 @@ export default function App() {
               />
             ) : tab === 'market' ? (
               <MarketView
-                rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} filters={mFilters} sort={mSort}
+                rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} filters={mFilters}
                 trade={prefs.trade} mobile={mobile} areaName={areaName}
-                onFilters={changeMFilters} onSort={setMSort} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
+                onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
               />
             ) : tab === 'timers' ? (
               <TimersView
