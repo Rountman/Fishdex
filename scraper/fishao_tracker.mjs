@@ -3,8 +3,8 @@
 // Fan tracker (Czech). Used for one thing fishao.net does not have: the zones of the Moray
 // tournament, which is fished on the Palm Island map with the same zones A–H
 // (EFPT_PALM_ISLAND_ZONE_*, labels "Vnější oblast", "Pod lodí", …). Its Czech fish names are kept
-// too, as the last fallback after the archive and fishao.net, and its Fish Market price estimate
-// (shown on the site as "~min–max FB").
+// too, as the last fallback after the archive and fishao.net. Its Fish Market price estimate is kept
+// for comparison only: the site uses its own (web/src/market/estimate.ts), which also counts "× rarer".
 //
 // The app bundle holds the fish database (`FISHAO_DATA={allFishes:[…]}`) and the names
 // (`{14:{cs:…,en:…,pl:…},…}`) as object literals; both are read as TEXT, never executed.
@@ -142,9 +142,10 @@ ${moray.map(m => `| ${m.id} | ${m.name} | ${m.zones.join(', ') || '— (všechny
 
 ## Odhad výkupní ceny ve Fish Marketu (${prices.length} ryb)
 
-\`FISHAO_ESTIMATED_PRICES\` z bundlu: rozpětí min–max ve FB. Je to **výpočet trackeru** (hvězdy, nejnižší úroveň
-lokace, 10% snížení), ne oficiální ani nahlášená cena, proto ho web ukazuje s „~“. Ceny, které zapisují hráči,
-jsou ve Firestore trackeru a nebereme je.
+\`FISHAO_ESTIMATED_PRICES\` z bundlu: rozpětí min–max ve FB. Je to **výpočet trackeru**: round(0,9 × základ) až
+round(2,25 × základ), základ = hvězdy × (1 + úroveň lokace / 40), **bez „× vzácnější“**, takže u vzácných ryb je až
+50× nízko. Web ho nepoužívá: má vlastní odhad (\`web/src/market/estimate.ts\`, i s „× vzácnější“) a dnešní ceny
+z fishao.net/wiki/market. Ceny, které zapisují hráči, jsou ve Firestore trackeru a nebereme je.
 
 - ryby z fishao.net bez odhadu (${unpriced.length}): ${unpriced.join(', ') || '—'}
 - rozpětí: nejlevnější ${Math.min(...prices.map(p => p.min))} FB, nejdražší ${Math.max(...prices.map(p => p.max))} FB

@@ -1,6 +1,6 @@
 # fishao-tracker.cz — report
 
-Vygenerováno 2026-11-19 skriptem `scraper/fishao_tracker.mjs`. Soubor se přepisuje při každém běhu — needitovat ručně.
+Vygenerováno 2026-12-03 skriptem `scraper/fishao_tracker.mjs`. Soubor se přepisuje při každém běhu — needitovat ručně.
 
 Fanouškovský tracker (https://fishao-tracker.cz/). Bereme z něj **zóny Moray turnaje** — fishao.net je nemá. Turnaj se chytá
 na mapě Palm Islandu se stejnými zónami A–H; tracker je značí `EFPT_PALM_ISLAND_ZONE_*` jako fishao.net.
@@ -48,9 +48,10 @@ Data jsou objektové literály v `dist/app.2cda1c5ad9.min.js`; čtou se jako tex
 
 ## Odhad výkupní ceny ve Fish Marketu (615 ryb)
 
-`FISHAO_ESTIMATED_PRICES` z bundlu: rozpětí min–max ve FB. Je to **výpočet trackeru** (hvězdy, nejnižší úroveň
-lokace, 10% snížení), ne oficiální ani nahlášená cena, proto ho web ukazuje s „~“. Ceny, které zapisují hráči,
-jsou ve Firestore trackeru a nebereme je.
+`FISHAO_ESTIMATED_PRICES` z bundlu: rozpětí min–max ve FB. Je to **výpočet trackeru**: round(0,9 × základ) až
+round(2,25 × základ), základ = hvězdy × (1 + úroveň lokace / 40), **bez „× vzácnější“**, takže u vzácných ryb je až
+50× nízko. Web ho nepoužívá: má vlastní odhad (`web/src/market/estimate.ts`, i s „× vzácnější“) a dnešní ceny
+z fishao.net/wiki/market. Ceny, které zapisují hráči, jsou ve Firestore trackeru a nebereme je.
 
 - ryby z fishao.net bez odhadu (1): Greenland Shark
 - rozpětí: nejlevnější 3 FB, nejdražší 2160 FB

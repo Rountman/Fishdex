@@ -15,6 +15,8 @@ web/           # samotná webovka (Vite + React + TS)
   scripts/build-data.ts   # data/ + images/ -> src/data/*.json, public/fish/*.webp (generované, v .gitignore)
   src/styles/tokens.css   # design tokeny (viz prototypes/styleguide.html)
   src/progress/           # progres v localStorage + testy
+  src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
+worker/        # Cloudflare Worker + D1: registr hráčů a hodinové stahování cen z fishao.net (market.ts)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
 
@@ -36,9 +38,14 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `data/fishao-tracker-report.md`): jediný zdroj **zón Moray turnaje** (fishao.net je nemá). Stejné zóny
   A–H jako Palm Island (`EFPT_PALM_ISLAND_ZONE_*`; „Vnější oblast“ = A … „Malé ostrovy“ = H), zóny
   Palm Islandu z něj sedí s fishao.net. Bundle se čte jako text, nespouští se.
-  Z téhož bundlu i **odhad výkupní ceny** (`FISHAO_ESTIMATED_PRICES` → `estimated_prices` → `Fish.price`):
-  výpočet trackeru, ne skutečná cena, web ho ukazuje jen jako „~min–max FB“ (karta + detail, bez řazení
-  a filtru). Ceny od hráčů z jejich Firestore nebereme.
+  Jeho odhad ceny (`estimated_prices`) web **nepoužívá** (vynechává „× vzácnější“). Ceny od hráčů z jejich
+  Firestore nebereme.
+- **Ceny ryb** (ověřeno 2026-12-03, viz `web/src/market/estimate.ts` a test proti 100 cenám z fishao.net):
+  základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × (1 + L / 40) / factor`, L = nejnižší úroveň odemčení
+  lokací ryby (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), `factor` z fishao.net
+  (0,02 = 50× vzácnější). Trh hýbe cenou mezi **0,9× a 2,25× základu**, zářivá = 3× cena. `Fish.price` = tohle
+  rozpětí (náš odhad, „~min–max FB“). Dnešní ceny jsou jen z API (`GET /market`), do `data/` se neukládají.
+  Archivní „Max Price“ z fishaowiki je ze staré ekonomiky a nesedí, nepoužívá se.
 - Ruční opravy dat ani „?“ u sporných časů se už nepoužívají — co říká fishao.net, platí.
 - Scraper: max 1 request/s na web.archive.org, vše cachovat, používat `id_`
   URL varianty pro čisté HTML.
@@ -51,8 +58,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Animace: Motion (framer-motion) pro UI, GSAP jen pro scroll efekty.
 - Bez backendu. Stav chycených ryb v `localStorage` (vše v try/catch),
   plus export/import do JSON souboru, ať uživatel nepřijde o progres.
-  **Jediná výjimka:** registr hráčů v záložce Hráči (Cloudflare Worker + D1 ve `worker/`,
-  viz sekce níže). Vše ostatní funguje bez přihlášení i bez dostupného serveru.
+  **Jediné výjimky:** registr hráčů v záložce Hráči a dnešní ceny v záložce Trh (obojí Cloudflare Worker
+  + D1 ve `worker/`, viz sekce níže). Vše ostatní funguje bez přihlášení i bez dostupného serveru; Trh bez API
+  ukáže náš odhad rozpětí.
 - Hosting: **GitHub Pages** (viz sekce níže).
 
 ## GitHub Pages — povinná pravidla
@@ -137,8 +145,29 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Inspirace přehledem fishao.net/wiki: Teď berou (zbývá), Brzy začnou (do 24 h), Sezóna končí
   (dní včetně dneška + poslední den), Sezóna začne (za kolik dní + od kdy). Počítá se jen z dat
   (`web/src/current/current.ts`, testy proti přehledu fishao.net), nic se nestahuje za běhu.
-- Filtry: Skrýt chycené (`chide=1`) a Oblast (`carea=`); URL `tab=current`. Klik na řádek otevře detail.
+- Filtry: Skrýt chycené (`chide=1`), **Jen co můžu chytit** (výchozí zapnuto, `cown=0` = vypnuto) a Oblasti
+  jako multi-výběr (`carea=laketown,club`, NEBO; starý odkaz s jednou oblastí platí dál); URL `tab=current`.
+  Klik na řádek otevře detail.
+- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu jen s `unlocked`.
+  Jinde se tyhle ryby nechytají, takže bez toho stavu je skryje celé.
 - Mockup: `prototypes/b-aktualni/`.
+
+## Záložka Trh
+
+- Dnešní ceny ve Fish Marketu z fishao.net/wiki/market. Worker je stahuje **cron každou hodinu**
+  (`worker/src/market.ts`: SvelteKit `__data.json`, formát devalue, čte se jako JSON, nic se nespouští) a drží
+  v D1 (`market`, řádek na každou změnu cen, 90 dní). Web: `GET /market` → `{ seenAt, checkedAt, prices:
+  { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`. Admin může stáhnout hned:
+  `POST /admin/market/refresh`. Když stažení selže nebo se stránka změní, zůstává poslední snímek.
+- Filtry **jen** Oblasti (multi, `marea=`), Cena od–do FB (`mmin`, `mmax`; dnešní cena, bez ní odhad rozpětí)
+  a Jen co můžu chytit (výchozí zapnuto, `mown=0`). Řazení hlavičkou: Dnes (výchozí, od nejdražší), Od včera,
+  Ryba (`msort=`). URL `tab=market`.
+- **Obchodní cena** = podíl z dnešní ceny (u zářivé ze zářivé) pro obchod mezi hráči; výchozí zapnuto na 90 %,
+  jde vypnout a změnit (1–200 %). Uloženo v `fishdex:prefs:v1` (`trade: { on, pct }`), ne v URL.
+- Ryba bez dnešní ceny (nebo vše bez API) ukáže odhad „~min–max“ kurzívou. Detail ryby: řádek „Dnes na trhu“
+  (cena, zářivá, obchod) vedle odhadu.
+- Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je
+  otevřený Trh nebo detail ryby.
 
 ## Záložka Hráči (dřív Chovatelé, jediná část s backendem)
 
@@ -162,14 +191,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   s ostatními filtry („on má, já ne“ = Chovatel + Za domem: nemám). Dokud se registr nenačte, nezužuje nic.
 - Detail ryby z Backyardu: řádek Chovatelé se jmény hráčů (max. 6 + „a N dalších“), jméno = filtr Chovatel.
 - Backend `worker/` (Cloudflare Worker + D1): `GET /breeders`, `/auth/login|callback`, `GET|PUT|DELETE /me`,
-  `GET /breeders/:id/catches`, `POST /breeders/:id/report`, `/admin/*`. Seznam nese jen počty úlovků (`counts`), samotné
+  `GET /breeders/:id/catches`, `POST /breeders/:id/report`, `/admin/*`, a pro Trh `GET /market` + cron (viz Záložka Trh).
+  Seznam nese jen počty úlovků (`counts`), samotné
   ryby se stahují po jednom hráči. Server přijme jen ID ryb z Backyardu (`worker/src/backyard.json`) a u úlovků jen známé
   ryby (`worker/src/fish.json`; oba generuje `build-data.ts` z `data/`), CORS jen Pages + localhost, rate limit zápisů a nahlášení.
 - Moderace: nahlášení, po 3 nahlášeních od různých účtů se zápis sám skryje; admin (`ADMIN_IDS` ve Workeru)
   skryje / obnoví / smaže / zabanuje přímo v záložce.
 - Uložené na serveru: Discord id, hash avataru, přezdívka, ID ryb za domem, časy a (opt-in) ID ulovených a zářivých. Popsané v patičce („Co ukládáme“).
 - localStorage: `fishdex:session:v1` (token, mimo export), `fishdex:breeders:v1` (zveřejněno, fronta změn).
-  `fishdex:progress:v2` se kvůli tomu nemění. Bez dostupného API nefunguje jen tahle záložka.
+  `fishdex:progress:v2` se kvůli tomu nemění. Bez dostupného API nefunguje tahle záložka (Trh jen ukáže odhad).
 - Client Secret Discordu jen ve `wrangler secret`, nikdy v repu ani v kódu webu. API URL přes `VITE_API_URL`.
 - Sync: posílá se, jen když server drží to, co tento prohlížeč naposledy poslal (`planSync`); jinak (nové
   zařízení, změna jinde) ukáže volbu „Převzít z registru“ / „Poslat tento deník“, nikdy nepřepíše sám.

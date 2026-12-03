@@ -166,7 +166,7 @@ const cs = {
   skipBreeders: 'Přeskočit na registr hráčů',
   privacyLink: 'Co ukládáme',
   privacyServer: 'Na serveru (jen když v záložce Hráči klikneš na Zveřejnit): Discord id, odkaz na avatar, přezdívka z Fishao, seznam ryb za domem a čas poslední změny. Seznam ulovených a zářivých ryb jen s tvým zaškrtnutím, vypnutím se smaže. Discord jméno, e-mail ani servery nebereme.',
-  privacyLocal: 'V prohlížeči: celý deník (ryby, nábytek, timery) a přihlašovací token. Smazáním zápisu zmizí přezdívka i ryby; Discord id a avatar zůstanou jen kvůli přihlášení. Smazání úplně všeho: napiš mi na Discordu.',
+  privacyLocal: 'V prohlížeči: celý deník (ryby, nábytek, timery), nastavení, poslední stažené ceny z trhu a přihlašovací token. Smazáním zápisu zmizí přezdívka i ryby; Discord id a avatar zůstanou jen kvůli přihlášení. Smazání úplně všeho: napiš mi na Discordu.',
   cmp: {
     open: 'Porovnat →', openAria: (nick: string) => `Porovnat deník: ${nick}`,
     rowGlow: (n: number) => `${n} ${csPlural(n, 'zářivá', 'zářivé', 'zářivých')}`,
@@ -543,7 +543,7 @@ const en: Strings = {
   skipBreeders: 'Skip to the players register',
   privacyLink: 'What we store',
   privacyServer: 'On the server (only when you click Publish in the Players tab): Discord id, avatar link, Fishao nickname, your backyard fish and the time of the last change. Your caught and glowing fish only if you tick it; turning it off deletes them. We never take your Discord name, e-mail or servers.',
-  privacyLocal: 'In your browser: the whole journal (fish, furniture, timers) and the login token. Deleting your entry removes the nickname and fish; the Discord id and avatar stay only for logging in. To delete everything, message me on Discord.',
+  privacyLocal: 'In your browser: the whole journal (fish, furniture, timers), settings, the last market prices fetched and the login token. Deleting your entry removes the nickname and fish; the Discord id and avatar stay only for logging in. To delete everything, message me on Discord.',
   cmp: {
     open: 'Compare →', openAria: nick => `Compare journals: ${nick}`,
     rowGlow: n => `${n} glowing`,
