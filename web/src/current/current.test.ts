@@ -9,7 +9,7 @@ import {
 import { bitesAt, currentFish, inSeasonOn } from './current';
 
 const fish = (id: string, time: Fish['time'], season: Fish['season']): Fish => ({
-  id, names: { cs: id, en: id }, areas: [], spots: {}, time, season, rarity: 1, bait: [], size: null, record: null,
+  id, netId: 0, names: { cs: id, en: id }, areas: [], spots: {}, time, season, rarity: 1, bait: [], size: null, record: null,
   glowing: true, img: { w: 1, h: 1 },
 });
 const at = (iso: string) => Date.parse(iso);

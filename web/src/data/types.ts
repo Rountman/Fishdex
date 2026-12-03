@@ -28,6 +28,8 @@ export type Unlock =
 export type Fish = {
   /** Stable progress key, never changes. */
   id: string;
+  /** Official fishao.net id: live Fish Market prices are keyed by it. */
+  netId: number;
   names: { cs: string; en: string };
   areas: string[];
   /**
@@ -51,8 +53,8 @@ export type Fish = {
   /** World record label ("449 cm", "(448–449 cm)?"), `null` = unknown. Already carries its own "?". */
   record: string | null;
   /**
-   * Fish Market sell price ESTIMATE in fishbucks (fishao-tracker.cz calculation, not an official or
-   * reported price): shown as "~min–max FB". Missing = unknown.
+   * Range the Fish Market price moves in, fishbucks: our own ESTIMATE from stars, location level and
+   * "× rarer" (src/market/estimate.ts), shown as "~min–max FB". Today's price comes from the API.
    */
   price?: { min: number; max: number };
   /** Breeding with Rex in the backyard: fishbucks, hours, success chance 0–1. Only Backyard fish. */

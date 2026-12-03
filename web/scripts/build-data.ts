@@ -16,6 +16,7 @@ import {
   FURNITURE_RARITIES, type Area, type AreaKind, type Availability, type Fish, type FurnitureCollection, type FurnitureItem,
   type FurnitureRarity, type FurnitureType, type MonthRange, type Schedule, type Unlock, type Zone, ZONES, isZonedArea,
 } from '../src/data/types.ts';
+import { basePrice, marketRange, priceLevels, type NetLocation } from '../src/market/estimate.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = join(WEB, '..');
@@ -64,13 +65,14 @@ type NetFish = {
   times: string[]; dates: string[]; collections: string[]; fruitCombos: string[];
   clubPoints: number; clubPrice: number; breed: { cost: number; hours: number; rate: number } | null;
 };
-type NetData = { fish: NetFish[]; palm_island_zones: string[] };
-/** fishao-tracker.cz (data/fishao_tracker.json): Moray tournament zones + Czech names, by fishao.net id. */
+type NetData = { fish: NetFish[]; locations: NetLocation[]; palm_island_zones: string[] };
+/**
+ * fishao-tracker.cz (data/fishao_tracker.json): Moray tournament zones + Czech names, by fishao.net id.
+ * Its `estimated_prices` are not used: our own estimate (src/market/estimate.ts) also counts "× rarer".
+ */
 type TrackerData = {
   moray_tournament: { id: number; fishdex_id: string | null; zones: string[] }[];
   names_cs: Record<string, string>;
-  /** Fish Market sell price estimate in FB (the tracker's own calculation, not a reported price). */
-  estimated_prices: { id: number; min: number; max: number }[];
 };
 const MORAY = 'moray-tournament';
 
@@ -382,7 +384,7 @@ async function main() {
   const netById = new Map(net.fish.filter(n => n.fishdex_id).map(n => [n.fishdex_id!, n]));
   const tracker: TrackerData = JSON.parse(await readFile(join(REPO, 'data', 'fishao_tracker.json'), 'utf8'));
   const morayZones = new Map(tracker.moray_tournament.map(m => [m.id, m.zones]));
-  const prices = new Map(tracker.estimated_prices.map(p => [p.id, { min: p.min, max: p.max }]));
+  const levels = priceLevels(net.locations);
   for (const z of tracker.moray_tournament.flatMap(m => m.zones)) if (!ZONES.includes(z as Zone)) fail(`fishao-tracker zone ${z} unknown`);
   /** Archive name unless it is only the English one copied over; then fishao.net, then the tracker. */
   const nameCs = (f: SrcFish, n: NetFish) => {
@@ -417,9 +419,12 @@ async function main() {
     largest = Math.max(largest, img.bytes);
     const unlock = netUnlock(n, setIds);
     const rarer = n.factor < 1 ? Math.round(1 / n.factor) : 1;
+    const base = basePrice(n, levels);
+    if (base === null) fail(`${f.id}: no price estimate (stars ${n.rating}, factor ${n.factor})`);
 
     fish.push({
       id: f.id,
+      netId: n.id,
       names: { cs, en: f.names.en },
       areas: where.areas,
       spots: where.spots,
@@ -431,7 +436,7 @@ async function main() {
       bait: [...new Set(n.baits.map(b => NET_BAIT[b]).filter(Boolean))],
       size: { min: n.min, avg: n.avg, max: n.max },
       record: f.max_length_label,
-      ...(prices.has(n.id) && { price: prices.get(n.id)! }),
+      ...(base !== null && { price: marketRange(base) }),
       ...(n.breed && { breed: { cost: n.breed.cost, hours: n.breed.hours, chance: n.breed.rate } }),
       ...(unlock.length && { unlock }),
       glowing: true,
