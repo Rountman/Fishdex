@@ -7,8 +7,10 @@ import { SHINY } from './estimate';
 /** This share of a price, whole fishbucks. */
 export const tradePrice = (fishbucks: number, pct: number) => Math.round((fishbucks * pct) / 100);
 
+export type Trade = { price: number; shiny: number };
+
 /** Trading price of the fish and of its shiny one, or null when we have no estimate. */
-export const tradeOf = (f: Pick<Fish, 'price'>, pct: number): { price: number; shiny: number } | null =>
+export const tradeOf = (f: Pick<Fish, 'price'>, pct: number): Trade | null =>
   f.price ? { price: tradePrice(f.price.max, pct), shiny: tradePrice(f.price.max * SHINY, pct) } : null;
 
 export const TRADE_DEFAULT = 90;

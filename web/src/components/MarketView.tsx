@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/context';
 import { fishName, fmtNum, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
 import type { MarketFilters, Row } from '../market/market';
-import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf } from '../market/trade';
+import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf, type Trade } from '../market/trade';
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
 import { SearchIcon } from './icons';
@@ -41,9 +41,13 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   const fb = (n: number) => fmtNum(n, lang);
+  // today's price against the trading price: green ▲ = selling on the market pays, red ▼ = it is below
+  const verdict = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? null : today >= tradeAt
+    ? <><span className={styles.mark} aria-hidden="true">▲</span><span className="visually-hidden"> {m.sellGood}</span></>
+    : <><span className={styles.mark} aria-hidden="true">▼</span><span className="visually-hidden"> {m.sellBad}</span></>;
+  const sell = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? undefined : today >= tradeAt ? 'good' : 'bad';
   // trading price from the top of our estimate, a right-hand column beside the price and the shiny one
-  const tradeRow = (f: Row['fish']) => {
-    const tp = trade.on ? tradeOf(f, trade.pct) : null;
+  const tradeRow = (tp: Trade | null) => {
     return tp && <>
       <p className={styles.trade1}><span className={styles.tag}>{trade.pct} %</span> {fb(tp.price)} FB</p>
       <p className={styles.trade2}>{fb(tp.shiny)} FB</p>
@@ -140,6 +144,7 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
         <ul className={styles.grid}>
           {rows.map(({ fish: f, today }) => {
             const name = fishName(f, lang);
+            const tp = trade.on ? tradeOf(f, trade.pct) : null;
             return (
               <li key={f.id} className={styles.card} data-priced={!!today}>
                 <button type="button" className={styles.hit} onClick={() => onOpen(f.id)}>
@@ -152,10 +157,14 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
                 <p className={styles.meta}><Stars r={f.rarity} decorative /> <span>{f.areas.map(areaName).join(', ')}</span></p>
                 <div className={styles.prices}>
                   {today ? <>
-                    <p className={styles.price}>{fb(today.price)}<small> FB</small></p>
-                    <p className={styles.shiny}>{m.shinyPrice(`${fb(today.shiny)} FB`)}</p>
+                    <p className={styles.price} data-sell={sell(today.price, tp?.price)}>
+                      {fb(today.price)}<small> FB</small>{verdict(today.price, tp?.price)}
+                    </p>
+                    <p className={styles.shiny} data-sell={sell(today.shiny, tp?.shiny)}>
+                      {m.shinyPrice(`${fb(today.shiny)} FB`)}{verdict(today.shiny, tp?.shiny)}
+                    </p>
                   </> : <p className={styles.noPrice}>{m.noPrice}</p>}
-                  {tradeRow(f)}
+                  {tradeRow(tp)}
                 </div>
               </li>
             );
