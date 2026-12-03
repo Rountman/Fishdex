@@ -1,17 +1,21 @@
 // Local API for UI work without Cloudflare or Discord: the real app on node:sqlite, with a fake
 // Discord login. `npx tsx test/dev-server.ts [--seed]` → http://localhost:8787
 //   GET /dev/as?id=<discord id>   who the next "Přihlásit přes Discord" logs in as (default 100…01)
-//   --seed                        fills the register with sample players
+//   --seed                        fills the register with sample players and a Fish Market snapshot
+//                                 (the 100 real prices of 2026-12-03, other fish without a price)
 import { createServer } from 'node:http';
 import { ALL_FISH, BACKYARD, createApp } from '../src/app';
+import { refreshMarket } from '../src/market';
+import { encodeMarket, fullMarket } from './market-fixture';
 import { memoryDb } from './sqlite';
 
 const PORT = Number(process.env.PORT ?? 8787);
 const ADMIN = '428601328571514900';
 let nextUser = '100000000000000001';
 
+const db = memoryDb();
 const app = createApp({
-  db: memoryDb(),
+  db,
   now: Date.now,
   config: {
     clientId: 'dev', clientSecret: 'dev', adminIds: new Set([ADMIN]),
@@ -52,7 +56,9 @@ async function seed() {
     }));
   }
   nextUser = '100000000000000001';
-  console.log(`seeded ${players.length} players`);
+  // made-up ids 5000+ only pad the page to the wiki's size, no fish has them
+  await refreshMarket(db, async () => new Response(encodeMarket(fullMarket())), Date.now() - 40 * 60e3);
+  console.log(`seeded ${players.length} players and a market snapshot`);
 }
 
 createServer(async (req, res) => {

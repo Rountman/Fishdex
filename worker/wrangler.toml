@@ -15,3 +15,7 @@ binding = "DB"
 database_name = "fishdex"
 database_id = "7d6603fa-c031-4a1f-b7f2-c09447db1caf"
 migrations_dir = "migrations"
+
+# Fish Market prices from fishao.net once an hour (src/market.ts)
+[triggers]
+crons = ["17 * * * *"]

@@ -1,5 +1,6 @@
 // Cloudflare Worker entry: wires the real D1 binding, secrets and fetch into the app.
 import { createApp, type Db } from './app';
+import { refreshMarket } from './market';
 
 export type Env = {
   DB: D1Database;
@@ -28,5 +29,13 @@ export default {
       now: Date.now,
     });
     return app(req);
+  },
+  // hourly (wrangler.toml): Fish Market prices from fishao.net; a failure keeps the last snapshot
+  scheduled(_event, env, ctx) {
+    ctx.waitUntil(
+      refreshMarket(env.DB as unknown as Db, (input, init) => fetch(input, init), Date.now())
+        .then(r => console.log(`market: ${r}`))
+        .catch(e => console.error(`market: ${e instanceof Error ? e.message : String(e)}`)),
+    );
   },
 } satisfies ExportedHandler<Env>;

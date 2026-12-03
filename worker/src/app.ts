@@ -2,6 +2,7 @@
 // the outside world (database, Discord, clock) comes in through `Deps`, so tests run it in Node.
 import BACKYARD_LIST from './backyard.json';
 import FISH_LIST from './fish.json';
+import { latestMarket, MarketError, refreshMarket } from './market';
 import { cleanCatches, cleanFish, cleanNick, nickKey, type Catches } from './validate';
 
 /** Every fish of the game: what can be published as caught / glowing. */
@@ -355,6 +356,25 @@ export function createApp(deps: Deps) {
     return json(req, { ok: true });
   }
 
+  // ---- Fish Market prices (fishao.net, refreshed by the cron trigger) ----
+  async function market(req: Request) {
+    const r = await latestMarket(db);
+    if (!r) throw new HttpError(404, 'no_market');
+    // public and the same for everyone: browsers and the edge may keep it a few minutes
+    return json(req, { seenAt: r.seen_at, checkedAt: r.checked_at, prices: JSON.parse(r.prices) as unknown }, 200,
+      { 'Cache-Control': 'public, max-age=300' });
+  }
+  /** Admin: fetch now instead of waiting for the next cron run (e.g. right after a deploy). */
+  async function refreshNow(req: Request) {
+    await requireAdmin(req);
+    try {
+      return json(req, { result: await refreshMarket(db, deps.fetch, now()) });
+    } catch (e) {
+      if (e instanceof MarketError) throw new HttpError(502, 'market_failed', { reason: e.message });
+      throw e;
+    }
+  }
+
   async function route(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -362,6 +382,8 @@ export function createApp(deps: Deps) {
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
 
     if (path === '/breeders' && m === 'GET') return list(req);
+    if (path === '/market' && m === 'GET') return market(req);
+    if (path === '/admin/market/refresh' && m === 'POST') return refreshNow(req);
     if (path === '/auth/login' && m === 'GET') return login(url);
     if (path === '/auth/callback' && m === 'GET') return callback(url);
     if (path === '/auth/logout' && m === 'POST') return logout(req);
