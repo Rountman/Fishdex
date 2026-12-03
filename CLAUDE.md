@@ -176,7 +176,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
   místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
   a přepínač obchodní ceny, pod ním hledání podle jména (`mq=`, stejné jako v Rybách), Jen co můžu chytit (výchozí
-  zapnuto, `mown=0`). Pořadí pevné jako v Rybách (hvězdy, „× vzácnější“, jméno), bez volby řazení a bez
+  zapnuto, `mown=0`), Jen co teď bere (`mnow=1`). Pořadí pevné jako v Rybách (hvězdy, „× vzácnější“, jméno), bez volby řazení a bez
   cenového filtru (rozhodnutí uživatele). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
   hvězdy, oblast, dnešní cena velkým písmem, zářivá, obchod. Změnu „od včera“ ani odhad rozpětí Trh neukazuje.
   URL `tab=market`.
@@ -187,8 +187,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   v detailu u řádku odhadu ceny. Dnešní cena (i zářivá) na kartě je **zelená**, když je aspoň obchodní cena
   (prodej na trhu se vyplatí), **červená**, když je pod ní (`--color-rise` / `--color-danger`). Jen barva, bez šipek
   (rozhodnutí uživatele); čtečka dostane text „prodej se vyplatí / nevyplatí“.
-  Přepínač „Jen co můžu chytit“ v Trhu řeší jen zámky (Backyard, Club, Lucky Raft), ne hodinu ani sezónu
-  (rozhodnutí uživatele, poznámka pod přepínačem): ceník ukazuje i ryby, které teď neberou.
+  Přepínač „Jen co můžu chytit“ v Trhu řeší jen zámky (Backyard, Club, Lucky Raft). Hodinu a sezónu řeší zvlášť
+  **Jen co teď bere** (`mnow=1`, výchozí vypnuto, `bitesNow` z `current/current.ts`, herní čas UTC, minutové
+  tikání `hooks/useNow.ts` jen když je zapnutý); platí i pro počty v rejstříku. Dlaždice počítají celý den.
   Filtr **Jen v plusu** (`mplus=1`, `inPlus` v `market/market.ts`): jen ryby, jejichž dnešní (obyčejná) cena je aspoň
   obchodní cena; ukáže se a platí jen se zapnutou obchodní cenou.
 - **Kam dnes na ryby** (`market/profit.ts`, `BestSpots`), úplně nahoře v Trhu: 4 dlaždice s nejlepšími kombinacemi

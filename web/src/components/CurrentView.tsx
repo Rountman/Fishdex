@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { currentFish } from '../current/current';
+import { useNow } from '../hooks/useNow';
 import { fishImage } from '../data';
 import type { Area, Fish } from '../data/types';
 import { useI18n } from '../i18n/context';
@@ -36,21 +37,6 @@ const MINUTE = 60_000;
 /** Lists longer than this are cut with "Show all n". */
 const LIMIT = { biting: Infinity, soon: 8, ending: Infinity, upcoming: 8 } as const;
 type Key = keyof typeof LIMIT;
-
-/** Ticks on the minute, so countdowns and the clock stay right while the tab is open. */
-function useNow() {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    let id = 0;
-    const tick = () => {
-      setNow(Date.now());
-      id = window.setTimeout(tick, MINUTE - (Date.now() % MINUTE) + 50);
-    };
-    id = window.setTimeout(tick, MINUTE - (Date.now() % MINUTE) + 50);
-    return () => clearTimeout(id);
-  }, []);
-  return now;
-}
 
 const minuteOfDay = (ms: number) => Math.floor((ms % 86_400_000) / MINUTE);
 

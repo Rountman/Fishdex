@@ -28,6 +28,7 @@ import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
 import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters } from './market/market';
 import { mmdd } from './current/current';
+import { useNow } from './hooks/useNow';
 import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
@@ -271,12 +272,13 @@ export default function App() {
   const market = useMarket(tab === 'market' || openId !== null);
   // "Jen v plusu" compares with the trading price, so it needs the switch on
   const mTradePct = prefs.trade.on ? prefs.trade.pct : null;
-  // today as a UTC "MM-DD": the "Kam dnes na ryby" tiles and their filter count only fish in season
-  const mDay = mmdd(Date.now());
-  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct, mDay) : []),
-    [tab, market.data, mFilters, p.progress, lang, mTradePct, mDay]);
-  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct, mDay) : null),
-    [tab, market.data, mFilters, p.progress, mTradePct, mDay]);
+  // the minute (ticking only while "Jen co teď bere" is on) and the UTC day: tiles count only fish in season
+  const mNow = useNow(tab === 'market' && mFilters.now);
+  const mDay = mmdd(mNow);
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct, mNow) : []),
+    [tab, market.data, mFilters, p.progress, lang, mTradePct, mNow]);
+  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct, mNow) : null),
+    [tab, market.data, mFilters, p.progress, mTradePct, mNow]);
   // "Kam dnes na ryby": today's prices, fish in season this UTC day, "Jen co můžu chytit" like the cards
   const mBest = useMemo(
     () => (tab === 'market' && market.data ? profits(FISH, AREAS, market.data, mDay, p.progress, mFilters.catchable) : null),

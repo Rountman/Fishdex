@@ -14,11 +14,12 @@ const data: MarketData = {
   prices: Object.fromEntries((snapshot.rows as number[][]).map(([id, price, change, shiny]) => [String(id), [price, shiny, change]])),
 };
 const index = buildIndex(FISH);
-const DAY = '12-03';
+/** 2026-12-03 12:00 UTC, the day of the price snapshot. */
+const AT = Date.UTC(2026, 11, 3, 12);
 const progress = (fish: Progress['fish'] = {}): Progress => ({ ...emptyProgress(), fish });
 const all: MarketFilters = { ...DEFAULT_MARKET_FILTERS, catchable: false };
 const rows = (f: Partial<MarketFilters> = {}, p = progress(), d: MarketData | null = data, pct: number | null = 90) =>
-  marketRows(FISH, d, { ...all, ...f }, p, 'cs', index, pct, DAY);
+  marketRows(FISH, d, { ...all, ...f }, p, 'cs', index, pct, AT);
 const byNet = (id: number) => FISH.find(f => f.netId === id)!;
 
 describe('todayOf', () => {
@@ -61,7 +62,7 @@ describe('marketRows', () => {
 
   it('hides backyard, club and Lucky Raft fish I cannot catch, by default', () => {
     const yard = FISH.find(f => f.areas.includes('backyard'))!;
-    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'cs', index, 90, DAY).map(x => x.fish.id));
+    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'cs', index, 90, AT).map(x => x.fish.id));
     expect(ids(progress()).has(yard.id)).toBe(false);
     expect(ids(progress({ [yard.id]: { caught: false, caughtGlowing: false, bred: true } })).has(yard.id)).toBe(true);
   });
@@ -79,27 +80,48 @@ describe('marketRows', () => {
   it('counts fish per location under the search and the market filters', () => {
     const club = FISH.find(f => f.netId === 732)!;       // Deepsea Lizardfish, a club fish
     const q = club.names.en;
-    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, progress(), index, 90, DAY).areas.get('club')).toBeUndefined();
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, progress(), index, 90, AT).areas.get('club')).toBeUndefined();
     const unlocked = progress({ [club.id]: { caught: false, caughtGlowing: false, unlocked: true } });
-    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, unlocked, index, 90, DAY).areas.get('club')?.total).toBe(1);
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, unlocked, index, 90, AT).areas.get('club')?.total).toBe(1);
+  });
+});
+
+describe('"Jen co teď bere"', () => {
+  const paddle = FISH.find(f => f.names.cs === 'Veslonos čínský')!;   // 14:00–15:00 UTC, season May–December
+  const shown = (at: number, now = true) => rows({ now }, progress(), data, 90, at).some(r => r.fish.id === paddle.id);
+  const rows = (f: Partial<MarketFilters>, p: Progress, d: MarketData, pct: number, at: number) =>
+    marketRows(FISH, d, { ...all, ...f }, p, 'cs', index, pct, at);
+
+  it('keeps only fish inside their hour and season, in game time (UTC)', () => {
+    expect(shown(Date.UTC(2026, 11, 3, 14, 30))).toBe(true);
+    expect(shown(Date.UTC(2026, 11, 3, 12))).toBe(false);
+    expect(shown(Date.UTC(2026, 2, 3, 14, 30))).toBe(false);     // March: out of season
+    expect(shown(Date.UTC(2026, 11, 3, 12), false)).toBe(true);   // off: the whole price list
+  });
+
+  it('the location index counts the same', () => {
+    const f = { ...all, place: 'aquayama', now: true };
+    const at = Date.UTC(2026, 11, 3, 12);
+    expect(marketFacets(FISH, data, f, progress(), index, 90, at).areas.get('aquayama')?.total)
+      .toBe(rows({ place: 'aquayama', now: true }, progress(), data, 90, at).length);
   });
 });
 
 describe('a "Kam dnes na ryby" tile picked (place + bait)', () => {
-  const ids = (f: Partial<MarketFilters>, day = DAY) =>
-    marketRows(FISH, data, { ...all, ...f }, progress(), 'cs', index, 90, day).map(x => x.fish.id).sort();
+  const ids = (f: Partial<MarketFilters>, at = AT) =>
+    marketRows(FISH, data, { ...all, ...f }, progress(), 'cs', index, 90, at).map(x => x.fish.id).sort();
 
   it('shows only the fish the tile counts: on that bait, in season', () => {
     // Aquayama on vegetal = Catla, Giant Gourami and Hoeven's Slender Carp, never Tench (dough, insects)
     const aqua = ids({ place: 'aquayama', bait: 'Vegetal' });
     expect(aqua).toHaveLength(3);
     expect(aqua).not.toContain(FISH.find(f => f.names.en === 'Tench')!.id);
-    expect(marketRows(FISH, data, { ...all, place: 'aquayama', bait: 'Vegetal' }, progress(), 'cs', index, 90, DAY)
+    expect(marketRows(FISH, data, { ...all, place: 'aquayama', bait: 'Vegetal' }, progress(), 'cs', index, 90, AT)
       .every(r => r.fish.bait.includes('Vegetal'))).toBe(true);
     // Puffer Fish (pier, dough) only in its summer season
     const puffer = FISH.find(f => f.names.en === 'Puffer Fish')!.id;
     expect(ids({ place: 'pinheira-beach:Pier', bait: 'Dough' })).not.toContain(puffer);
-    expect(ids({ place: 'pinheira-beach:Pier', bait: 'Dough' }, '07-15')).toContain(puffer);
+    expect(ids({ place: 'pinheira-beach:Pier', bait: 'Dough' }, Date.UTC(2026, 6, 15, 12))).toContain(puffer);
   });
 
   it('a boat includes the open water of the harbour, as the tile counts it', () => {
@@ -110,7 +132,7 @@ describe('a "Kam dnes na ryby" tile picked (place + bait)', () => {
 
   it('the location index counts like the tiles', () => {
     const f = { ...all, place: 'aquayama', bait: 'Vegetal' as const };
-    const fc = marketFacets(FISH, data, f, progress(), index, 90, DAY);
+    const fc = marketFacets(FISH, data, f, progress(), index, 90, AT);
     expect(fc.areas.get('aquayama')?.total).toBe(3);
     expect(fc.spots.get('seagull-harbor:Boat')?.total).toBe(1);   // Ballan Wrasse
   });
@@ -118,8 +140,8 @@ describe('a "Kam dnes na ryby" tile picked (place + bait)', () => {
 
 describe('URL and trade price', () => {
   it('round-trips the filters, defaults stay out of the URL', () => {
-    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null, mplus: null, mbait: null });
-    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false, plus: true, bait: 'Vegetal' };
+    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null, mplus: null, mnow: null, mbait: null });
+    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false, plus: true, now: true, bait: 'Vegetal' };
     const q = serializeMarket(f);
     const back = parseMarket(new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]));
     expect(back).toEqual(f);

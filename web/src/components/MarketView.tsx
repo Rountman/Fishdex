@@ -39,7 +39,7 @@ const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { 
 export function MarketView({ rows, total, areas, facets, market, best, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
-  const ids = { search: useId(), place: useId(), pct: useId(), own: useId() };
+  const ids = { search: useId(), place: useId(), pct: useId(), own: useId(), now: useId() };
   const { data, status } = market;
   // the percent field may be mid-edit ("", "1"); the saved value changes only when it is valid
   const [draft, setDraft] = useState<string | null>(null);
@@ -123,6 +123,10 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
             onClick={() => onFilters({ catchable: !filters.catchable })}>
             <span className="box" aria-hidden="true" />{t.catchable}
           </button>
+          <button type="button" className="toggle" aria-pressed={filters.now} aria-describedby={filters.now ? ids.now : undefined}
+            onClick={() => onFilters({ now: !filters.now })}>
+            <span className="box" aria-hidden="true" />{m.now}
+          </button>
           {trade.on && (
             <button type="button" className="toggle" aria-pressed={filters.plus} onClick={() => onFilters({ plus: !filters.plus })}>
               <span className="box" aria-hidden="true" />{m.plus}
@@ -149,7 +153,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           )}
           <p className={styles.count}>{m.shown(rows.length, total)}</p>
         </div>
-        <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote} {m.timeNote}</p>
+        <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote}</p>
+        {filters.now && <p className={`note ${styles.ownNote}`} id={ids.now}>{m.nowNote(new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))}</p>}
         {filters.bait && (
           <p className={styles.picked}>
             <span>{m.bestPicked(placeName(filters.place), baitLabel(filters.bait, lang).text)}</span>
@@ -163,6 +168,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           <p>{m.empty}</p>
           {filters.bait
             ? <button type="button" className="link" onClick={() => onFilters({ bait: '' })}>{m.bestClear}</button>
+            : filters.now
+            ? <button type="button" className="link" onClick={() => onFilters({ now: false })}>{m.showLater}</button>
             : filters.plus && trade.on
             ? <button type="button" className="link" onClick={() => onFilters({ plus: false })}>{m.showAll}</button>
             : filters.catchable
