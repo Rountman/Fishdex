@@ -9,8 +9,10 @@ type Props = {
   /** Best yield first; null = no prices today. */
   list: readonly Profit[] | null;
   areaName: (id: string) => string;
-  /** Filters the cards below to the tile's location. */
-  onPlace: (place: string) => void;
+  /** The tile whose fish the cards show (place + bait), null = none. */
+  picked: { place: string; bait: Profit['bait'] } | null;
+  /** Shows the tile's fish below; null = clear (a second click on the picked tile). */
+  onPick: (tile: { place: string; bait: Profit['bait'] } | null) => void;
 };
 
 const TOP = 4;
@@ -20,7 +22,7 @@ const signed = (n: number, lang: Lang, digits: number) =>
 const yieldText = (y: number, lang: Lang) => `${signed(Math.round(y * 100), lang, 0)} %`;
 
 /** "Kam dnes na ryby": the four best location × bait tiles, then the whole ranking on demand. */
-export function BestSpots({ list, areaName, onPlace }: Props) {
+export function BestSpots({ list, areaName, picked, onPick }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const [all, setAll] = useState(false);
@@ -35,10 +37,12 @@ export function BestSpots({ list, areaName, onPlace }: Props) {
         : list.length === 0 ? <p className={styles.status}>{m.bestEmpty}</p>
         : <>
           <ol className={styles.tiles} aria-describedby={ids.note}>
-            {list.slice(0, TOP).map((p, i) => (
-              <li key={`${placeOf(p)}|${p.bait}`} className={styles.tile} data-loss={p.yield < 0 || undefined}>
-                <button type="button" className={styles.hit} onClick={() => onPlace(placeOf(p))}>
-                  <span className="visually-hidden">{m.bestShow(placeName(p))}</span>
+            {list.slice(0, TOP).map((p, i) => {
+              const on = picked?.place === placeOf(p) && picked.bait === p.bait;
+              return (
+              <li key={`${placeOf(p)}|${p.bait}`} className={styles.tile} data-loss={p.yield < 0 || undefined} data-on={on || undefined}>
+                <button type="button" className={styles.hit} aria-pressed={on} onClick={() => onPick(on ? null : { place: placeOf(p), bait: p.bait })}>
+                  <span className="visually-hidden">{m.bestShow(`${placeName(p)}, ${bait(p)}`)}</span>
                 </button>
                 <span className={styles.rank} aria-hidden="true">{i + 1}</span>
                 <p className={styles.place}>{placeName(p)}</p>
@@ -48,7 +52,8 @@ export function BestSpots({ list, areaName, onPlace }: Props) {
                 </p>
                 <p className={styles.per}>{m.perCast(signed(p.profit, lang, 2))}</p>
               </li>
-            ))}
+              );
+            })}
           </ol>
           <p className={`note ${styles.note}`} id={ids.note}>{m.bestNote}</p>
           {list.length > TOP && (

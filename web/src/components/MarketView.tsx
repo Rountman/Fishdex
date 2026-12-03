@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { fishImage } from '../data';
 import type { Area } from '../data/types';
 import { useI18n } from '../i18n/context';
-import { fishName, fmtNum, spotLabel } from '../i18n/format';
+import { baitLabel, fishName, fmtNum, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
 import type { MarketFilters, Row } from '../market/market';
 import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf, type Trade } from '../market/trade';
@@ -45,6 +45,11 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   const fb = (n: number) => fmtNum(n, lang);
+  const placeName = (v: string) => {
+    if (!v) return t.allAreas;
+    const [a, sp] = v.split(':');
+    return sp ? `${areaName(a)} › ${spotLabel(sp as Area['spots'][number], lang).text}` : areaName(a);
+  };
   // today's price against the trading price: green = selling on the market pays, red = it is below
   // (colour only on screen, by the user's choice; screen readers get the words)
   const verdict = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? null
@@ -62,7 +67,10 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
     <div className={styles.view}>
       <h2 className="visually-hidden">{m.title}</h2>
 
-      <BestSpots list={best} areaName={areaName} onPlace={place => onFilters({ place })} />
+      <BestSpots
+        list={best} areaName={areaName} picked={filters.bait ? { place: filters.place, bait: filters.bait } : null}
+        onPick={tile => onFilters(tile ? { place: tile.place, bait: tile.bait } : { place: '', bait: '' })}
+      />
 
       <div className={styles.head}>
         <div className={styles.slip} aria-live="polite">
@@ -141,13 +149,21 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           )}
           <p className={styles.count}>{m.shown(rows.length, total)}</p>
         </div>
-        <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote}</p>
+        <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote} {m.timeNote}</p>
+        {filters.bait && (
+          <p className={styles.picked}>
+            <span>{m.bestPicked(placeName(filters.place), baitLabel(filters.bait, lang).text)}</span>
+            <button type="button" className="link" onClick={() => onFilters({ place: '', bait: '' })}>{m.bestClear}</button>
+          </p>
+        )}
       </div>
 
       {rows.length === 0 ? (
         <div className={styles.empty}>
           <p>{m.empty}</p>
-          {filters.plus && trade.on
+          {filters.bait
+            ? <button type="button" className="link" onClick={() => onFilters({ bait: '' })}>{m.bestClear}</button>
+            : filters.plus && trade.on
             ? <button type="button" className="link" onClick={() => onFilters({ plus: false })}>{m.showAll}</button>
             : filters.catchable
             ? <button type="button" className="link" onClick={() => onFilters({ catchable: false })}>{m.showLocked}</button>

@@ -78,6 +78,11 @@ export function chances(biting: readonly Fish[]): number[] {
   return biting.map(f => (STAR_WEIGHT[f.rarity] * factor(f)) / Math.max(1, share[f.rarity]));
 }
 
+/** The fish of the season (`day` "MM-DD" UTC, null = all year) the player can catch in `area` (`catchable`). */
+const seasonPool = (fish: readonly Fish[], day: string | null) => (day === null ? fish : fish.filter(f => inSeasonOn(f.season, day)));
+const areaPool = (fish: readonly Fish[], area: Area, progress: Progress, catchable: boolean) =>
+  catchable ? fish.filter(f => canCatchIn(f, area, progress)) : fish;
+
 /**
  * One value per water and bait with at least one fish, best yield first. `day` = "MM-DD" (UTC): only fish in
  * season then, null = all year. `catchable` = "Jen co můžu chytit".
@@ -86,9 +91,9 @@ export function profits(
   fish: readonly Fish[], areas: readonly Area[], data: MarketData, day: string | null, progress: Progress, catchable: boolean,
 ): Profit[] {
   const out: Profit[] = [];
-  const inSeason = day === null ? fish : fish.filter(f => inSeasonOn(f.season, day));
+  const inSeason = seasonPool(fish, day);
   for (const area of areas) {
-    const pool = catchable ? inSeason.filter(f => canCatchIn(f, area, progress)) : inSeason;
+    const pool = areaPool(inSeason, area, progress, catchable);
     for (const spot of [null, ...area.spots]) {
       const water = waterFish(pool, area, spot);
       for (const bait of PROFIT_BAITS) {
@@ -102,6 +107,26 @@ export function profits(
     }
   }
   return out.sort((a, b) => b.yield - a.yield || b.profit - a.profit);
+}
+
+/**
+ * The fish a tile counts: biting on `bait` in the water `place` ('area' or 'area:Spot', as the Trh location
+ * filter), in season on `day`. An area without open water (Palm Island, Club) = every fish of its spots once;
+ * '' = every water.
+ */
+export function bitingIn(
+  fish: readonly Fish[], areas: readonly Area[], place: string, bait: ProfitBait, day: string | null, progress: Progress, catchable: boolean,
+): Fish[] {
+  const [areaId, spot] = place.split(':') as [string, Spot | undefined];
+  const pool = seasonPool(fish, day).filter(f => f.bait.includes(bait));
+  const out = new Set<Fish>();
+  for (const area of areas) {
+    if (areaId && area.id !== areaId) continue;
+    const mine = areaPool(pool, area, progress, catchable);
+    const spots = spot ? [spot] : areaId && area.open ? [null] : [null, ...area.spots];
+    for (const s of spots) for (const f of waterFish(mine, area, s)) out.add(f);
+  }
+  return [...out];
 }
 
 /** The Trh location filter value of a water ('area' or 'area:Spot'). */

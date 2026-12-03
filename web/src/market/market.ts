@@ -5,6 +5,7 @@ import type { Area, Fish } from '../data/types';
 import type { Lang } from '../i18n/strings';
 import type { Progress } from '../progress/schema';
 import { canCatch } from '../state/catchable';
+import { bitingIn, PROFIT_BAITS, type ProfitBait } from './profit';
 import { tradeOf } from './trade';
 import { applyFilters, EMPTY_FILTERS, facets, locationPatch, sortFish, type Facets, type Filters } from '../state/filters';
 import type { SearchIndex } from '../state/search';
@@ -27,8 +28,13 @@ export type MarketFilters = {
   catchable: boolean;
   /** "Jen v plusu": only fish whose price today is at least the trading price (needs the trading price on). */
   plus: boolean;
+  /**
+   * Set by a "Kam dnes na ryby" tile: only the fish that tile counts, i.e. biting on this bait at `place` and in
+   * season today ('' = off). A pier, boat, raft or enclosure then includes the open water of its area.
+   */
+  bait: ProfitBait | '';
 };
-export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true, plus: false };
+export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true, plus: false, bait: '' };
 
 const validPlace = (v: string | null, areas: readonly Area[]) =>
   v && areas.some(a => a.id === v || a.spots.some(s => `${a.id}:${s}` === v)) ? v : '';
@@ -36,6 +42,7 @@ const validPlace = (v: string | null, areas: readonly Area[]) =>
 export const parseMarket = (p: URLSearchParams, areas: readonly Area[] = AREAS): MarketFilters => ({
   place: validPlace(p.get('marea'), areas), q: (p.get('mq') ?? '').slice(0, 100), catchable: p.get('mown') !== '0',
   plus: p.get('mplus') === '1',
+  bait: (PROFIT_BAITS as readonly string[]).includes(p.get('mbait') ?? '') ? p.get('mbait') as ProfitBait : '',
 });
 
 export const serializeMarket = (f: MarketFilters) => ({
@@ -43,6 +50,7 @@ export const serializeMarket = (f: MarketFilters) => ({
   mq: f.q || null,
   mown: f.catchable ? null : '0',
   mplus: f.plus ? '1' : null,
+  mbait: f.bait || null,
 });
 
 export type Row = { fish: Fish; today: Today | null };
@@ -60,20 +68,39 @@ export const inPlus = (r: Row, tradePct: number) => {
 const keep = (r: Row, f: MarketFilters, progress: Progress, tradePct: number | null) =>
   (!f.catchable || canCatch(r.fish, progress)) && (!f.plus || tradePct === null || inPlus(r, tradePct));
 
+/** With a tile's bait: the ids of the fish that tile counts (`day` = today "MM-DD" UTC), otherwise null. */
+const tileIds = (fish: readonly Fish[], f: MarketFilters, progress: Progress, day: string, areas: readonly Area[]) =>
+  f.bait ? new Set(bitingIn(fish, areas, f.place, f.bait, day, progress, f.catchable).map(x => x.id)) : null;
+
 export function marketRows(
   fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, lang: Lang, index: SearchIndex,
-  tradePct: number | null,
+  tradePct: number | null, day: string, areas: readonly Area[] = AREAS,
 ): Row[] {
+  const ids = tileIds(fish, f, progress, day, areas);
+  // with a tile's bait the tile decides the water (open water + its spot), the search still applies
+  const base = ids ? applyFilters(fish, { ...EMPTY_FILTERS, q: f.q }, progress, index).filter(x => ids.has(x.id))
+    : applyFilters(fish, asFilters(f), progress, index);
   // the Ryby order (stars, "× rarer", name), whatever the price
-  return sortFish(applyFilters(fish, asFilters(f), progress, index), 'rarity', lang)
+  return sortFish(base, 'rarity', lang)
     .map(x => ({ fish: x, today: todayOf(x, data) }))
     .filter(r => keep(r, f, progress, tradePct));
 }
 
 /** Counts for the location index: fish per area / spot under the search and the market's own filters. */
 export function marketFacets(fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, index: SearchIndex,
-  tradePct: number | null,
+  tradePct: number | null, day: string, areas: readonly Area[] = AREAS,
 ): Facets {
   const pool = fish.filter(x => keep({ fish: x, today: todayOf(x, data) }, f, progress, tradePct));
-  return facets(pool, asFilters(f), progress, index);
+  const out = facets(pool, asFilters(f), progress, index);
+  if (!f.bait) return out;
+  // with a tile's bait every location counts like its tile would
+  const found = applyFilters(pool, { ...EMPTY_FILTERS, q: f.q }, progress, index);
+  const count = (place: string) => bitingIn(found, areas, place, f.bait as ProfitBait, day, progress, f.catchable).length;
+  const total = (n: number) => ({ total: n, caught: 0, glow: 0, bred: 0, unlocked: 0 });
+  return {
+    ...out,
+    all: total(count('')),
+    areas: new Map(areas.map(a => [a.id, total(count(a.id))])),
+    spots: new Map(areas.flatMap(a => a.spots.map(sp => [`${a.id}:${sp}`, total(count(`${a.id}:${sp}`))] as const))),
+  };
 }

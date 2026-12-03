@@ -271,14 +271,16 @@ export default function App() {
   const market = useMarket(tab === 'market' || openId !== null);
   // "Jen v plusu" compares with the trading price, so it needs the switch on
   const mTradePct = prefs.trade.on ? prefs.trade.pct : null;
-  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct) : []),
-    [tab, market.data, mFilters, p.progress, lang, mTradePct]);
-  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct) : null),
-    [tab, market.data, mFilters, p.progress, mTradePct]);
+  // today as a UTC "MM-DD": the "Kam dnes na ryby" tiles and their filter count only fish in season
+  const mDay = mmdd(Date.now());
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct, mDay) : []),
+    [tab, market.data, mFilters, p.progress, lang, mTradePct, mDay]);
+  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct, mDay) : null),
+    [tab, market.data, mFilters, p.progress, mTradePct, mDay]);
   // "Kam dnes na ryby": today's prices, fish in season this UTC day, "Jen co můžu chytit" like the cards
   const mBest = useMemo(
-    () => (tab === 'market' && market.data ? profits(FISH, AREAS, market.data, mmdd(Date.now()), p.progress, mFilters.catchable) : null),
-    [tab, market.data, p.progress, mFilters.catchable],
+    () => (tab === 'market' && market.data ? profits(FISH, AREAS, market.data, mDay, p.progress, mFilters.catchable) : null),
+    [tab, market.data, p.progress, mFilters.catchable, mDay],
   );
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);

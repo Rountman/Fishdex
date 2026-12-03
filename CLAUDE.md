@@ -187,11 +187,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   v detailu u řádku odhadu ceny. Dnešní cena (i zářivá) na kartě je **zelená**, když je aspoň obchodní cena
   (prodej na trhu se vyplatí), **červená**, když je pod ní (`--color-rise` / `--color-danger`). Jen barva, bez šipek
   (rozhodnutí uživatele); čtečka dostane text „prodej se vyplatí / nevyplatí“.
+  Přepínač „Jen co můžu chytit“ v Trhu řeší jen zámky (Backyard, Club, Lucky Raft), ne hodinu ani sezónu
+  (rozhodnutí uživatele, poznámka pod přepínačem): ceník ukazuje i ryby, které teď neberou.
   Filtr **Jen v plusu** (`mplus=1`, `inPlus` v `market/market.ts`): jen ryby, jejichž dnešní (obyčejná) cena je aspoň
   obchodní cena; ukáže se a platí jen se zapnutou obchodní cenou.
 - **Kam dnes na ryby** (`market/profit.ts`, `BestSpots`), úplně nahoře v Trhu: 4 dlaždice s nejlepšími kombinacemi
   lokace (i místa a zóny) × návnada (těsto, rostlinná, nástraha, hmyz) podle **výnosnosti** (na webu nikdy „ROI“),
-  pod nimi čistý zisk na nához; klik = filtr Lokace. „Zobrazit všechny“ rozbalí tabulku jen s lokací, návnadou a
+  pod nimi čistý zisk na nához. Klik na dlaždici = filtr dlaždice (`marea=` + `mbait=Vegetal`): karty i počty v
+  rejstříku Lokace jen z ryb, ze kterých se počítá (ta návnada, dnes v sezóně, u mola/člunu/voru/za plotem i volná
+  voda oblasti); řádek nad kartami s „Zrušit výběr dlaždice“, znovu klik na dlaždici taky zruší. „Zobrazit všechny“ rozbalí tabulku jen s lokací, návnadou a
   výnosností. Model uživatelovy tabulky (ověřeno 2026-12-03, test proti `fixtures/profit-table-2026-12-03.json`):
   šance ryby = váha hvězd (fishao-tracker.cz) × faktor / max(1, Σ faktorů ryb se stejnými hvězdami v té vodě na tu
   návnadu), hodnota náhozu = 0,85 × Σ šance × dnešní cena, náklad = návnada za kus (rostlinná 79/40, nástraha 150/25,
