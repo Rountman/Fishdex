@@ -267,10 +267,12 @@ export default function App() {
   const openFish = openId ? fishById.get(openId) ?? null : null;
   // today's prices: only fetched when the Trh tab or a fish detail needs them
   const market = useMarket(tab === 'market' || openId !== null);
-  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX) : []),
-    [tab, market.data, mFilters, p.progress, lang]);
-  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX) : null),
-    [tab, market.data, mFilters, p.progress]);
+  // "Jen v plusu" compares with the trading price, so it needs the switch on
+  const mTradePct = prefs.trade.on ? prefs.trade.pct : null;
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct) : []),
+    [tab, market.data, mFilters, p.progress, lang, mTradePct]);
+  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct) : null),
+    [tab, market.data, mFilters, p.progress, mTradePct]);
   const openBackyard = !!openFish && BACKYARD_IDS.has(openFish.id) && breeders.enabled;
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);
   /** From the register or a fish detail: the journal grid with one player's backyard. */

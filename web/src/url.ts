@@ -1,6 +1,6 @@
 // UI state lives in the query string (GitHub Pages has no SPA fallback, so no paths).
 // ?fish=<id> opens the detail; filters use q, area, rarity, bait, status, bred, unl, view; tab=current|market|furniture|timers|breeders
-// (current: carea=a,b, chide, cown=0; market: marea=a,b, mmin, mmax, mown=0, msort; breeders: vs, vwhat, varea).
+// (current: carea=a,b, chide, cown=0; market: marea, mq, mown=0, mplus=1; breeders: vs, vwhat, varea).
 
 export function readParams(): URLSearchParams {
   return new URLSearchParams(window.location.search);

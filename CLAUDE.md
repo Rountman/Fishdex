@@ -183,8 +183,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   ceny (rozhodnutí uživatele), pro obchod mezi hráči; `tradeOf` v `market/trade.ts`. Výchozí zapnuto na 90 %,
   jde vypnout a změnit (1–200 %). Uloženo v `fishdex:prefs:v1` (`trade: { on, pct }`), ne v URL.
   Na kartě pravý sloupec vedle dnešní a zářivé ceny (štítek „90 %“ na dělicí čáře), i u karet „Dnes bez ceny“;
-  v detailu u řádku odhadu ceny. Dnešní cena (i zářivá) na kartě je **zelená s ▲**, když je aspoň obchodní cena
-  (prodej na trhu se vyplatí), **červená s ▼**, když je pod ní (`--color-rise` / `--color-danger`, nikdy jen barva).
+  v detailu u řádku odhadu ceny. Dnešní cena (i zářivá) na kartě je **zelená**, když je aspoň obchodní cena
+  (prodej na trhu se vyplatí), **červená**, když je pod ní (`--color-rise` / `--color-danger`). Jen barva, bez šipek
+  (rozhodnutí uživatele); čtečka dostane text „prodej se vyplatí / nevyplatí“.
+  Filtr **Jen v plusu** (`mplus=1`, `inPlus` v `market/market.ts`): jen ryby, jejichž dnešní (obyčejná) cena je aspoň
+  obchodní cena; ukáže se a platí jen se zapnutou obchodní cenou.
 - Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ na svém místě v pořadí.
   Detail ryby: řádek „Dnes na trhu“ (cena, zářivá, obchod) vedle odhadu `Fish.price`.
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je

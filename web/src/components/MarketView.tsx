@@ -41,10 +41,10 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   const fb = (n: number) => fmtNum(n, lang);
-  // today's price against the trading price: green ▲ = selling on the market pays, red ▼ = it is below
-  const verdict = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? null : today >= tradeAt
-    ? <><span className={styles.mark} aria-hidden="true">▲</span><span className="visually-hidden"> {m.sellGood}</span></>
-    : <><span className={styles.mark} aria-hidden="true">▼</span><span className="visually-hidden"> {m.sellBad}</span></>;
+  // today's price against the trading price: green = selling on the market pays, red = it is below
+  // (colour only on screen, by the user's choice; screen readers get the words)
+  const verdict = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? null
+    : <span className="visually-hidden"> {today >= tradeAt ? m.sellGood : m.sellBad}</span>;
   const sell = (today: number, tradeAt: number | undefined) => tradeAt === undefined ? undefined : today >= tradeAt ? 'good' : 'bad';
   // trading price from the top of our estimate, a right-hand column beside the price and the shiny one
   const tradeRow = (tp: Trade | null) => {
@@ -109,6 +109,11 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
             onClick={() => onFilters({ catchable: !filters.catchable })}>
             <span className="box" aria-hidden="true" />{t.catchable}
           </button>
+          {trade.on && (
+            <button type="button" className="toggle" aria-pressed={filters.plus} onClick={() => onFilters({ plus: !filters.plus })}>
+              <span className="box" aria-hidden="true" />{m.plus}
+            </button>
+          )}
           {mobile && (
             <label className={styles.field} htmlFor={ids.place}>
               <span>{m.place}</span>
@@ -136,7 +141,9 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
       {rows.length === 0 ? (
         <div className={styles.empty}>
           <p>{m.empty}</p>
-          {filters.catchable
+          {filters.plus && trade.on
+            ? <button type="button" className="link" onClick={() => onFilters({ plus: false })}>{m.showAll}</button>
+            : filters.catchable
             ? <button type="button" className="link" onClick={() => onFilters({ catchable: false })}>{m.showLocked}</button>
             : <button type="button" className="link" onClick={() => onFilters({ place: '', q: '' })}>{m.clear}</button>}
         </div>

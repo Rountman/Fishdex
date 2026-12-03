@@ -7,7 +7,7 @@ import snapshot from './fixtures/market-2026-12-03.json';
 import {
   DEFAULT_MARKET_FILTERS, marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketData, type MarketFilters,
 } from './market';
-import { isTradePct, tradePrice } from './trade';
+import { isTradePct, tradeOf, tradePrice } from './trade';
 
 const data: MarketData = {
   seenAt: 0, checkedAt: 0,
@@ -16,8 +16,8 @@ const data: MarketData = {
 const index = buildIndex(FISH);
 const progress = (fish: Progress['fish'] = {}): Progress => ({ ...emptyProgress(), fish });
 const all: MarketFilters = { ...DEFAULT_MARKET_FILTERS, catchable: false };
-const rows = (f: Partial<MarketFilters> = {}, p = progress(), d: MarketData | null = data) =>
-  marketRows(FISH, d, { ...all, ...f }, p, 'cs', index);
+const rows = (f: Partial<MarketFilters> = {}, p = progress(), d: MarketData | null = data, pct: number | null = 90) =>
+  marketRows(FISH, d, { ...all, ...f }, p, 'cs', index, pct);
 const byNet = (id: number) => FISH.find(f => f.netId === id)!;
 
 describe('todayOf', () => {
@@ -60,24 +60,34 @@ describe('marketRows', () => {
 
   it('hides backyard, club and Lucky Raft fish I cannot catch, by default', () => {
     const yard = FISH.find(f => f.areas.includes('backyard'))!;
-    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'cs', index).map(x => x.fish.id));
+    const ids = (p: Progress) => new Set(marketRows(FISH, data, DEFAULT_MARKET_FILTERS, p, 'cs', index, 90).map(x => x.fish.id));
     expect(ids(progress()).has(yard.id)).toBe(false);
     expect(ids(progress({ [yard.id]: { caught: false, caughtGlowing: false, bred: true } })).has(yard.id)).toBe(true);
+  });
+
+  it('keeps only fish whose price today is at least the trading price, with "Jen v plusu"', () => {
+    const plus = rows({ plus: true });
+    expect(plus.length).toBeGreaterThan(0);
+    expect(plus.length).toBeLessThan(rows().filter(x => x.today).length);
+    expect(plus.every(x => x.today && x.today.price >= tradeOf(x.fish, 90)!.price)).toBe(true);
+    // a lower share lets more fish in; with the trading price off the filter does nothing
+    expect(rows({ plus: true }, progress(), data, 50).length).toBeGreaterThan(plus.length);
+    expect(rows({ plus: true }, progress(), data, null)).toHaveLength(FISH.length);
   });
 
   it('counts fish per location under the search and the market filters', () => {
     const club = FISH.find(f => f.netId === 732)!;       // Deepsea Lizardfish, a club fish
     const q = club.names.en;
-    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, progress(), index).areas.get('club')).toBeUndefined();
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, progress(), index, 90).areas.get('club')).toBeUndefined();
     const unlocked = progress({ [club.id]: { caught: false, caughtGlowing: false, unlocked: true } });
-    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, unlocked, index).areas.get('club')?.total).toBe(1);
+    expect(marketFacets(FISH, data, { ...DEFAULT_MARKET_FILTERS, q }, unlocked, index, 90).areas.get('club')?.total).toBe(1);
   });
 });
 
 describe('URL and trade price', () => {
   it('round-trips the filters, defaults stay out of the URL', () => {
-    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null });
-    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false };
+    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null, mplus: null });
+    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false, plus: true };
     const q = serializeMarket(f);
     const back = parseMarket(new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]));
     expect(back).toEqual(f);
