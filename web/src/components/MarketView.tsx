@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/context';
 import { fishName, fmtNum, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
 import type { MarketFilters, Row } from '../market/market';
-import { isTradePct, TRADE_MAX, TRADE_MIN, tradePrice } from '../market/trade';
+import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf } from '../market/trade';
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
 import { SearchIcon } from './icons';
@@ -41,6 +41,14 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   const fb = (n: number) => fmtNum(n, lang);
+  // trading price from the top of our estimate, a right-hand column beside the price and the shiny one
+  const tradeRow = (f: Row['fish']) => {
+    const tp = trade.on ? tradeOf(f, trade.pct) : null;
+    return tp && <>
+      <p className={styles.trade1}><span className={styles.tag}>{trade.pct} %</span> {fb(tp.price)} FB</p>
+      <p className={styles.trade2}>{fb(tp.shiny)} FB</p>
+    </>;
+  };
 
   return (
     <div className={styles.view}>
@@ -142,18 +150,13 @@ export function MarketView({ rows, total, areas, facets, market, filters, trade,
                 </div>
                 <h3 className={styles.name}>{name}</h3>
                 <p className={styles.meta}><Stars r={f.rarity} decorative /> <span>{f.areas.map(areaName).join(', ')}</span></p>
-                {today ? (
-                  <div className={styles.prices}>
-                    <p className={styles.price}>
-                      <span>{fb(today.price)}<small> FB</small></span>
-                      {trade.on && <span className={styles.trade1}><span className={styles.tag}>{trade.pct} %</span> {fb(tradePrice(today.price, trade.pct))} FB</span>}
-                    </p>
-                    <p className={styles.shiny}>
-                      <span>{m.shinyPrice(`${fb(today.shiny)} FB`)}</span>
-                      {trade.on && <span className={styles.trade2}><span className={styles.tag}>{trade.pct} %</span> {fb(tradePrice(today.shiny, trade.pct))} FB</span>}
-                    </p>
-                  </div>
-                ) : <p className={styles.noPrice}>{m.noPrice}</p>}
+                <div className={styles.prices}>
+                  {today ? <>
+                    <p className={styles.price}>{fb(today.price)}<small> FB</small></p>
+                    <p className={styles.shiny}>{m.shinyPrice(`${fb(today.shiny)} FB`)}</p>
+                  </> : <p className={styles.noPrice}>{m.noPrice}</p>}
+                  {tradeRow(f)}
+                </div>
               </li>
             );
           })}

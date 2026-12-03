@@ -179,8 +179,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   cenového filtru (rozhodnutí uživatele). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
   hvězdy, oblast, dnešní cena velkým písmem, zářivá, obchod. Změnu „od včera“ ani odhad rozpětí Trh neukazuje.
   URL `tab=market`.
-- **Obchodní cena** = podíl z dnešní ceny (u zářivé ze zářivé) pro obchod mezi hráči; výchozí zapnuto na 90 %,
+- **Obchodní cena** = podíl z **horní hranice našeho odhadu** `Fish.price.max` (u zářivé z 3× max), ne z dnešní
+  ceny (rozhodnutí uživatele), pro obchod mezi hráči; `tradeOf` v `market/trade.ts`. Výchozí zapnuto na 90 %,
   jde vypnout a změnit (1–200 %). Uloženo v `fishdex:prefs:v1` (`trade: { on, pct }`), ne v URL.
+  Na kartě pravý sloupec vedle dnešní a zářivé ceny (štítek „90 %“ na dělicí čáře), i u karet „Dnes bez ceny“;
+  v detailu u řádku odhadu ceny.
 - Ryba bez dnešní ceny zůstane jako čárkovaná karta „Dnes bez ceny“ na svém místě v pořadí.
   Detail ryby: řádek „Dnes na trhu“ (cena, zářivá, obchod) vedle odhadu `Fish.price`.
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je

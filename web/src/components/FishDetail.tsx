@@ -5,7 +5,7 @@ import { altName, baitLabel, fishName, fmtNum, fmtPrice, fmtRecord, fmtSeason, f
 import { useI18n } from '../i18n/context';
 import { useModal } from '../hooks/useModal';
 import type { Today } from '../market/market';
-import { tradePrice } from '../market/trade';
+import { tradeOf } from '../market/trade';
 import type { FishProgress, ProgressField } from '../progress/schema';
 import { Where } from './FishCard';
 import { Stars } from './Stars';
@@ -60,6 +60,8 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
   const { lang, t } = useI18n();
   const tm = fmtTime(fish.time, lang), se = fmtSeason(fish.season, lang);
   const rec = fmtRecord(fish.record);
+  const tradePct = market?.tradePct ?? null;
+  const trade = tradePct !== null ? tradeOf(fish, tradePct) : null;
   const name = fishName(fish, lang);
   const unl = unlockArea(fish);
   return (
@@ -143,17 +145,16 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
           <dd>
             <strong>{fmtNum(market.today.price, lang)} FB</strong>
             {' · '}{t.mkt.detailShiny(`${fmtNum(market.today.shiny, lang)} FB`)}
-            {market.tradePct !== null && <>
-              {' '}<span className="note">{t.mkt.detailTrade(market.tradePct,
-                `${fmtNum(tradePrice(market.today.price, market.tradePct), lang)} FB`, `${fmtNum(tradePrice(market.today.shiny, market.tradePct), lang)} FB`)}</span>
-            </>}
           </dd>
         </>}
         <dt>{t.sell}</dt>
         <dd className={fish.price ? undefined : styles.unknown}>
           {fish.price
             ? <><span aria-hidden="true">{fmtPrice(fish.price, lang)}</span><span className="visually-hidden">{t.sellSpoken(fish.price.min, fish.price.max)}</span>
-              {' '}<span className="note">{t.sellNote}</span></>
+              {' '}<span className="note">{t.sellNote}</span>
+              {trade && <>
+                {' '}<span className="note">{t.mkt.detailTrade(tradePct ?? 0, `${fmtNum(trade.price, lang)} FB`, `${fmtNum(trade.shiny, lang)} FB`)}</span>
+              </>}</>
             : t.unknownF}
         </dd>
         <dt>{t.record}</dt>
