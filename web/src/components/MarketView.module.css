@@ -64,7 +64,9 @@
   content-visibility: auto; contain-intrinsic-size: auto 300px;
 }
 .card[data-priced="false"] { --card-bg: var(--color-paper); border: 1.5px dashed var(--color-ink-faint); background: color-mix(in oklch, var(--color-paper) 70%, transparent); box-shadow: none; }
+.card { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out), box-shadow var(--dur-lift) var(--ease-out); }
 .card:hover { box-shadow: var(--shadow-slip-lift); border-color: var(--color-ink); }
+@media (hover: hover) { .card:hover { z-index: 3; translate: 0 var(--lift-y); scale: var(--lift-scale); } }
 .hit { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: inherit; cursor: pointer; }
 .hit:focus-visible { outline: 2.5px solid var(--color-focus); outline-offset: -3px; }
 

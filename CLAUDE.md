@@ -123,6 +123,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
 - Vyhledávání podle jména (fuzzy, bez diakritiky).
 - Undo posledního kliknutí (toast s „Vrátit", 5 s).
+- **Modal** (`components/Modal.tsx`, nativní `<dialog>` přes `useModal`): pro dlouhé seznamy místo rozbalování na místě
+  (Trh › Zobrazit všechny, Hráči › ryby hráče). Zavře ho ×, Esc nebo klik mimo. `size="narrow"` = tabulka, `wide` = karty.
+- **Najetí myší** na kartu (ryby, nábytek, Trh, dlaždice Kam dnes na ryby, porovnání, náhledy ryb u hráče, obrázek v řádku
+  Aktuální): zvedne se a lehce zvětší (tokeny `--lift-y`, `--lift-scale`, `--dur-lift`), jen `@media (hover: hover)`,
+  s `prefers-reduced-motion` nic.
 
 ## Záložka Nábytek
 
@@ -196,8 +201,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   lokace (i místa a zóny) × návnada (těsto, rostlinná, nástraha, hmyz) podle **výnosnosti** (na webu nikdy „ROI“),
   pod nimi čistý zisk na nához. Klik na dlaždici = filtr dlaždice (`marea=` + `mbait=Vegetal`): karty i počty v
   rejstříku Lokace jen z ryb, ze kterých se počítá (ta návnada, dnes v sezóně, u mola/člunu/voru/za plotem i volná
-  voda oblasti); řádek nad kartami s „Zrušit výběr dlaždice“, znovu klik na dlaždici taky zruší. „Zobrazit všechny“ rozbalí tabulku jen s lokací, návnadou a
-  výnosností. Model uživatelovy tabulky (ověřeno 2026-12-03, test proti `fixtures/profit-table-2026-12-03.json`):
+  voda oblasti); řádek nad kartami s „Zrušit výběr dlaždice“, znovu klik na dlaždici taky zruší. „Zobrazit všechny“ otevře modal (`Modal`) s tabulkou
+  jen s lokací, návnadou a výnosností. Model uživatelovy tabulky (ověřeno 2026-12-03, test proti `fixtures/profit-table-2026-12-03.json`):
   šance ryby = váha hvězd (fishao-tracker.cz) × faktor / max(1, Σ faktorů ryb se stejnými hvězdami v té vodě na tu
   návnadu), hodnota náhozu = 0,85 × Σ šance × dnešní cena, náklad = návnada za kus (rostlinná 79/40, nástraha 150/25,
   hmyz 150/20, těsto 0; od uživatele) + 5,25 FB (pevná částka z tabulky), výnosnost = (hodnota − náklad) / náklad.
@@ -217,8 +222,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (výchozí vypnuto) i ulovených a zářivých ryb. Nic jiného se nezveřejňuje. Vypnutí úlovky na serveru smaže.
   URL `tab=breeders`. Záložka je jen seznam hráčů (nejvíc ulovených nahoře, bez zveřejněných úlovků až za nimi podle
   chovu) + lístek Můj zápis, žádné filtry ani hlavička. Odkaz „Porovnat →“ u přezdívky (jen on, ne celý řádek) otevře porovnání (viz níže).
-  Pruh ryb u hráče je jedno tlačítko: rozbalí pod řádkem jeho ryby jako karty z mřížky (FishGrid, tvoje stavy, detail);
-  žádné přesměrování. Filtr Chovatel v Ryby › Backyard (`area=backyard&breeder=<č. zápisu>`) zůstává.
+  Pruh ryb u hráče je jedno tlačítko: otevře modal (`Modal`) s jeho rybami jako kartami z mřížky (FishGrid, větší,
+  tvoje stavy, detail nad modalem); žádné přesměrování. Filtr Chovatel v Ryby › Backyard (`area=backyard&breeder=<č. zápisu>`) zůstává.
 - **Porovnání** (`vs=<č. zápisu>&vwhat=caught|glow|bred&varea=<oblast nebo oblast:Místo>`, `CompareView`,
   logika `breeders/compare.ts`): můj deník (vždy z localStorage, i bez přihlášení) proti zveřejněnému. Přepínač
   Ulovené / Zářivé / Za domem, pruh jen ty / oba / jen on / nikdo, dvojstránka, od nejvzácnějších. **Po oblastech:**

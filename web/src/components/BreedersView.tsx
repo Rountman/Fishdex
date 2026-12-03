@@ -6,13 +6,14 @@ import { fishImage } from '../data';
 import type { Fish } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { fishName } from '../i18n/format';
+import { Modal } from './Modal';
 import styles from './BreedersView.module.css';
 
 type Props = {
   b: BreedersApi;
   /** Backyard fish (names, and the "z 83" total). */
   backyard: Fish[];
-  /** The journal grid (same cards as an area) for these fish, shown under an opened player. */
+  /** The journal grid (same cards as an area) for these fish, shown in a modal for an opened player. */
   renderFish: (ids: string[]) => ReactNode;
   onToast: (text: string) => void;
   /** Opens the comparison with this player. */
@@ -101,7 +102,6 @@ function EntryRow({ e, b, byId, total, limit, renderFish, onToast, onCompare }: 
   const { lang, t } = useI18n();
   const ago = useAgo();
   const [open, setOpen] = useState(false);
-  const panelId = useId();
   const fish = e.fish.filter(id => byId.has(id));
   const mine = b.me?.entry?.no === e.no;
   const admin = !!b.me?.admin;
@@ -162,22 +162,23 @@ function EntryRow({ e, b, byId, total, limit, renderFish, onToast, onCompare }: 
         <span className={`bar ${counts ? '' : 'bar--bred'}`} aria-hidden="true"><span style={{ width: `${of ? Math.min(1, n / of) * 100 : 0}%` }} /></span>
       </p>
       {fish.length ? (
-        // the whole strip opens this player's fish as full cards right under the row
+        // the whole strip opens this player's fish as full cards in a modal
         <button type="button" className={styles.strip} aria-label={t.br.showFish(e.nick, fish.length)}
-          aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-          {!open && fish.slice(0, limit).map(id => (
+          aria-haspopup="dialog" onClick={() => setOpen(true)}>
+          {fish.slice(0, limit).map(id => (
             <span key={id} className={styles.thumb} title={fishName(byId.get(id)!, lang)}>
               <img src={fishImage(id)} alt="" width={36} height={36} loading="lazy" />
             </span>
           ))}
-          {!open && fish.length > limit && <span className={styles.more}>+{fish.length - limit}</span>}
-          {open && <span className={styles.hideLabel}>{t.br.hideFish}</span>}
-          <span className={styles.go} data-open={open || undefined} aria-hidden="true">▾</span>
+          {fish.length > limit && <span className={styles.more}>+{fish.length - limit}</span>}
+          <span className={styles.go} aria-hidden="true">›</span>
         </button>
       ) : (
         <p className={styles.nothing}>{t.br.nothingYet}</p>
       )}
-      {open && <div id={panelId} className={styles.panel}>{renderFish(fish)}</div>}
+      <Modal open={open} onClose={() => setOpen(false)} kicker={t.br.entryNo(e.no)} title={t.br.fishTitle(e.nick)} sub={t.br.fishSub(fish.length)}>
+        {renderFish(fish)}
+      </Modal>
     </li>
   );
 }

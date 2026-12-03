@@ -44,7 +44,7 @@
 .tally b { color: var(--color-ink); font: var(--fw-name) var(--fs-h2)/1 var(--font-display); }
 .tally :global(.bar) { margin-top: 6px; height: 4px; }
 
-/* the fish strip is one button into the journal grid */
+/* the fish strip is one button: the player's fish as journal cards in a modal */
 .strip {
   grid-column: 3 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
   margin: var(--space-1) 0 0; padding: var(--space-1); border: 1px solid transparent; border-radius: var(--radius-control);
@@ -57,11 +57,13 @@
   display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 var(--space-2);
   border: 1px dashed var(--color-ink-faint); border-radius: var(--radius-slip); font-size: var(--fs-sm); font-weight: var(--fw-strong);
 }
-.go { margin-left: var(--space-2); font: var(--fw-name) var(--fs-h4)/1 var(--font-text); transition: rotate var(--dur-fast) var(--ease-out); }
-.go[data-open] { rotate: 180deg; }
-.hideLabel { font-size: var(--fs-ui); font-weight: var(--fw-strong); }
-/* the player's fish as journal cards, right under their line */
-.panel { grid-column: 1 / -1; padding: var(--space-4) 0 var(--space-3); }
+.go { margin-left: var(--space-2); font: var(--fw-name) var(--fs-h4)/1 var(--font-text); transition: translate var(--dur-lift) var(--ease-out); }
+/* hovering the strip lifts its fish, as if picking them up */
+.thumb { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out); }
+@media (hover: hover) {
+  .strip:hover .thumb { translate: 0 var(--lift-y); scale: var(--lift-scale-sm); box-shadow: var(--shadow-slip-lift); }
+  .strip:hover .go { translate: 3px 0; }
+}
 .nothing { grid-column: 3 / -1; margin: 0; color: var(--color-ink-faint); font: italic var(--fw-regular) 15px var(--font-display); }
 
 /* glued-in photo */

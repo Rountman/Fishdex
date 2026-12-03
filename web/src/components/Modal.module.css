@@ -1,0 +1,38 @@
+/* A big journal sheet laid over the page: ink rule on top like the backup dialog, title stays put, the list scrolls. */
+.dialog {
+  width: min(1180px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0;
+  border: 0; border-top: 3px solid var(--color-ink); border-radius: var(--radius-control);
+  background: var(--color-slip); box-shadow: var(--shadow-dialog); overscroll-behavior: contain;
+}
+.dialog[data-size="narrow"] { width: min(720px, calc(100vw - 48px)); }
+/* [open] outweighs a parent's `> * { margin: 0 }`: the dialog stays centred wherever it is rendered */
+.dialog[open] { margin: auto; display: flex; animation: rise var(--dur-panel) var(--ease-out); }
+@keyframes rise { from { translate: 0 16px; scale: 0.98; opacity: 0; } }
+
+.sheet { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.head {
+  position: relative; flex: none; padding: var(--space-5) var(--space-6) var(--space-4);
+  border-bottom: 1px solid color-mix(in oklch, var(--color-ink) 18%, transparent);
+}
+.head > p, .head > h2 { margin: 0; padding-right: var(--space-8); }
+.kicker { color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase; }
+.title { margin-top: var(--space-1) !important; font: var(--fw-name) var(--fs-h2)/1.1 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
+.sub { margin-top: var(--space-1) !important; color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.close { position: absolute; top: var(--space-4); right: var(--space-4); }
+
+/* room above the first row for lifted cards and masking tape */
+.body {
+  flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-6) var(--space-6) var(--space-7);
+  background-color: var(--color-paper);
+  /* the cards a little bigger than in the journal */
+  --card-min: 210px;
+}
+
+@media (max-width: 760px) {
+  .dialog, .dialog[data-size="narrow"] { width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
+  .dialog[open] { margin: 0; }
+  .head { padding: var(--space-4) var(--space-4) var(--space-3); }
+  .title { font-size: 24px; }
+  .body { padding: var(--space-5) var(--space-4) var(--space-6); }
+}
+@media (prefers-reduced-motion: reduce) { .dialog[open] { animation: none; } }

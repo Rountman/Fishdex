@@ -55,7 +55,9 @@
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .row:hover { background: var(--color-paper-deep); }
-.img { width: 48px; height: 48px; object-fit: contain; }
+.img { width: 48px; height: 48px; object-fit: contain; transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out); }
+/* a ruled list, so the row stays put and its fish rises */
+@media (hover: hover) { .row:hover .img { translate: 0 var(--lift-y); scale: calc(var(--lift-scale-sm) + 0.07); } }
 .row[data-caught] .img { opacity: 0.6; }
 .who { display: grid; min-width: 0; }
 .name { overflow: hidden; font: var(--fw-name) 18px/1.2 var(--font-display); white-space: nowrap; text-overflow: ellipsis; }

@@ -72,7 +72,9 @@
   display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: var(--space-2);
   border: 1px solid transparent; border-radius: var(--radius-slip); background: none; text-align: left;
 }
+.tile { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out), box-shadow var(--dur-lift) var(--ease-out); }
 .tile:hover { border-color: var(--color-ink-faint); }
+@media (hover: hover) { .tile:hover { position: relative; z-index: 2; translate: 0 var(--lift-y); scale: var(--lift-scale); background: var(--color-slip); box-shadow: var(--shadow-slip-lift); } }
 .tile img { width: 56px; height: 56px; margin-bottom: var(--space-1); object-fit: contain; }
 .tile[data-missing] { border: 1px dashed var(--color-ink-faint); }
 .tile[data-missing]:hover { border-style: solid; }

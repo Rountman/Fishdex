@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/context';
 import { baitLabel, spotLabel } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
 import { placeOf, type Profit } from '../market/profit';
+import { Modal } from './Modal';
 import styles from './BestSpots.module.css';
 
 type Props = {
@@ -26,7 +27,7 @@ export function BestSpots({ list, areaName, picked, onPick }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const [all, setAll] = useState(false);
-  const ids = { head: useId(), note: useId(), rest: useId() };
+  const ids = { head: useId(), note: useId() };
   const placeName = (p: Profit) => (p.spot ? `${areaName(p.area)} › ${spotLabel(p.spot, lang).text}` : areaName(p.area));
   const bait = (p: Profit) => baitLabel(p.bait, lang).text;
 
@@ -57,12 +58,10 @@ export function BestSpots({ list, areaName, picked, onPick }: Props) {
           </ol>
           <p className={`note ${styles.note}`} id={ids.note}>{m.bestNote}</p>
           {list.length > TOP && (
-            <button type="button" className="link" aria-expanded={all} aria-controls={ids.rest} onClick={() => setAll(!all)}>
-              {all ? m.bestFewer : m.bestAll}
-            </button>
+            <button type="button" className="link" aria-haspopup="dialog" onClick={() => setAll(true)}>{m.bestAll}</button>
           )}
-          {all && (
-            <table className={styles.rest} id={ids.rest}>
+          <Modal open={all} onClose={() => setAll(false)} size="narrow" kicker={m.best} title={m.bestAllTitle} sub={m.bestAllSub(list.length)}>
+            <table className={styles.rest}>
               <thead><tr>{m.bestCols.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
               <tbody>
                 {list.map(p => (
@@ -74,7 +73,7 @@ export function BestSpots({ list, areaName, picked, onPick }: Props) {
                 ))}
               </tbody>
             </table>
-          )}
+          </Modal>
         </>}
     </section>
   );

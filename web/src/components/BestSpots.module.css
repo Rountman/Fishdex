@@ -14,7 +14,9 @@
   border: 1px solid color-mix(in oklch, var(--color-ink) 14%, transparent); border-radius: var(--radius-slip);
   background: var(--color-slip); box-shadow: var(--shadow-slip);
 }
+.tile { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out), box-shadow var(--dur-lift) var(--ease-out); }
 .tile:hover { box-shadow: var(--shadow-slip-lift); border-color: var(--color-ink); }
+@media (hover: hover) { .tile:hover { z-index: 2; translate: 0 var(--lift-y); scale: var(--lift-scale); } }
 .tile:first-child { border-top: 3px solid var(--color-rise); }
 /* the tile whose fish the cards show */
 .tile[data-on] { border-color: var(--color-ink); box-shadow: inset 0 0 0 1.5px var(--color-ink), var(--shadow-slip); }
@@ -45,14 +47,16 @@
 .note { max-width: 72ch; }
 
 .rest {
-  justify-self: stretch; max-width: 640px; border-collapse: collapse;
-  font: var(--fs-ui)/1.3 var(--font-text); font-variant-numeric: tabular-nums;
+  width: 100%; border-collapse: collapse;
+  font: var(--fs-body)/1.3 var(--font-text); font-variant-numeric: tabular-nums;
 }
 .rest th {
-  padding: var(--space-1) var(--space-3) var(--space-2) 0; border-bottom: 1.5px solid var(--color-ink); text-align: left;
+  padding: 0 var(--space-3) var(--space-2) 0; border-bottom: 1.5px solid var(--color-ink); text-align: left;
   color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase;
 }
-.rest td { padding: 5px var(--space-3) 5px 0; border-bottom: 1px dotted var(--color-ink-faint); }
+.rest td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-bottom: 1px dotted var(--color-ink-faint); }
+.rest td:first-child { font: var(--fw-name) 17px/1.2 var(--font-display); }
+@media (hover: hover) { .rest tbody tr:hover { background: var(--color-paper-deep); } }
 .rest th:last-child, .num { padding-right: 0; text-align: right; white-space: nowrap; }
 .num { font-weight: var(--fw-strong); color: var(--color-rise); }
 .rest tr[data-loss] .num { color: var(--color-danger); }

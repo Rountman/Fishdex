@@ -149,6 +149,11 @@
   --dur-panel: 280ms;
   --dur-longpress: 500ms;
   --dur-toast: 5000ms;
+  /* hover "pick me": a card rises and grows a little */
+  --dur-lift: 200ms;
+  --lift-y: -4px;
+  --lift-scale: 1.03;
+  --lift-scale-sm: 1.08;      /* small things (thumbnails) grow more to show the same */
 
   /* ---------- layers ---------- */
   --z-card-control: 2;
@@ -229,5 +234,9 @@
   :root {
     --dur-fast: 0ms;
     --dur-panel: 0ms;
+    --dur-lift: 0ms;
+    --lift-y: 0px;
+    --lift-scale: 1;
+    --lift-scale-sm: 1;
   }
 }

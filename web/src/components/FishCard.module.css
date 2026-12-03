@@ -17,8 +17,13 @@
 }
 .card:nth-child(3n)[data-caught="true"]::before { rotate: 3deg; left: 38%; }
 .card:nth-child(4n+1)[data-caught="true"]::before { rotate: -4deg; left: 60%; }
+.card { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out), box-shadow var(--dur-lift) var(--ease-out); }
 .card:hover { border-color: var(--color-ink); }
 .card[data-caught="true"]:hover { box-shadow: var(--shadow-slip-lift); }
+/* "pick me": the card under the pointer rises a little above its neighbours */
+@media (hover: hover) {
+  .card:hover { z-index: 3; translate: 0 var(--lift-y); scale: var(--lift-scale); box-shadow: var(--shadow-slip-lift); }
+}
 
 .hit {
   position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: inherit;
@@ -70,7 +75,7 @@
 .bredBtn { top: 46px; }
 .open { position: absolute; right: var(--space-2); bottom: var(--space-2); z-index: var(--z-card-control); padding: var(--space-1) var(--space-2); }
 
-.pressing { scale: 0.98; transition: scale var(--dur-longpress); }
+.card.pressing { scale: 0.98; transition: scale var(--dur-longpress); }
 .pressing .glow { animation: charge var(--dur-longpress) linear forwards; }
 @keyframes charge {
   from { box-shadow: 0 0 0 0 var(--color-glow-soft); border-color: var(--color-glow); }
