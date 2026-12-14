@@ -33,8 +33,8 @@ export default {
     });
     return app(req);
   },
-  // Fish Market prices from fishao.net, every hour (wrangler.toml); a failure keeps the last snapshot and
-  // the admin's userscript still sends the prices while the market page is open.
+  // Fish Market prices from fishao.net; a failure keeps the last snapshot. Switched off in wrangler.toml
+  // while fishao.net blocks Workers (HTTP 403): the admin's userscript sends the prices every hour instead.
   scheduled(_event, env, ctx) {
     ctx.waitUntil(
       refreshMarket(env.DB as unknown as Db, (input, init) => fetch(input, init), Date.now())

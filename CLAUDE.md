@@ -181,9 +181,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   řádek na každou změnu cen, 90 dní). Odpověď na odeslání hlásí ceny mimo 1,2–1,95× našeho základu
   (`worker/src/market-base.json` z `build-data.ts`) a neznámá id: kontrola vzorce na všech rybách. Web: `GET /market`
   → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
-  **Hodinový cron** (`refreshMarket`, `crons = ["17 * * * *"]`, ručně `POST /admin/market/refresh`) je zapnutý od
-  2026-12-14 (fishao.net tehdy odpovídal na obyčejný požadavek 200); když Worker znovu dostane 403, hlásí to log
-  (`market: HTTP 403`) a ceny dál nosí userscript. Nezměněné ceny jen posunou `checked_at`. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
+  Hodinový cron (`refreshMarket`, ručně `POST /admin/market/refresh`) je v kódu, ale **vypnutý** (`crons = []`):
+  2026-12-14 znovu zkoušen, Worker dostal od fishao.net **HTTP 403** (obyčejný požadavek z PC přitom 200), takže
+  blokují Cloudflare Workery. Hodinové ceny nosí jen userscript. Nezměněné ceny jen posunou `checked_at`. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
   podle `checkedAt`), žádný čas; když nejsou z dneška, upozorní na to.
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
   místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
