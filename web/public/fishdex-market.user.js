@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Fishdex – ceny z trhu
 // @namespace    https://rountman.github.io/Fishdex/
-// @version      1.1.0
-// @description  Když otevřeš trh na fishao.net, pošle dnešní ceny do Fishdexu. V záložce Trh je pak uvidí všichni.
+// @version      1.2.0
+// @description  Když otevřeš trh na fishao.net, pošle ceny do Fishdexu a pak každou hodinu znovu, dokud je stránka otevřená. V záložce Trh je pak uvidí všichni.
 // @match        https://www.fishao.net/wiki/market*
 // @match        https://fishao.net/wiki/market*
 // @grant        GM_xmlhttpRequest
@@ -16,13 +16,15 @@
 // ==/UserScript==
 
 // Runs only while you have the market page open yourself: it takes the data your browser loads for
-// that page anyway (/wiki/market/__data.json) and sends it to the Fishdex API with your key.
-// Nothing runs in the background or on a schedule.
+// that page anyway (/wiki/market/__data.json) and sends it to the Fishdex API with your key, then again
+// every hour while the page stays open. Nothing runs once the page is closed.
 (function () {
   'use strict';
   const API = 'https://fishdex-api.entonypecka.workers.dev/market/submit';
-  /** Prices change once a day: after a successful send, nothing more that day (the menu command "poslat teď" always sends). */
-  const today = () => new Date().toDateString();
+  /** Prices can change during the day: send every hour while the page is open (the API keeps a new snapshot only when they changed). */
+  const HOUR = 3600e3;
+  /** Opening the page again soon after a send does not send again (the menu command "poslat teď" always sends). */
+  const GAP = 55 * 60e3;
 
   function key(ask) {
     let k = GM_getValue('key', '');
@@ -49,12 +51,12 @@
   }
 
   async function send(force) {
-    if (!force && GM_getValue('sentDay', '') === today()) return;
+    if (!force && Date.now() - GM_getValue('sentAt', 0) < GAP) return;
     const k = key(false);
     if (!k) { note('Fishdex: chybí klíč (menu Tampermonkey → Fishdex: změnit klíč).', false); return; }
     let body;
     try {
-      const res = await fetch('/wiki/market/__data.json', { credentials: 'same-origin' });
+      const res = await fetch('/wiki/market/__data.json', { credentials: 'same-origin', cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       body = await res.text();
     } catch (e) {
@@ -68,7 +70,7 @@
         let j = {};
         try { j = JSON.parse(r.responseText); } catch { /* not JSON */ }
         if (r.status === 200) {
-          GM_setValue('sentDay', today());
+          GM_setValue('sentAt', Date.now());
           note('Fishdex: ceny odeslány (' + j.fish + ' ryb, ' + (j.result === 'new' ? 'nové' : 'beze změny') + ')'
             + (j.outOfRangeCount ? ', mimo náš odhad: ' + j.outOfRangeCount + ' (detail v konzoli)' : '') + '.', true);
           if (j.outOfRangeCount) console.info('Fishdex: ceny mimo náš odhad', j.outOfRange);
@@ -85,4 +87,5 @@
   GM_registerMenuCommand('Fishdex: poslat ceny teď', () => send(true));
   GM_registerMenuCommand('Fishdex: změnit klíč', () => key(true));
   send(false);
+  setInterval(() => send(false), HOUR);
 })();

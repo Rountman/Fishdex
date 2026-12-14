@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { decodeMarket, KEEP_MS, MARKET_URL, MarketError, MIN_FISH, refreshMarket } from '../src/market';
-import { encodeMarket, fullMarket, REAL } from './market-fixture';
+import { CURRENT, encodeMarket, fullMarket, KNOWN_OFF, REAL } from './market-fixture';
 import { memoryDb } from './sqlite';
 
 const API = 'https://api.test';
@@ -169,25 +169,31 @@ describe('POST /market/submit (the admin userscript)', () => {
   });
 
   it('stores the prices for everyone and checks them against our formula', async () => {
-    const res = await submit(page.body);
+    const real = encodeMarket(CURRENT);
+    const res = await submit(real);
     expect(res.status).toBe(200);
-    const body = await res.json() as { result: string; fish: number; outOfRangeCount: number; unknown: string[] };
+    const body = await res.json() as { result: string; fish: number; outOfRangeCount: number; outOfRange: { id: string }[]; unknown: string[] };
     expect(body.result).toBe('new');
-    expect(body.fish).toBe(620);
-    expect(body.outOfRangeCount).toBe(0);              // the 100 real prices fit the formula
-    expect(body.unknown).toHaveLength(520);            // the made-up padding ids
-    expect(((await (await call('GET', '/market')).json()) as { prices: Record<string, number[]> }).prices['528']).toEqual([38949, 116847, 95]);
+    expect(body.fish).toBe(615);
+    // every real price of 2026-12-14 fits the formula, but for the four fish whose base we get wrong
+    expect(body.outOfRange.map(o => o.id).sort()).toEqual(KNOWN_OFF);
+    expect(body.unknown).toEqual([]);
+    expect(((await (await call('GET', '/market')).json()) as { prices: Record<string, number[]> }).prices['528']).toEqual(CURRENT['528']);
     clock += HOUR;
-    expect(((await (await submit(page.body)).json()) as { result: string }).result).toBe('same');
+    expect(((await (await submit(real)).json()) as { result: string }).result).toBe('same');
     expect(rows()).toHaveLength(1);
   });
 
   it('flags prices the formula would not expect', async () => {
-    const wrong = fullMarket();
-    wrong['528'] = [5, 15, 0];
+    const wrong = { ...CURRENT, '528': [5, 15, 0] as [number, number, number] };
     const body = await (await submit(encodeMarket(wrong))).json() as { outOfRangeCount: number; outOfRange: { id: string }[] };
-    expect(body.outOfRangeCount).toBe(1);
-    expect(body.outOfRange[0].id).toBe('528');
+    expect(body.outOfRangeCount).toBe(KNOWN_OFF.length + 1);
+    expect(body.outOfRange.map(o => o.id)).toContain('528');
+  });
+
+  it('flags the old, wider market (0.9–2.25 × base) as off the formula', async () => {
+    const body = await (await submit(encodeMarket(fullMarket()))).json() as { outOfRange: { id: string }[] };
+    expect(body.outOfRange.filter(o => REAL[o.id]).length).toBeGreaterThan(10);
   });
 
   it('rejects a page that is not the market, keeping the last prices', async () => {

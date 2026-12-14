@@ -1,7 +1,13 @@
 // fishao.net/wiki/market/__data.json the way SvelteKit serves it (devalue: one flat array, objects
 // hold indices, repeated numbers stored once), built from the real prices of 2026-12-03.
 import snapshot from '../../web/src/market/fixtures/market-2026-12-03.json';
+import current from '../../web/src/market/fixtures/market-api-2026-12-14.json';
 import type { Prices } from '../src/market';
+
+/** All 615 fish of the market on 2026-12-14 (after the smaller daily swings), as GET /market served them. */
+export const CURRENT = current.prices as unknown as Prices;
+/** Fish whose base we get wrong, off the formula on every day (web/src/market/estimate.test.ts). */
+export const KNOWN_OFF = ['1000', '1001', '1002', '184'];
 
 /** The 100 fish read from the page on 2026-12-03: id -> [price, shiny, change]. */
 export const REAL: Prices = Object.fromEntries(

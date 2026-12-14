@@ -41,12 +41,17 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Jeho odhad ceny (`estimated_prices`) web **nepoužívá** (vynechává „× vzácnější“). Ceny od hráčů z jejich
   Firestore nebereme. **Váhy šancí podle hvězd** (`RATING_SPAWN_WEIGHTS`, bundle z 2026-12-03) používá
   „Kam dnes na ryby“ v Trhu (`STAR_WEIGHT` v `web/src/market/profit.ts`, ruční opis s datem).
-- **Ceny ryb** (ověřeno 2026-12-03, viz `web/src/market/estimate.ts` a test proti 100 cenám z fishao.net):
+- **Ceny ryb** (vzorec ověřen 2026-12-03, rozpětí trhu 2026-12-14, viz `web/src/market/estimate.ts` a test proti všem 615 cenám z fishao.net):
   základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × (1 + L / 40) / factor`, L = nejnižší úroveň odemčení
   lokací ryby (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), `factor` z fishao.net
-  (0,02 = 50× vzácnější). Trh hýbe cenou mezi **0,9× a 2,25× základu**, zářivá = 3× cena. `Fish.price` = tohle
+  (0,02 = 50× vzácnější). Normální hodnota ryby = 1,5× základ, trh hýbe denní cenou mezi **0,8× a 1,3× normální hodnoty = 1,2× a 1,95× základu**
+  (od prosince 2026; dřív 0,6–1,5× = 0,9–2,25× základu, průměr stejný), zářivá = 3× cena. `Fish.price` = tohle
   rozpětí (náš odhad, „~min–max FB“). Dnešní ceny jsou jen z API (`GET /market`), do `data/` se neukládají.
   Archivní „Max Price“ z fishaowiki je ze staré ekonomiky a nesedí, nepoužívá se.
+- **Známé díry ve vzorci ceny** (evidované, neopravené; `KNOWN_OFF` v `estimate.test.ts` a `worker/test/market-fixture.ts`,
+  kontrola cen je hlásí jako „mimo odhad“): Flying Fish (wiki: prodává se za běžnou cenu 2★, my počítáme úroveň
+  lokace 60) a tři ryby lokace 112 (Greenland Shark, Smalltooth Sawfish, Common Sawfish: počítáme úroveň 0, prodávají
+  se zhruba za dvojnásobek).
 - Ruční opravy dat ani „?“ u sporných časů se už nepoužívají — co říká fishao.net, platí.
 - Scraper: max 1 request/s na web.archive.org, vše cachovat, používat `id_`
   URL varianty pro čisté HTML.
@@ -166,17 +171,19 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   HTTP 403 i z Workeru), proto je **nahrává správce uživatelským skriptem** `web/public/fishdex-market.user.js`
   (Tampermonkey, instalace z `<Pages>/fishdex-market.user.js`): když správce sám otevře stránku trhu, skript vezme
   `/wiki/market/__data.json`, který prohlížeč stejně načte, a pošle ho na `POST /market/submit` s klíčem
-  `MARKET_SUBMIT_KEY` (`wrangler secret`, nikdy v repu; v skriptu se zadá při prvním spuštění). Nic neběží na pozadí; po úspěšném odeslání
-  už ten den skript neposílá (ceny se mění jednou denně), menu „poslat ceny teď“ pošle vždy. Aby se trh otevíral sám:
-  úvodní stránka prohlížeče nebo Plánovač úloh Windows jednou denně (normální prohlížeč, žádný headless).
+  `MARKET_SUBMIT_KEY` (`wrangler secret`, nikdy v repu; v skriptu se zadá při prvním spuštění). **Ceny se mohou měnit
+  i během dne** (zjištění uživatele, 2026-12-14), proto skript pošle ceny při otevření a pak **každou hodinu**, dokud je
+  stránka otevřená (po zavření nic neběží); znovuotevření do 55 min od odeslání neposílá, menu „poslat ceny teď“ pošle vždy.
+  Stačí nechat kartu trhu otevřenou (normální prohlížeč, žádný headless).
   Blokaci NIKDY neobcházet (podvržený User-Agent, headless prohlížeč, proxy, jiné IP); ceny z Firestore
   fishao-tracker.cz (App Check) taky ne.
 - Worker (`worker/src/market.ts`: SvelteKit devalue, čte se jako JSON, nic se nespouští) drží ceny v D1 (`market`,
-  řádek na každou změnu cen, 90 dní). Odpověď na odeslání hlásí ceny mimo 0,9–2,25× našeho základu
+  řádek na každou změnu cen, 90 dní). Odpověď na odeslání hlásí ceny mimo 1,2–1,95× našeho základu
   (`worker/src/market-base.json` z `build-data.ts`) a neznámá id: kontrola vzorce na všech rybách. Web: `GET /market`
   → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
-  Hodinový cron (`refreshMarket`, `POST /admin/market/refresh`) je v kódu, ale vypnutý (`crons = []`), dokud nás
-  fishao.net nepustí. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
+  **Hodinový cron** (`refreshMarket`, `crons = ["17 * * * *"]`, ručně `POST /admin/market/refresh`) je zapnutý od
+  2026-12-14 (fishao.net tehdy odpovídal na obyčejný požadavek 200); když Worker znovu dostane 403, hlásí to log
+  (`market: HTTP 403`) a ceny dál nosí userscript. Nezměněné ceny jen posunou `checked_at`. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
   podle `checkedAt`), žádný čas; když nejsou z dneška, upozorní na to.
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
   místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
