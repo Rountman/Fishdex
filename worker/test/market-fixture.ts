@@ -8,6 +8,11 @@ import type { Prices } from '../src/market';
 export const CURRENT = current.prices as unknown as Prices;
 /** Fish whose base we get wrong, off the formula on every day (web/src/market/estimate.test.ts). */
 export const KNOWN_OFF = ['1000', '1001', '1002', '184'];
+/**
+ * Marshville fish whose 2026-12-14 price lay above today's range: the snapshot is from before the game
+ * lowered Marshville from 4.0× to 3.7× (and Thombani Town from 3.0× to 2.7×) on 2026-12-21.
+ */
+export const BEFORE_CUT = ['129', '148', '69'];
 
 /** The 100 fish read from the page on 2026-12-03: id -> [price, shiny, change]. */
 export const REAL: Prices = Object.fromEntries(

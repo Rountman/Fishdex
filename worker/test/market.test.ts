@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { decodeMarket, KEEP_MS, MARKET_URL, MarketError, MIN_FISH, refreshMarket } from '../src/market';
-import { CURRENT, encodeMarket, fullMarket, KNOWN_OFF, REAL } from './market-fixture';
+import { BEFORE_CUT, CURRENT, encodeMarket, fullMarket, KNOWN_OFF, REAL } from './market-fixture';
 import { memoryDb } from './sqlite';
 
 const API = 'https://api.test';
@@ -176,7 +176,8 @@ describe('POST /market/submit (the admin userscript)', () => {
     expect(body.result).toBe('new');
     expect(body.fish).toBe(615);
     // every real price of 2026-12-14 fits the formula, but for the four fish whose base we get wrong
-    expect(body.outOfRange.map(o => o.id).sort()).toEqual(KNOWN_OFF);
+    // and three Marshville fish priced before its multiplier went down
+    expect(body.outOfRange.map(o => o.id).sort()).toEqual([...KNOWN_OFF, ...BEFORE_CUT].sort());
     expect(body.unknown).toEqual([]);
     expect(((await (await call('GET', '/market')).json()) as { prices: Record<string, number[]> }).prices['528']).toEqual(CURRENT['528']);
     clock += HOUR;
@@ -187,7 +188,7 @@ describe('POST /market/submit (the admin userscript)', () => {
   it('flags prices the formula would not expect', async () => {
     const wrong = { ...CURRENT, '528': [5, 15, 0] as [number, number, number] };
     const body = await (await submit(encodeMarket(wrong))).json() as { outOfRangeCount: number; outOfRange: { id: string }[] };
-    expect(body.outOfRangeCount).toBe(KNOWN_OFF.length + 1);
+    expect(body.outOfRangeCount).toBe(KNOWN_OFF.length + BEFORE_CUT.length + 1);
     expect(body.outOfRange.map(o => o.id)).toContain('528');
   });
 

@@ -16,7 +16,7 @@ import {
   FURNITURE_RARITIES, type Area, type AreaKind, type Availability, type Fish, type FurnitureCollection, type FurnitureItem,
   type FurnitureRarity, type FurnitureType, type MonthRange, type Schedule, type Unlock, type Zone, ZONES, isZonedArea,
 } from '../src/data/types.ts';
-import { basePrice, marketRange, priceLevels, type NetLocation } from '../src/market/estimate.ts';
+import { basePrice, marketRange, priceMultipliers, type NetLocation } from '../src/market/estimate.ts';
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = join(WEB, '..');
@@ -384,7 +384,7 @@ async function main() {
   const netById = new Map(net.fish.filter(n => n.fishdex_id).map(n => [n.fishdex_id!, n]));
   const tracker: TrackerData = JSON.parse(await readFile(join(REPO, 'data', 'fishao_tracker.json'), 'utf8'));
   const morayZones = new Map(tracker.moray_tournament.map(m => [m.id, m.zones]));
-  const levels = priceLevels(net.locations);
+  const multipliers = priceMultipliers(net.locations);
   for (const z of tracker.moray_tournament.flatMap(m => m.zones)) if (!ZONES.includes(z as Zone)) fail(`fishao-tracker zone ${z} unknown`);
   /** Archive name unless it is only the English one copied over; then fishao.net, then the tracker. */
   const nameCs = (f: SrcFish, n: NetFish) => {
@@ -419,7 +419,7 @@ async function main() {
     largest = Math.max(largest, img.bytes);
     const unlock = netUnlock(n, setIds);
     const rarer = n.factor < 1 ? Math.round(1 / n.factor) : 1;
-    const base = basePrice(n, levels);
+    const base = basePrice(n, multipliers);
     if (base === null) fail(`${f.id}: no price estimate (stars ${n.rating}, factor ${n.factor})`);
 
     fish.push({
@@ -480,7 +480,7 @@ async function main() {
   await writeFile(join(REPO, 'worker', 'src', 'fish.json'), JSON.stringify(fish.map(f => f.id).sort(), null, 1) + '\n');
   // and, to check submitted market prices against our formula, the base price per fishao.net id
   const bases = Object.fromEntries(net.fish.flatMap(n => {
-    const b = basePrice(n, levels);
+    const b = basePrice(n, multipliers);
     return b === null ? [] : [[String(n.id), Math.round(b * 1000) / 1000]];
   }));
   await writeFile(join(REPO, 'worker', 'src', 'market-base.json'), JSON.stringify(bases, null, 1) + '\n');

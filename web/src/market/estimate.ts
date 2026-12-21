@@ -1,13 +1,15 @@
 // Our own Fish Market price estimate, from the official wiki data (fishao.net), no other source.
 //
-//   base = STAR_BASE[stars] × (1 + level / 40) / factor
+//   base = STAR_BASE[stars] × area multiplier / factor
+//   area multiplier = 1 + level / 40, but for the areas in AREA_MULTIPLIER
 //   the market moves the price between 1.2 × base and 1.95 × base (shiny = 3 × price)
 //
 // The fish's normal value is 1.5 × base; the market price is 0.8–1.3 × that each day (the game's
 // announcement, December 2026). Until then it was 0.6–1.5 × normal = 0.9–2.25 × base; the average
 // (1.05 × normal = 1.575 × base) did not change.
 //
-// `level` = the lowest unlock level of the fish's locations (no level lock = 0), `factor` = the
+// `level` = the unlock level of the fish's location (no level lock = 0); a fish in several locations
+// takes the lowest multiplier. `factor` = the
 // wiki's "× rarer" as a fraction (0.02 = 50× rarer). Derived 2026-12-03 from three sources:
 // - fishao-tracker.cz: its estimate is round(0.9 × base)–round(2.25 × base) WITHOUT the factor
 //   (fits 595 of 615 fish), so it is up to 50× too low for rare fish; it keeps the old range;
@@ -25,21 +27,28 @@ export const MARKET_HIGH = 1.95;
 export const SHINY = 3;
 /** Official location ids whose unlock level does not count for the price. */
 const LEVEL_FREE = new Set([12]);
+/**
+ * Area multipliers the game set apart from 1 + level / 40, per official location id. The game's
+ * announcement of 2026-12-21: Thombani Town (level 80) 3.0× -> 2.7×, Marshville (level 120) 4.0× -> 3.7×.
+ */
+export const AREA_MULTIPLIER: Readonly<Record<number, number>> = { 9: 2.7, 10: 3.7 };
 
 export type NetLocation = { id: number; lock: { level?: number } | null };
 export type PricedFish = { rating: number; factor: number; locs: number[] };
 
-/** Unlock level that counts for the price, per official location id. */
-export function priceLevels(locations: readonly NetLocation[]): Map<number, number> {
-  return new Map(locations.map(l => [l.id, LEVEL_FREE.has(l.id) ? 0 : l.lock?.level ?? 0]));
+/**
+ * Price multiplier per official location id. `overrides` defaults to today's AREA_MULTIPLIER; pass {}
+ * for the market before 2026-12-21 (1 + level / 40 everywhere).
+ */
+export function priceMultipliers(locations: readonly NetLocation[], overrides: Readonly<Record<number, number>> = AREA_MULTIPLIER): Map<number, number> {
+  return new Map(locations.map(l => [l.id, overrides[l.id] ?? 1 + (LEVEL_FREE.has(l.id) ? 0 : l.lock?.level ?? 0) / 40]));
 }
 
 /** Unrounded base price in fishbucks, or null when stars, factor or locations are unusable. */
-export function basePrice(f: PricedFish, levels: ReadonlyMap<number, number>): number | null {
+export function basePrice(f: PricedFish, multipliers: ReadonlyMap<number, number>): number | null {
   const star = STAR_BASE[f.rating as keyof typeof STAR_BASE];
   if (!star || !(f.factor > 0 && f.factor <= 1) || !f.locs.length) return null;
-  const level = Math.min(...f.locs.map(id => levels.get(id) ?? 0));
-  return (star * (1 + level / 40)) / f.factor;
+  return (star * Math.min(...f.locs.map(id => multipliers.get(id) ?? 1))) / f.factor;
 }
 
 /** The range the market moves in, rounded to whole fishbucks. */

@@ -42,8 +42,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Firestore nebereme. **Váhy šancí podle hvězd** (`RATING_SPAWN_WEIGHTS`, bundle z 2026-12-03) používá
   „Kam dnes na ryby“ v Trhu (`STAR_WEIGHT` v `web/src/market/profit.ts`, ruční opis s datem).
 - **Ceny ryb** (vzorec ověřen 2026-12-03, rozpětí trhu 2026-12-14, viz `web/src/market/estimate.ts` a test proti všem 615 cenám z fishao.net):
-  základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × (1 + L / 40) / factor`, L = nejnižší úroveň odemčení
-  lokací ryby (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), `factor` z fishao.net
+  základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × násobek oblasti / factor`, násobek = `1 + L / 40`,
+  L = úroveň odemčení lokace (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), u ryby z víc lokací
+  nejnižší násobek. **Výjimky od 2026-12-21** (oznámení hry, `AREA_MULTIPLIER`): Thombani Town 3,0× → **2,7×**,
+  Marshville 4,0× → **3,7×**. Snímky trhu z 2026-12-03 a 12-14 jsou ještě ze starých násobků (testy je tak kontrolují,
+  Worker test hlásí tři ryby z Marshville jako `BEFORE_CUT`). `factor` z fishao.net
   (0,02 = 50× vzácnější). Normální hodnota ryby = 1,5× základ, trh hýbe denní cenou mezi **0,8× a 1,3× normální hodnoty = 1,2× a 1,95× základu**
   (od prosince 2026; dřív 0,6–1,5× = 0,9–2,25× základu, průměr stejný), zářivá = 3× cena. `Fish.price` = tohle
   rozpětí (náš odhad, „~min–max FB“). Dnešní ceny jsou jen z API (`GET /market`), do `data/` se neukládají.
@@ -144,10 +147,10 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 
 ## Záložka Timery
 
-- Herní odpočty v `web/src/timers/`: maso od Sida (Aquayama) 10 dní (archiv fishao.cz),
+- Herní odpočty v `web/src/timers/`: maso od Sida (Aquayama) 7 dní (od 2026-12-21 podle hráče; dřív 10 dní podle archivu fishao.cz),
   Bob (Rio Tropical) 7 dní (neoficiální přepisy wiki),
   továrna na nábytek 2 dny (ověřeno uživatelem, bez popisku). Odpočet běží od kliknutí na „Vybráno“, čas jde ručně upravit.
-- Všechny timery počítají přesně od kliknutí (Sid 10 × 24 h, Bob 7 × 24 h, ověřeno uživatelem), žádné
+- Všechny timery počítají přesně od kliknutí (Sid 7 × 24 h, Bob 7 × 24 h, ověřeno uživatelem), žádné
   zaokrouhlování na herní dny / půlnoc UTC.
 - Uloženo jen v `fishdex:timers:v1` → `{ version, collectedAt: { [id]: epochMs } }`, mimo export progresu.
 - URL `tab=timers`.
