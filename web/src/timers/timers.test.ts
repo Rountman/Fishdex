@@ -22,8 +22,8 @@ describe('timerStatus', () => {
 });
 
 describe('periods', () => {
-  it('meat 10 days, Bob 7 days, factory 2 days', () => {
-    expect(TIMERS.map(t => [t.id, t.periodMs / DAY])).toEqual([['meat', 10], ['bob', 7], ['factory', 2]]);
+  it('meat 7 days, Bob 7 days, factory 2 days', () => {
+    expect(TIMERS.map(t => [t.id, t.periodMs / DAY])).toEqual([['meat', 7], ['bob', 7], ['factory', 2]]);
   });
 });
 

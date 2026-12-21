@@ -8,7 +8,7 @@ const VERSION = 1;
 
 export type TimerId = 'meat' | 'bob' | 'factory';
 export const TIMERS: readonly { id: TimerId; periodMs: number }[] = [
-  { id: 'meat', periodMs: 10 * DAY },
+  { id: 'meat', periodMs: 7 * DAY },
   { id: 'bob', periodMs: 7 * DAY },
   { id: 'factory', periodMs: 2 * DAY },
 ];
