@@ -30,3 +30,15 @@
 .sub .name { font: italic var(--fw-regular) var(--fs-body)/1.2 var(--font-display); }
 /* nothing left under the other filters: still clickable, visibly quieter */
 .list button[data-empty="true"]:not([aria-pressed="true"]) .name { color: var(--color-ink-faint); }
+
+/* Trh: the index stays beside the cards; taller than the window, it scrolls on its own */
+.rail { grid-area: index; align-self: stretch; min-width: 0; }
+.index[data-sticky] {
+  position: sticky; top: var(--space-4);
+  max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--color-ink) 30%, transparent) transparent;
+  /* room for the scrollbar without moving the column */
+  padding-right: var(--space-2); margin-right: calc(-1 * var(--space-2));
+}
+/* zones A–H folded under an area that is not picked */
+.folded { margin: 0 0 var(--space-1) var(--space-6); color: var(--color-ink-faint); font: italic var(--fw-regular) var(--fs-sm)/1.2 var(--font-display); }

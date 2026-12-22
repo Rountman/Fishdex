@@ -189,7 +189,10 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   blokují Cloudflare Workery. Hodinové ceny nosí jen userscript. Nezměněné ceny jen posunou `checked_at`. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
   podle `checkedAt`), žádný čas; když nejsou z dneška, upozorní na to.
 - Vzhled jako záložka Ryby: vlevo rejstřík **Lokace** (`AreaIndex` s `countOnly`: jen počet ryb, jedna oblast nebo
-  místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami), nahoře lístek s datem cen
+  místo, `marea=laketown` / `marea=laketown:Trout Farm`; na mobilu výběr nad kartami). Rejstřík **drží při scrollu**
+  vedle karet (`sticky`, vlastní posuvník, vybraný řádek se v něm odroluje do záběru, končí s kartami, ne přes patičku)
+  a zóny A–H ukazuje jen pod vybraným Palm Islandem / Moray turnajem (`foldZones`; rejstřík v Rybách beze změny).
+  Mockup: `prototypes/e-trh/` (varianta A). Nahoře lístek s datem cen
   a přepínač obchodní ceny, pod ním hledání podle jména (`mq=`, stejné jako v Rybách), Jen co můžu chytit (výchozí
   zapnuto, `mown=0`), Jen co teď bere (`mnow=1`). Pořadí pevné jako v Rybách (hvězdy, „× vzácnější“, jméno), bez volby řazení a bez
   cenového filtru (rozhodnutí uživatele). Pak **velké karty** (`market/market.ts`, `MarketView`): obrázek, jméno,
@@ -207,7 +210,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   tikání `hooks/useNow.ts` jen když je zapnutý); platí i pro počty v rejstříku. Dlaždice počítají celý den.
   Filtr **Jen v plusu** (`mplus=1`, `inPlus` v `market/market.ts`): jen ryby, jejichž dnešní (obyčejná) cena je aspoň
   obchodní cena; ukáže se a platí jen se zapnutou obchodní cenou.
-- **Kam dnes na ryby** (`market/profit.ts`, `BestSpots`), úplně nahoře v Trhu: 4 dlaždice s nejlepšími kombinacemi
+- **Kam dnes na ryby** (`market/profit.ts`, `BestSpots`), úplně nahoře v Trhu jako **sbalitelná lišta** (výchozí sbalená:
+  jeden řádek s nejlepším tipem; rozbalení si pamatuje `fishdex:prefs:v1` → `bestOpen`, ne URL). Rozbalená: 4 dlaždice s nejlepšími kombinacemi
   lokace (i místa a zóny) × návnada (těsto, rostlinná, nástraha, hmyz) podle **výnosnosti** (na webu nikdy „ROI“),
   pod nimi čistý zisk na nához. Klik na dlaždici = filtr dlaždice (`marea=` + `mbait=Vegetal`): karty i počty v
   rejstříku Lokace jen z ryb, ze kterých se počítá (ta návnada, dnes v sezóně, u mola/člunu/voru/za plotem i volná

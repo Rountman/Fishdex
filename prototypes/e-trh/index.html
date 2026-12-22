@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fishdex · mockup Trh (sticky Lokace)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400..900;1,400..900&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../web/src/styles/tokens.css">
+<link rel="stylesheet" href="../../web/src/styles/base.css">
+<link rel="stylesheet" href="../../web/src/styles/ui.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  Mockup nového rozvržení záložky Trh: rejstřík Lokace drží při scrollu (vlastní posuvník),
+  „Kam dnes na ryby“ jde sbalit. Ryby a oblasti: skutečná jména a obrázky z web/,
+  CENY A VÝNOSNOSTI JSOU UKÁZKOVÉ (nic se nestahuje).
+  Spouštět přes lokální server z kořene repa: /prototypes/e-trh/
+  URL: ?v=a|b&best=closed|open&zones=all|picked&theme=dark
+-->
+<div class="page" id="page">
+  <header class="mast">
+    <div><h1>Fishdex</h1><p class="sub">Rybářský deník Fishao</p></div>
+    <nav class="tabs" aria-label="Záložky">
+      <a href="#">Ryby</a><a href="#">Aktuální</a><a href="#" aria-current="page">Trh</a><a href="#">Nábytek</a><a href="#">Timery</a><a href="#">Hráči</a>
+    </nav>
+  </header>
+  <aside class="side" id="side"></aside>
+  <main class="log" id="log"></main>
+</div>
+<div class="mockbar" role="region" aria-label="Ovládání mockupu">
+  <strong>Mockup</strong>
+  <label>Varianta <select id="m-v">
+    <option value="a">A · tipy jako lišta nad cenami</option>
+    <option value="b">B · tipy v levém sloupci</option>
+  </select></label>
+  <label>Kam dnes <select id="m-best"><option value="closed">sbalené</option><option value="open">rozbalené</option></select></label>
+  <label>Zóny A–H <select id="m-zones"><option value="all">vždy vidět</option><option value="picked">jen u vybrané oblasti</option></select></label>
+  <label>Režim <select id="m-theme"><option value="light">denní</option><option value="dark">noční</option></select></label>
+  <span class="mocknote">ceny a výnosnosti jsou ukázkové</span>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

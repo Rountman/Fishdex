@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { isUnlockArea, type Area } from '../data/types';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { isUnlockArea, isZonedArea, type Area } from '../data/types';
 import { useI18n } from '../i18n/context';
 import { spotLabel } from '../i18n/format';
 import type { Facets, Tally } from '../state/filters';
@@ -17,6 +17,10 @@ type Props = {
   countOnly?: boolean;
   /** Heading instead of "Obsah deníku". */
   title?: string;
+  /** Trh: stays in view beside the cards, with its own scrollbar when taller than the window. */
+  sticky?: boolean;
+  /** Trh: zones A–H only under the picked Palm Island / Moray turnaj (16 rows fewer). */
+  foldZones?: boolean;
 };
 
 const EMPTY: Tally = { total: 0, caught: 0, glow: 0, bred: 0, unlocked: 0 };
@@ -43,11 +47,21 @@ function Row({ label, tally, pressed, onClick, sub, extra, only }: {
   );
 }
 
-export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, title }: Props) {
+export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, title, sticky, foldZones }: Props) {
   const { lang, t } = useI18n();
   const kinds = ['area', 'tournament', 'backyard'] as const;
-  return (
-    <nav className={styles.index} aria-labelledby="index-title">
+  const nav = useRef<HTMLElement>(null);
+  // sticky: keep the picked row inside the index's own scroll (never scrolls the page itself)
+  useLayoutEffect(() => {
+    const box = nav.current;
+    const row = box?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!sticky || !box || !row) return;
+    const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (top < box.scrollTop) box.scrollTop = top - 8;
+    else if (top + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + row.offsetHeight - box.clientHeight + 8;
+  }, [sticky, area, spot]);
+  const index = (
+    <nav className={styles.index} aria-labelledby="index-title" ref={nav} data-sticky={sticky || undefined}>
       <h2 className={styles.title} id="index-title">{title ?? t.indexTitle}</h2>
       <ul className={styles.list}>
         <li className={styles.all}>
@@ -69,7 +83,9 @@ export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, titl
                         <span className={styles.bred}>{t.unlockedLabel} {tally.unlocked}<span className="of">/{tally.total}</span></span>
                       )}
                     />
-                    {a.spots.length > 0 && (
+                    {foldZones && isZonedArea(a.id) && area !== a.id ? (
+                      <p className={styles.folded}>{t.zonesFolded}</p>
+                    ) : a.spots.length > 0 && (
                       <ul className={styles.spots}>
                         {a.spots.map(sp => {
                           const key = `${a.id}:${sp}`;
@@ -93,4 +109,6 @@ export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, titl
       </ul>
     </nav>
   );
+  // sticky stays inside its parent: the rail fills the row beside the cards, so the index never runs over the footer
+  return sticky ? <div className={styles.rail}>{index}</div> : index;
 }

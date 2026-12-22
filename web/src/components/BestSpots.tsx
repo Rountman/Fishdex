@@ -14,6 +14,9 @@ type Props = {
   picked: { place: string; bait: Profit['bait'] } | null;
   /** Shows the tile's fish below; null = clear (a second click on the picked tile). */
   onPick: (tile: { place: string; bait: Profit['bait'] } | null) => void;
+  /** Unfolded: the four tiles; folded (default): one line with the best tip. */
+  open: boolean;
+  onToggle: (open: boolean) => void;
 };
 
 const TOP = 4;
@@ -22,19 +25,41 @@ const signed = (n: number, lang: Lang, digits: number) =>
 /** Yield as a percent: +288 %. */
 const yieldText = (y: number, lang: Lang) => `${signed(Math.round(y * 100), lang, 0)} %`;
 
-/** "Kam dnes na ryby": the four best location × bait tiles, then the whole ranking on demand. */
-export function BestSpots({ list, areaName, picked, onPick }: Props) {
+/** "Kam dnes na ryby": a foldable strip; unfolded the four best location × bait tiles, then the whole ranking on demand. */
+export function BestSpots({ list, areaName, picked, onPick, open, onToggle }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const [all, setAll] = useState(false);
-  const ids = { head: useId(), note: useId() };
+  const ids = { head: useId(), note: useId(), body: useId() };
   const placeName = (p: Profit) => (p.spot ? `${areaName(p.area)} › ${spotLabel(p.spot, lang).text}` : areaName(p.area));
   const bait = (p: Profit) => baitLabel(p.bait, lang).text;
+  const top = list?.[0];
+  const more = Math.min(list?.length ?? 0, TOP) - 1;
 
   return (
-    <section className={styles.best} aria-labelledby={ids.head}>
-      <h3 className={styles.k} id={ids.head}>{m.best}</h3>
-      {list === null ? <p className={styles.status}>{m.bestNone}</p>
+    <section className={styles.best} aria-labelledby={ids.head} data-open={open || undefined}>
+      {/* the whole strip is the switch; folded, it still tells the best tip */}
+      <h3 className={styles.head}>
+        <button type="button" className={styles.fold} aria-expanded={open} aria-controls={ids.body} onClick={() => onToggle(!open)}>
+          <span className={styles.k} id={ids.head}><span className={styles.chev} aria-hidden="true">›</span> {m.best}</span>
+          {!open && (list === null ? <span className={styles.peekStatus}>{m.bestNone}</span>
+            : !top ? <span className={styles.peekStatus}>{m.bestEmpty}</span>
+            : (
+              <span className={styles.peek}>
+                <span className={styles.of}>{m.bestTop}</span>
+                <span className={styles.peekPlace}>{placeName(top)}</span>
+                <span className={styles.bait}>{bait(top)}</span>
+                <span className={styles.peekYield} data-loss={top.yield < 0 || undefined}>
+                  {yieldText(top.yield, lang)}<span className="visually-hidden"> {m.bestYield}</span>
+                </span>
+                {more > 0 && <span className={styles.of}>{m.bestMore(more)}</span>}
+              </span>
+            ))}
+          <span className={styles.act} aria-hidden="true">{open ? m.bestFold : m.bestUnfold}</span>
+        </button>
+      </h3>
+      <div className={styles.body} id={ids.body} hidden={!open}>
+      {!open ? null : list === null ? <p className={styles.status}>{m.bestNone}</p>
         : list.length === 0 ? <p className={styles.status}>{m.bestEmpty}</p>
         : <>
           <ol className={styles.tiles} aria-describedby={ids.note}>
@@ -75,6 +100,7 @@ export function BestSpots({ list, areaName, picked, onPick }: Props) {
             </table>
           </Modal>
         </>}
+      </div>
     </section>
   );
 }

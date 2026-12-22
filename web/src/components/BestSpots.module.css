@@ -1,6 +1,31 @@
-/* "Kam dnes na ryby": four specimen labels, the best one wider, then the whole ranking as a plain table. */
-.best { display: grid; justify-items: start; gap: var(--space-3); }
-.best > * { margin: 0; }
+/* "Kam dnes na ryby": a foldable strip above the prices (folded by default: one line with the best tip);
+   unfolded, four specimen labels, the best one wider, then the whole ranking as a plain table. */
+.best { border-top: 1.5px solid var(--color-ink); border-bottom: 1px dotted var(--color-ink-faint); }
+.head { margin: 0; }
+.fold {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); width: 100%;
+  padding: var(--space-3) var(--space-2); border: 0; background: none; color: inherit; text-align: left; font: inherit;
+}
+.fold:hover { background: var(--color-paper-deep); }
+.fold:focus-visible { outline-offset: -2px; }
+.chev { display: inline-block; font-style: normal; }
+.best[data-open] .chev { rotate: 90deg; }
+@media (prefers-reduced-motion: no-preference) { .chev { transition: rotate var(--dur-lift) var(--ease-out); } }
+.peek { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; }
+.of { color: var(--color-ink-faint); font: var(--fw-strong) var(--fs-sm)/1.2 var(--font-text); }
+.peekPlace { font: var(--fw-name) 18px/1.15 var(--font-display); overflow-wrap: anywhere; }
+.peek .bait { margin-top: 0 !important; }
+.peekYield { color: var(--color-rise); font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.peekYield[data-loss] { color: var(--color-danger); }
+.peekStatus { color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.act {
+  margin-left: auto; color: var(--color-ink-soft); white-space: nowrap;
+  font: italic var(--fw-regular) var(--fs-note)/1 var(--font-display); text-decoration: underline wavy 1px; text-underline-offset: 4px;
+}
+.fold:hover .act { color: var(--color-ink); }
+.body { display: grid; justify-items: start; gap: var(--space-3); padding: var(--space-2) 0 var(--space-5); }
+.body[hidden] { display: none; }
+.body > * { margin: 0; }
 .k { color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase; }
 .status { color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
 
@@ -66,6 +91,8 @@
   .tile:first-child .yield { font-size: 34px; }
 }
 @media (max-width: 760px) {
+  .act { margin-left: 0; }
+  .peekPlace { font-size: 16px; }
   .tiles { gap: var(--space-3); }
   .tile { padding: var(--space-3); }
   .place { font-size: 16px; }

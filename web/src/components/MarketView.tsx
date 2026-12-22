@@ -25,18 +25,21 @@ type Props = {
   best: readonly Profit[] | null;
   filters: MarketFilters;
   trade: { on: boolean; pct: number };
+  /** "Kam dnes na ryby" unfolded (remembered in prefs). */
+  bestOpen: boolean;
   /** Phones: no location index column, a select above the cards instead. */
   mobile: boolean;
   areaName: (id: string) => string;
   onFilters: (patch: Partial<MarketFilters>) => void;
   onTrade: (trade: { on: boolean; pct: number }) => void;
+  onBestOpen: (open: boolean) => void;
   onOpen: (id: string) => void;
 };
 
 /** Prices change once a day: only the day matters, no time. */
 const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-export function MarketView({ rows, total, areas, facets, market, best, filters, trade, mobile, areaName, onFilters, onTrade, onOpen }: Props) {
+export function MarketView({ rows, total, areas, facets, market, best, filters, trade, bestOpen, mobile, areaName, onFilters, onTrade, onBestOpen, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const ids = { search: useId(), place: useId(), pct: useId(), own: useId(), now: useId() };
@@ -70,6 +73,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
       <BestSpots
         list={best} areaName={areaName} picked={filters.bait ? { place: filters.place, bait: filters.bait } : null}
         onPick={tile => onFilters(tile ? { place: tile.place, bait: tile.bait } : { place: '', bait: '' })}
+        open={bestOpen} onToggle={onBestOpen}
       />
 
       <div className={styles.head}>

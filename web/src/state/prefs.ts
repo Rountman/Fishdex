@@ -21,6 +21,8 @@ export type Prefs = {
   hintAckAt: number;
   /** Trh: show a trading price (this % of the market price) next to it; on at 90 % by default. */
   trade: { on: boolean; pct: number };
+  /** Trh: "Kam dnes na ryby" unfolded; folded by default, the cards matter more. */
+  bestOpen: boolean;
 };
 
 const defaults = (): Prefs => ({
@@ -31,6 +33,7 @@ const defaults = (): Prefs => ({
   hintDismissed: false,
   hintAckAt: 0,
   trade: { on: true, pct: TRADE_DEFAULT },
+  bestOpen: false,
 });
 
 export function loadPrefs(): Prefs {
@@ -46,6 +49,7 @@ export function loadPrefs(): Prefs {
       hintDismissed: v.hintDismissed === true,
       hintAckAt: typeof v.hintAckAt === 'number' && v.hintAckAt >= 0 ? v.hintAckAt : 0,
       trade: { on: v.trade?.on !== false, pct: isTradePct(v.trade?.pct) ? v.trade.pct : TRADE_DEFAULT },
+      bestOpen: v.bestOpen === true,
     };
   } catch {
     return d;

@@ -329,7 +329,7 @@ export default function App() {
           {tab === 'market' && mFacets && !mobile && (
             <AreaIndex
               areas={AREAS} facets={mFacets} area={mFilters.place.split(':')[0]} spot={mFilters.place.includes(':') ? mFilters.place : ''}
-              onSelect={place => changeMFilters({ place })} countOnly title={t.mkt.indexTitle}
+              onSelect={place => changeMFilters({ place })} countOnly title={t.mkt.indexTitle} sticky foldZones
             />
           )}
 
@@ -360,8 +360,8 @@ export default function App() {
             ) : tab === 'market' ? (
               <MarketView
                 rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} best={mBest} filters={mFilters}
-                trade={prefs.trade} mobile={mobile} areaName={areaName}
-                onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onOpen={setOpenId}
+                trade={prefs.trade} bestOpen={prefs.bestOpen} mobile={mobile} areaName={areaName}
+                onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onBestOpen={bestOpen => setPrefs({ bestOpen })} onOpen={setOpenId}
               />
             ) : tab === 'timers' ? (
               <TimersView
