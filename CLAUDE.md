@@ -7,15 +7,16 @@ vytažených z Wayback Machine.
 ## Struktura projektu
 
 ```
-data/          # výstup scrapu — fish.json, areas.json, fishao_net.json, furniture*.json, reporty (NEUPRAVOVAT RUČNĚ)
-images/        # obrázky ryb a nábytku ze scrapu (images/fish, images/furniture)
+data/          # výstup scrapu — fish.json, areas.json, fishao_net.json, furniture*.json, fruit_combos.json, reporty (NEUPRAVOVAT RUČNĚ)
+images/        # obrázky ryb, nábytku a ovoce ze scrapu (images/fish, images/furniture, images/fruits)
 scraper/       # Python scraper archivu (requests + BeautifulSoup), cache/ v .gitignore; nábytek = furniture.py;
-               # oficiální wiki = fishao_net.mjs (Node, běží bez Pythonu)
+               # oficiální wiki = fishao_net.mjs (Node, běží bez Pythonu); ovoce z funwiki = funwiki_fruits.mjs (Node)
 web/           # samotná webovka (Vite + React + TS)
   scripts/build-data.ts   # data/ + images/ -> src/data/*.json, public/fish/*.webp (generované, v .gitignore)
   src/styles/tokens.css   # design tokeny (viz prototypes/styleguide.html)
   src/progress/           # progres v localStorage + testy
   src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
+  src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
 worker/        # Cloudflare Worker + D1: registr hráčů a hodinové stahování cen z fishao.net (market.ts)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
@@ -34,6 +35,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (`data/fish.json`) dává už jen id, české názvy, světové rekordy a obrázky.
 - České názvy: z archivu; kde archiv má jen kopii anglického, doplní se z fishao.net (`name_cs`, stránka
   ryby `/wiki/fish/<id>` s `Accept-Language: cs`), pak z fishao-tracker.cz. Doplnění vypíše `npm run data`.
+- **Ovocné kombinace** (`data/fruit_combos.json`, `node scraper/funwiki_fruits.mjs`, report `data/fruit-combos-report.md`):
+  funwiki (fishaofunwiki.com, teď přesměrovaná na fishaowiki.com), chunk `fruit-combos-*.js` se čte jako JSON text.
+  Kombinace **ryb** bere web z fishao.net (`fruitCombos`); z funwiki jen 5 kombinací s jinou odměnou (energie, nástraha,
+  prut, FB → `src/data/fruitRewards.json`) a obrázky ovoce (`public/fruits/`), na webu se štítkem zdroje
+  (rozhodnutí uživatele 2026-12-25). Report hlásí rozdíly u ryb (2026-12-25: žádné). Názvy ovoce zůstávají anglicky.
+- **fishao.net od 2026-12-25 vrací 403** i scraperu (`fishao_net.mjs`); `data/fishao_net.json` je z listopadové cache.
+  Blokaci neobcházet (stejné pravidlo jako u Trhu).
 - **fishao-tracker.cz** (`data/fishao_tracker.json`, `node scraper/fishao_tracker.mjs`, report
   `data/fishao-tracker-report.md`): jediný zdroj **zón Moray turnaje** (fishao.net je nemá). Stejné zóny
   A–H jako Palm Island (`EFPT_PALM_ISLAND_ZONE_*`; „Vnější oblast“ = A … „Malé ostrovy“ = H), zóny
@@ -108,6 +116,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (ikonka otevřeného zámku na kartě, přepínač v detailu, filtr „Odemčeno: mám / nemám“ při vybraném Clubu, Lucky Raft
   nebo Palm Islandu, URL `unl=`). Filtr: „mám“ = můžu chytit (odemčená nebo bez zámku, tj. ostatní ryby Palm Islandu),
   „nemám“ = ještě zamčená. Rejstřík u oblasti ukazuje odemčené / zamykané.
+- Ryby za fosilie (45 ryb Lost Valley 2, `unlock` kind `fossils`) mají místo toho kousky **fosilií A–E**
+  (`fossils` v progresu, odškrtávají se v záložce Guides); všech pět = odemčená ryba. Ryby z továrny na nábytek
+  (`unlock` kind `set`, 5 ryb) žádný stav nemají: odemčené jsou, když je celý jejich set v Nábytku vlastněný.
 - Filtry „Za domem“ a „Odemčeno: mám / nemám“ se **pamatují** (`fishdex:prefs:v1` → `have: { bred, unlocked }`)
   a při změně oblasti se nenulují; platí jen v oblasti, kam patří. Odkaz s `bred=` / `unl=` má přednost. „Zrušit vše“ je vynuluje.
 - Ovládání karty ryby:
@@ -153,6 +164,20 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Jeden stav `owned` (razítko VLASTNĚNO), klik přepne, undo toast jako u ryb. Kompletní set = razítko.
 - Filtry v URL s prefixem `f` (`tab=furniture&fset=&ftype=&frarity=&fstatus=&fq=`).
 
+## Záložka Guides
+
+- Tři části (`gsec=fruits|fossils|sets`), vlevo rejstřík jako v Trhu (`GuidesIndex`, hotovo / celkem), na mobilu přepínač
+  nad obsahem. Logika `web/src/guides/guides.ts`, vzhled `GuidesView`. Mockup: `prototypes/f-guides/`.
+- **Ovocné kombinace**: řádek „ovoce + ovoce + ovoce → ryba“ (pořadí ovoce platí), razítko ULOVENO, zámek = týž stav
+  `unlocked` jako v detailu ryby. Filtr „Obsahuje“ (jedno ovoce, `gfruit=`) s počty, „Skrýt odemčené“ (`ghide=1`).
+  Pod tím „Ostatní odměny“ z funwiki se štítkem zdroje.
+- **Fosilie**: 45 karet s tlačítky A–E (`aria-pressed`), stav Všechny / Nezačaté / Rozpracované / Kompletní (`gfos=`).
+  Kompletní sada = razítko ODEMČENO, jinak šedý obrázek. Kde se fosilie hledají, neuvádí žádná wiki: UI to tak řekne.
+  Klik na kousek = toast s undo. Na mobilu jedna karta na řádek, A–E po 44 px.
+- **Sety z továrny**: 5 řádků set → ryba, kusy z `progress.furniture` (nic se tu neodškrtává), odkaz otevře set v Nábytku.
+- Řazení jako v Rybách (hvězdy, „× vzácnější“, jméno). URL `tab=guides`.
+- Na mobilu se 7 záložek hlavičky nevejde: pruh záložek se posouvá do strany, aktivní se posune doprostřed, okraje se rozmazávají.
+
 ## Záložka Timery
 
 - Herní odpočty v `web/src/timers/`: maso od Sida (Aquayama) 7 dní (od 2026-12-21 podle hráče; dřív 10 dní podle archivu fishao.cz),
@@ -171,8 +196,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Filtry: Skrýt chycené (`chide=1`), **Jen co můžu chytit** (výchozí zapnuto, `cown=0` = vypnuto) a Oblasti
   jako multi-výběr (`carea=laketown,club`, NEBO; starý odkaz s jednou oblastí platí dál); URL `tab=current`.
   Klik na řádek otevře detail.
-- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu, Lucky Raft a Jahniho ryby z Palm Islandu jen s `unlocked`
-  (Barracuda bere i jinde, takže zůstane).
+- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu i v Kam dnes na ryby): ryba z Backyardu jen s `bred`, z Clubu, Lucky Raft a Jahniho ryby z Palm Islandu jen s `unlocked`
+  (Barracuda bere i jinde, takže zůstane), ryba za fosilie jen se všemi pěti fosiliemi a ryba z továrny jen s kompletním setem
+  nábytku (`collectionDone`, přání uživatele 2026-12-25).
   Jinde se tyhle ryby nechytají, takže bez toho stavu je skryje celé.
 - Mockup: `prototypes/b-aktualni/`.
 
@@ -268,7 +294,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   skryje / obnoví / smaže / zabanuje přímo v záložce.
 - Uložené na serveru: Discord id, hash avataru, přezdívka, ID ryb za domem, časy a (opt-in) ID ulovených a zářivých. Popsané v patičce („Co ukládáme“).
 - localStorage: `fishdex:session:v1` (token, mimo export), `fishdex:breeders:v1` (zveřejněno, fronta změn).
-  `fishdex:progress:v2` se kvůli tomu nemění. Bez dostupného API nefunguje tahle záložka (Trh jen ukáže odhad).
+  `fishdex:progress:v3` se kvůli tomu nemění. Bez dostupného API nefunguje tahle záložka (Trh jen ukáže odhad).
 - Client Secret Discordu jen ve `wrangler secret`, nikdy v repu ani v kódu webu. API URL přes `VITE_API_URL`.
 - Sync: posílá se, jen když server drží to, co tento prohlížeč naposledy poslal (`planSync`); jinak (nové
   zařízení, změna jinde) ukáže volbu „Převzít z registru“ / „Poslat tento deník“, nikdy nepřepíše sám.
@@ -293,9 +319,10 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 
 - Progres je per prohlížeč a zařízení, nesynchronizuje se. Každý
   návštěvník vidí jen svůj.
-- Schéma: `fishdex:progress:v2` → `{ version, updatedAt, fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, caughtAt? } }, furniture: { [id]: { owned, ownedAt? } } }`.
-  v1 (bez `furniture`) se migruje, klíč v1 zůstává jako záloha.
-  `bred` jen u ryb z Backyard, `unlocked` jen u ryb z Clubu a Lucky Raft.
+- Schéma: `fishdex:progress:v3` → `{ version, updatedAt, fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, fossils?, caughtAt? } }, furniture: { [id]: { owned, ownedAt? } } }`.
+  v1 (bez `furniture`) a v2 (bez `fossils`) se migrují, starý klíč zůstává jako záloha.
+  `bred` jen u ryb z Backyard, `unlocked` jen u ryb z Clubu, Lucky Raft a Jahniho ryb, `fossils` (kousky A–E, seřazené,
+  nikdy prázdné) jen u ryb za fosilie. Sloučení importu kousky sjednotí.
   Ukládej jen ryby s aspoň jedním `true`.
 - Při změně schématu přidej migraci z předchozí verze, nikdy data tiše nezahazuj.
 - Pokud localStorage není dostupný (anonymní režim, blokace), web musí

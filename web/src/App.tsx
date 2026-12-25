@@ -16,13 +16,17 @@ import { ITEM_HELP_ID } from './components/FurnitureCard';
 import { FurnitureFilters } from './components/FurnitureFilters';
 import { FurnitureIndex } from './components/FurnitureIndex';
 import { FurnitureView } from './components/FurnitureView';
+import { GuidesIndex } from './components/GuidesIndex';
+import { GuidesView } from './components/GuidesView';
 import { Masthead } from './components/Masthead';
 import { MarketView } from './components/MarketView';
 import { BackupHint, StorageNotice } from './components/Notices';
 import { Overview } from './components/Overview';
 import { TimersView } from './components/TimersView';
 import { Toast, type ToastData } from './components/Toast';
-import { AREAS, COLLECTIONS, FISH, FISH_IDS, FURNITURE, FURNITURE_IDS, isBackyard } from './data';
+import { AREAS, COLLECTIONS, FISH, FISH_IDS, FRUIT_REWARDS, FURNITURE, FURNITURE_IDS, isBackyard } from './data';
+import type { FossilPiece } from './data/types';
+import { guidesTotals, parseGuides, serializeGuides, type GuidesFilters } from './guides/guides';
 import { areaScores, journalOf, split, WHATS, type What } from './breeders/compare';
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
@@ -110,6 +114,8 @@ export default function App() {
   const [curHide, setCurHide] = useState(() => readParams().get('chide') === '1');
   // on unless the link says cown=0
   const [curOwn, setCurOwn] = useState(() => readParams().get('cown') !== '0');
+  // Guides: gsec, gfruit, ghide, gfos
+  const [gFilters, setGFilters] = useState<GuidesFilters>(() => parseGuides(readParams()));
   // Trh: marea, mmin, mmax, mown, msort
   const [mFilters, setMFilters] = useState<MarketFilters>(() => parseMarket(readParams()));
   // Hráči: who I compare with (entry number), what (null = whatever the player publishes) and where
@@ -130,10 +136,11 @@ export default function App() {
       ...serializeFilters(filters), sort: serializeSort(sort), view: view === 'progress' ? 'progress' : null, fish: openId,
       tab: tab === 'fish' ? null : tab, ...serializeFurnitureFilters(ffilters), fsort: serializeFurnitureSort(fsort),
       carea: serializeAreaList(curAreas), chide: curHide ? '1' : null, cown: curOwn ? null : '0', ...serializeMarket(mFilters),
+      ...serializeGuides(gFilters, tab === 'guides'),
       vs: tab === 'breeders' && vs !== null ? String(vs) : null,
       vwhat: tab === 'breeders' && vs !== null ? vsWhat : null, varea: tab === 'breeders' && vs !== null ? vsArea : null,
     });
-  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, vs, vsWhat, vsArea]);
+  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, gFilters, vs, vsWhat, vsArea]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
@@ -148,6 +155,10 @@ export default function App() {
   }, [filters.bred, filters.unlocked, prefs.have, setPrefs]);
   const changeFFilters = useCallback((patch: Partial<FurnitureFilterState>) => setFFilters(f => ({ ...f, ...patch })), []);
   const changeMFilters = useCallback((patch: Partial<MarketFilters>) => setMFilters(f => ({ ...f, ...patch })), []);
+  const changeGFilters = useCallback((patch: Partial<GuidesFilters>) => {
+    setGFilters(f => ({ ...f, ...patch }));
+    if (patch.sec) window.scrollTo({ top: 0 });
+  }, []);
 
   // ---- progress ----------------------------------------------------------
   const toastId = useRef(0);
@@ -168,6 +179,14 @@ export default function App() {
     }
     showToast(text, () => restore(id, prev));
   }, [toggle, restore, showToast, lang]);
+  // Guides › Fosilie: one piece, undo restores the whole fish entry
+  const { toggleFossil } = p;
+  const onFossil = useCallback((id: string, piece: FossilPiece) => {
+    const prev = toggleFossil(id, piece);
+    const on = !prev.fossils?.includes(piece);
+    const n = (prev.fossils?.length ?? 0) + (on ? 1 : -1);
+    showToast(STRINGS[lang].gd.toastPiece(fishName(FISH_BY_ID.get(id)!, lang), piece, on, n), () => restore(id, prev));
+  }, [toggleFossil, restore, showToast, lang]);
   const { toggleItem, restoreItem } = p;
   const onToggleItem = useCallback((id: string) => {
     const prev = toggleItem(id);
@@ -254,6 +273,13 @@ export default function App() {
     changeFFilters({ collection: id });
     window.scrollTo({ top: 0 });
   };
+  /** Guides › Sety z továrny: the set in the Furniture tab. */
+  const openSet = (id: string) => {
+    setFFilters({ ...EMPTY_FURNITURE_FILTERS, collection: id });
+    setTab('furniture');
+    window.scrollTo({ top: 0 });
+  };
+  const gTotals = useMemo(() => guidesTotals(FISH, FURNITURE, p.progress), [p.progress]);
 
   const compareWith = (no: number | null) => {
     setVs(no);
@@ -309,8 +335,8 @@ export default function App() {
   return (
     <I18nProvider lang={lang}>
       <MotionConfig reducedMotion="user">
-        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
-        <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' || tab === 'market' ? 'grid' : 'wide'}>
+        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, guides: t.skipGuides, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
+        <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' || tab === 'market' || tab === 'guides' ? 'grid' : 'wide'}>
           <Masthead
             total={FISH.length} caught={sum.caught} glow={sum.caughtGlowing} dark={dark}
             onLang={l => setPrefs({ lang: l })}
@@ -335,6 +361,9 @@ export default function App() {
           {/* phone: the index would land under all 615 cards; the overview (tally) carries it there */}
           {tab === 'fish' && view === 'grid' && !mobile && (
             <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.spot} zones={zoneKeys} onSelect={toggleArea} />
+          )}
+          {tab === 'guides' && !mobile && (
+            <GuidesIndex totals={gTotals} selected={gFilters.sec} onSelect={sec => changeGFilters({ sec })} />
           )}
           {tab === 'market' && mFacets && !mobile && (
             <AreaIndex
@@ -372,6 +401,11 @@ export default function App() {
                 rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} best={mBest} filters={mFilters}
                 trade={prefs.trade} bestOpen={prefs.bestOpen} mobile={mobile} areaName={areaName}
                 onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onBestOpen={bestOpen => setPrefs({ bestOpen })} onOpen={setOpenId}
+              />
+            ) : tab === 'guides' ? (
+              <GuidesView
+                fish={FISH} furniture={FURNITURE} rewards={FRUIT_REWARDS} progress={p.progress} filters={gFilters} totals={gTotals}
+                mobile={mobile} onFilters={changeGFilters} onToggle={onToggle} onFossil={onFossil} onOpen={setOpenId} onOpenSet={openSet}
               />
             ) : tab === 'timers' ? (
               <TimersView

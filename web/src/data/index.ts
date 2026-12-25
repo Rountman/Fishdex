@@ -3,7 +3,9 @@ import areasJson from './areas.json';
 import fishJson from './fish.json';
 import furnitureJson from './furniture.json';
 import collectionsJson from './furnitureCollections.json';
-import type { Area, Fish, FurnitureCollection, FurnitureItem } from './types';
+import fruitRewardsJson from './fruitRewards.json';
+import type { Area, Fish, FruitReward, FurnitureCollection, FurnitureItem } from './types';
+import type { Fruit } from '../i18n/dictionaries';
 
 // shape is validated by build-data.ts; the inferred JSON type is too literal to cast directly
 export const FISH = fishJson as unknown as Fish[];
@@ -17,10 +19,14 @@ export const SIZE_BOUNDS = FISH.reduce(
 export const FURNITURE = furnitureJson as unknown as FurnitureItem[];
 export const COLLECTIONS = collectionsJson as unknown as FurnitureCollection[];
 export const FURNITURE_IDS: ReadonlySet<string> = new Set(FURNITURE.map(f => f.id));
+/** Fruit combos without a fish (fishaofunwiki); the fish ones are in Fish.unlock. */
+export const FRUIT_REWARDS = fruitRewardsJson as unknown as FruitReward[];
 
 /** Asset paths always go through BASE_URL (GitHub Pages serves from /<repo>/). */
 export const fishImage = (id: string) => `${import.meta.env.BASE_URL}fish/${id}.webp`;
 export const furnitureImage = (id: string) => `${import.meta.env.BASE_URL}furniture/${id}.webp`;
 export const badgeImage = (collectionId: string) => `${import.meta.env.BASE_URL}furniture/sets/${collectionId}.webp`;
+/** Same file name rule as fruitSlug in scripts/build-data.ts. */
+export const fruitImage = (f: Fruit) => `${import.meta.env.BASE_URL}fruits/${f.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp`;
 
 export const isBackyard = (f: Fish) => f.areas.includes('backyard');

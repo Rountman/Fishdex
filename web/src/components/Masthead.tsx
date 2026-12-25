@@ -47,6 +47,14 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
   };
   const complete = tab === 'fish' && total > 0 && caught === total;
   const menu = useRef<HTMLDetailsElement>(null);
+  // phone: seven tabs do not fit, the strip scrolls; keep the open one in the middle
+  const tabsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = tabsRef.current;
+    const cur = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !cur || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
+  }, [tab, mobile, lang]);
   // the settings menu closes on Escape and on a tap outside it
   useEffect(() => {
     if (!mobile) return;
@@ -92,7 +100,7 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
       </div>
 
       <div className={styles.tallyWrap}>
-        {tab === 'timers' || tab === 'current' || tab === 'market' || tab === 'breeders' ? null : tab === 'furniture' ? (
+        {tab === 'timers' || tab === 'current' || tab === 'market' || tab === 'guides' || tab === 'breeders' ? null : tab === 'furniture' ? (
           <div className={styles.tally}>
             <span className={styles.item}>
               <span className={styles.num}>{fu.owned}<span className="of">/{fu.total}</span></span>
@@ -139,10 +147,10 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
         </details>
       ) : tools}
 
-      <nav className={styles.tabs} aria-label={t.tabsLabel}>
+      <nav className={styles.tabs} aria-label={t.tabsLabel} ref={tabsRef}>
         {TABS.map(k => (
           <button key={k} type="button" className={styles.tab} aria-current={tab === k ? 'page' : undefined} onClick={() => onTab(k)}>
-            {{ fish: t.tabFish, current: t.tabCurrent, market: t.tabMarket, furniture: t.tabFurniture, timers: t.tabTimers, breeders: t.tabBreeders }[k]}
+            {{ fish: t.tabFish, current: t.tabCurrent, market: t.tabMarket, furniture: t.tabFurniture, guides: t.tabGuides, timers: t.tabTimers, breeders: t.tabBreeders }[k]}
           </button>
         ))}
       </nav>

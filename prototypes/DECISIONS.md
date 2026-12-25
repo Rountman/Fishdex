@@ -141,7 +141,9 @@ prvky). Data, klíče a schéma v localStorage, URL parametry ani model ovládá
 - **Porovnání s jiným hráčem**: `prototypes/d-porovnani/` (schváleno). Záložka Chovatelé → Hráči, odkaz
   „Porovnat →“ u hráče (ne celý řádek, přání uživatele) otevře porovnání, pruh ryb za domem pod řádkem zůstal. Úlovky se zveřejňují jen se zvláštním zaškrtnutím.
   Oproti mockupu: skóre všech oblastí i s jejich místy, na mobilu rozbalovací seznam místo výběru.
-- **Záložka Guides** (návrh, čeká na schválení): `prototypes/f-guides/`. Rozsah podle uživatele: jen ovocné kombinace,
+- **Záložka Guides** (schváleno 2026-12-25): `prototypes/f-guides/`. Rozsah podle uživatele: jen ovocné kombinace,
   fosilie (odškrtávání A–E) a ryby za sety z továrny; ostatní nápady z wiki (kalkulačka prutu, domácí body, odznaky,
   mise, výbava) zamítnuty. Funwiki smí doplnit, co fishao.net nemá (5 kombinací bez ryby, kousky A–E), se štítkem zdroje.
   Rejstřík vlevo jako v Trhu, na mobilu přepínač nad obsahem; fosilie na mobilu po jedné kartě (A–E po 44 px).
+  Oproti mockupu: obrázky ovoce z funwiki místo barevných teček; „Jen co můžu chytit“ (Aktuální, Trh) nově skrývá ryby
+  za fosilie bez všech pěti kusů a ryby z továrny bez celého setu (přání uživatele). Na mobilu se pruh 7 záložek posouvá do strany.
