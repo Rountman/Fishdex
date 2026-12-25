@@ -58,6 +58,9 @@
   display: flex; align-items: center; gap: 5px; margin: 3px 0 0;
   font-size: var(--fs-sm); color: var(--color-ink);
 }
+/* the bait with the best chance: its icon stays with the first word */
+.best { color: var(--color-ink); }
+.baitIcon { display: inline-block; width: 20px; height: 20px; margin: -4px 3px -4px 0; vertical-align: middle; object-fit: contain; }
 /* clock times line up; dates keep proportional dots and dashes ("1. 7.–31. 8.") */
 .clock { font-variant-numeric: tabular-nums; }
 .price {

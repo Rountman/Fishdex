@@ -66,7 +66,7 @@ const canCatchIn = (f: Fish, area: Area, progress: Progress) => {
 };
 
 /** The fish of one water: open water = fish of the area without a spot there. */
-function waterFish(fish: readonly Fish[], area: Area, spot: Spot | null): Fish[] {
+export function waterFish(fish: readonly Fish[], area: Area, spot: Spot | null): Fish[] {
   const inArea = fish.filter(f => f.areas.includes(area.id));
   const open = inArea.filter(f => !f.spots[area.id]?.length);
   if (spot === null) return area.open ? open : [];

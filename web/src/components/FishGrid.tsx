@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useState } from 'react';
+import type { BestBait } from '../bait/odds';
 import type { Fish } from '../data/types';
 import { useI18n } from '../i18n/context';
 import type { Progress, ProgressField } from '../progress/schema';
@@ -13,13 +14,15 @@ type Props = {
   fish: Fish[];
   progress: Progress;
   query: string;
+  /** Best bait per fish id, for the picked area. */
+  best: ReadonlyMap<string, BestBait>;
   areaName: (id: string) => string;
   onToggle: (id: string, field: ProgressField) => void;
   onOpen: (id: string) => void;
   onReset: () => void;
 };
 
-export function FishGrid({ fish, progress, query, areaName, onToggle, onOpen, onReset }: Props) {
+export function FishGrid({ fish, progress, query, best, areaName, onToggle, onOpen, onReset }: Props) {
   const { t } = useI18n();
   const [limit, setLimit] = useState(FIRST_PAINT);
   useEffect(() => {
@@ -44,7 +47,7 @@ export function FishGrid({ fish, progress, query, areaName, onToggle, onOpen, on
         <li key={f.id} className={styles.cell}>
           <FishCard
             fish={f} state={progress.fish[f.id] ?? NONE} areaName={areaName} onToggle={onToggle} onOpen={onOpen}
-            priority={i < 2 ? 'high' : i < 8 ? 'eager' : undefined}
+            best={best.get(f.id)} priority={i < 2 ? 'high' : i < 8 ? 'eager' : undefined}
           />
         </li>
       ))}

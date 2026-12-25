@@ -4,6 +4,7 @@
  *   public/fish/<id>.webp                      – same pixel size, never upscaled
  *   src/data/furniture.json, furnitureCollections.json, public/furniture/[sets/]<id>.webp
  *   src/data/fruitRewards.json, public/fruits/<fruit>.webp   – fruit combos without a fish (fishaofunwiki)
+ *   public/baits/<bait>.webp                   – bait icons (fishaofunwiki), 64 px
  * data/ is never modified. Unknown locations, places, baits, fruits or broken records fail the build.
  *
  * Run: npm run data   (also runs before dev and build)
@@ -12,7 +13,7 @@ import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { FRUITS, SPOTS, type Bait, type Fruit, type Spot } from '../src/i18n/dictionaries.ts';
+import { BAITS, FRUITS, SPOTS, type Bait, type Fruit, type Spot } from '../src/i18n/dictionaries.ts';
 import {
   FURNITURE_RARITIES, type Area, type AreaKind, type Availability, type Fish, type FruitReward, type FurnitureCollection, type FurnitureItem,
   type FurnitureRarity, type FurnitureType, type MonthRange, type Schedule, type Unlock, type Zone, ZONES, isZonedArea,
@@ -26,6 +27,7 @@ const OUT_IMG = join(WEB, 'public', 'fish');
 const OUT_FURN = join(WEB, 'public', 'furniture');
 const OUT_MAPS = join(WEB, 'public', 'maps');
 const OUT_FRUITS = join(WEB, 'public', 'fruits');
+const OUT_BAITS = join(WEB, 'public', 'baits');
 
 // --- source shapes (only what we read) -------------------------------------
 /** The archive scrape (data/fish.json) gives the id list, names, world record and image. */
@@ -396,6 +398,22 @@ async function buildFruits(fish: Fish[]): Promise<FruitReward[]> {
   return rewards;
 }
 
+// --- bait icons (data/bait_icons.json, fishaofunwiki) ----------------------
+/** Same file name rule as baitImage in src/data/index.ts. */
+const baitSlug = (b: string) => b.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+async function buildBaits() {
+  const src: { baits: { name: string; image: string }[] } = JSON.parse(await readFile(join(REPO, 'data', 'bait_icons.json'), 'utf8'));
+  await rm(OUT_BAITS, { recursive: true, force: true });
+  await mkdir(OUT_BAITS, { recursive: true });
+  for (const b of Object.keys(BAITS)) {
+    const pic = src.baits.find(x => x.name === b);
+    if (!pic) { fail(`bait ${b}: no icon in data/bait_icons.json`); continue; }
+    // shown at 18–26 px, 64 covers dense screens
+    await sharp(join(REPO, pic.image)).resize(64, 64, { fit: 'inside' }).webp({ quality: 90 }).toFile(join(OUT_BAITS, `${baitSlug(b)}.webp`));
+  }
+}
+
 // --- main ------------------------------------------------------------------
 async function main() {
   const srcFish: SrcFish[] = JSON.parse(await readFile(join(REPO, 'data', 'fish.json'), 'utf8'));
@@ -501,6 +519,7 @@ async function main() {
 
   const furniture = await buildFurniture();
   const fruitRewards = await buildFruits(fish);
+  await buildBaits();
 
   if (errors.length) {
     console.error(`build-data: ${errors.length} problem(s)\n  ` + errors.join('\n  '));

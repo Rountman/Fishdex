@@ -1,0 +1,17 @@
+.wrap { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid color-mix(in oklch, var(--color-ink) 20%, transparent); }
+.title { margin: 0; font: var(--fw-name) var(--fs-h4)/1.15 var(--font-display); }
+.from { margin: var(--space-1) 0 0; }
+
+.table { width: 100%; margin-top: var(--space-3); border-collapse: collapse; font-size: var(--fs-sm); }
+.table th, .table td { padding: var(--space-2) var(--space-1); text-align: right; vertical-align: middle; }
+.table thead th { vertical-align: bottom; font-weight: var(--fw-regular); line-height: 1.15; color: var(--color-ink-soft); }
+.table th:first-child { padding-left: 0; text-align: left; }
+.table tbody tr { border-top: 1px dotted var(--color-ink-faint); }
+.table tbody th { font-weight: var(--fw-regular); line-height: 1.25; }
+.icon { display: block; width: 26px; height: 26px; margin: 0 0 2px auto; object-fit: contain; }
+.spots { display: block; }
+/* not by colour alone: the best one is bold and underlined, with words for screen readers */
+.table td { color: var(--color-ink-soft); white-space: nowrap; }
+.table td[data-best="true"] { color: var(--color-ink); font-weight: var(--fw-strong); }
+.table td[data-best="true"] > span:first-child { padding-bottom: 1px; border-bottom: 2px solid var(--color-rise); }
+.note { margin: var(--space-3) 0 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--color-ink-soft); }

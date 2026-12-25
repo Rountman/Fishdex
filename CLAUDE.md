@@ -8,14 +8,15 @@ vytažených z Wayback Machine.
 
 ```
 data/          # výstup scrapu — fish.json, areas.json, fishao_net.json, furniture*.json, fruit_combos.json, reporty (NEUPRAVOVAT RUČNĚ)
-images/        # obrázky ryb, nábytku a ovoce ze scrapu (images/fish, images/furniture, images/fruits)
+images/        # obrázky ryb, nábytku, ovoce a návnad ze scrapu (images/fish, images/furniture, images/fruits, images/baits)
 scraper/       # Python scraper archivu (requests + BeautifulSoup), cache/ v .gitignore; nábytek = furniture.py;
-               # oficiální wiki = fishao_net.mjs (Node, běží bez Pythonu); ovoce z funwiki = funwiki_fruits.mjs (Node)
+               # oficiální wiki = fishao_net.mjs (Node, běží bez Pythonu); ovoce z funwiki = funwiki_fruits.mjs, ikony návnad = funwiki_baits.mjs (Node)
 web/           # samotná webovka (Vite + React + TS)
   scripts/build-data.ts   # data/ + images/ -> src/data/*.json, public/fish/*.webp (generované, v .gitignore)
   src/styles/tokens.css   # design tokeny (viz prototypes/styleguide.html)
   src/progress/           # progres v localStorage + testy
   src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
+  src/bait/               # šance na nához podle návnady (odds.ts), nejlepší návnada na kartě
   src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
 worker/        # Cloudflare Worker + D1: registr hráčů a hodinové stahování cen z fishao.net (market.ts)
 bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
@@ -41,6 +42,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Kombinace **ryb** bere web z fishao.net (`fruitCombos`); z funwiki jen 5 kombinací s jinou odměnou (energie, nástraha,
   prut, FB → `src/data/fruitRewards.json`) a obrázky ovoce (`public/fruits/`), na webu se štítkem zdroje
   (rozhodnutí uživatele 2026-12-25). Report hlásí rozdíly u ryb (2026-12-25: žádné). Názvy ovoce zůstávají anglicky.
+- **Ikony návnad** (`data/bait_icons.json`, `images/baits/`, `node scraper/funwiki_baits.mjs`): 16 kategorií z funwiki, protože
+  stejné obrázky na fishao.net scraper nedostane (403). Web je bere z `public/baits/` (64 px, `baitImage`).
 - **fishao.net od 2026-12-25 vrací 403** i scraperu (`fishao_net.mjs`); `data/fishao_net.json` je z listopadové cache.
   Blokaci neobcházet (stejné pravidlo jako u Trhu).
 - **fishao-tracker.cz** (`data/fishao_tracker.json`, `node scraper/fishao_tracker.mjs`, report
@@ -156,6 +159,12 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   rarita, návnada (multi-výběr, NEBO), čas, velikost (od–do cm, ryba
   se ukáže, když se její rozsah úlovku překrývá se zadaným), chyceno / nechyceno /
   chybí zářivá; při vybrané oblasti Backyard i „za domem: mám / nemám“ a „Chovatel“ (hráč z registru).
+- **Nejlepší návnada** (`web/src/bait/odds.ts`, schváleno 2026-12-25): fishao.net šance podle návnady neuvádí (jen seznam, pořadí nic
+  neznamená), proto **odhad vzorcem fishao-tracker.cz**, stejným jako „Kam dnes na ryby“ (`chances`). Pořadí návnad u ryby na vahách
+  hvězd nezávisí, jen procenta. Karta v Rybách: nejlepší návnada první, s ikonkou (při shodě všechny nejlepší), podle vybrané oblasti /
+  místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
+  nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, že jde o odhad.
+  Počítají se všechny ryby v sezóně (UTC den), i zamčené a nechované; ryba mimo sezónu k prvnímu dni své příští sezóny. Hodina ani prut ne.
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
 - Vyhledávání podle jména (fuzzy, bez diakritiky).
 - Undo posledního kliknutí (toast s „Vrátit", 5 s).

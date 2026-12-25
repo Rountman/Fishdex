@@ -38,6 +38,9 @@
 }
 .facts dt { font: italic var(--fw-regular) var(--fs-note)/1.25 var(--font-display); color: var(--color-ink-soft); }
 .facts dd { margin: 0; }
+/* icon and name of a bait stay on one line */
+.bait { white-space: nowrap; }
+.baitIcon { display: inline-block; width: 22px; height: 22px; margin: -5px 4px -4px 0; vertical-align: middle; object-fit: contain; }
 .unknown { color: var(--color-ink-faint); font-style: italic; }
 
 @media (max-width: 760px) {

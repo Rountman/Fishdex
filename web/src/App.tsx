@@ -24,6 +24,7 @@ import { BackupHint, BridgeNotice, StorageNotice } from './components/Notices';
 import { Overview } from './components/Overview';
 import { TimersView } from './components/TimersView';
 import { Toast, type ToastData } from './components/Toast';
+import { baitOdds, bestBait } from './bait/odds';
 import { AREAS, COLLECTIONS, FISH, FISH_IDS, FRUIT_REWARDS, FURNITURE, FURNITURE_IDS, isBackyard } from './data';
 import type { FossilPiece } from './data/types';
 import { guidesTotals, parseGuides, serializeGuides, type GuidesFilters } from './guides/guides';
@@ -281,6 +282,12 @@ export default function App() {
   const sum = totals(p.progress, FISH_IDS);
   useEffect(() => { sumRef.current = sum; });
   const visible = useMemo(() => sortFish(applyFilters(fish, filters, p.progress, INDEX, breederFish), sort, lang), [fish, filters, p.progress, sort, lang, breederFish]);
+  // best bait on the cards: in the picked area / spot / zones, otherwise wherever the chance is highest
+  const odds = useMemo(() => baitOdds(FISH, AREAS, openedAt), [openedAt]);
+  const best = useMemo(
+    () => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: filters.area, spot: filters.spot, zones: filters.zones })])),
+    [odds, filters.area, filters.spot, filters.zones]);
+  const bestInYard = useMemo(() => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: 'backyard', spot: '', zones: new Set() })])), [odds]);
   // counts next to filter options follow the other active filters
   const facets = useMemo(() => countFacets(fish, filters, p.progress, INDEX, breederFish), [fish, filters, p.progress, breederFish]);
   // the overview is the whole journal, no filters
@@ -446,7 +453,7 @@ export default function App() {
                 b={breeders} backyard={backyardSorted} onToast={text => showToast(text)} mobile={mobile}
                 renderFish={ids => (
                   <FishGrid
-                    fish={sortFish(fish.filter(f => ids.includes(f.id)), sort, lang)} progress={p.progress} query="" areaName={areaName}
+                    fish={sortFish(fish.filter(f => ids.includes(f.id)), sort, lang)} progress={p.progress} query="" best={bestInYard} areaName={areaName}
                     onToggle={onToggle} onOpen={setOpenId} onReset={() => {}}
                   />
                 )}
@@ -516,7 +523,7 @@ export default function App() {
                   />
                 )}
                 <FishGrid
-                  fish={visible} progress={p.progress} query={filters.q} areaName={areaName}
+                  fish={visible} progress={p.progress} query={filters.q} best={best} areaName={areaName}
                   onToggle={onToggle} onOpen={setOpenId} onReset={() => setFilters(EMPTY_FILTERS)}
                 />
               </>
@@ -529,6 +536,7 @@ export default function App() {
         <FishDetail
           fish={openFish} state={openId ? p.state(openId) : { caught: false, caughtGlowing: false }}
           areaName={areaName} zoneName={zoneName} onToggle={onToggle} onClose={() => setOpenId(null)}
+          odds={openId ? odds.get(openId) ?? null : null}
           breeders={openBackyard ? {
             list: breederEntries ? breederEntries.filter(e => e.fish.includes(openFish!.id)).sort((a, b) => b.fish.length - a.fish.length || a.no - b.no) : null,
             onPick: showBreeder,

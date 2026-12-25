@@ -1,4 +1,5 @@
 // Formatting of data values for display. Unknown stays "unknown", never a guess.
+import { rowZones, type PlaceOdds } from '../bait/odds';
 import type { Availability, Fish, FurnitureRarity, MonthRange, Schedule } from '../data/types';
 import { BAITS, FRUITS, SPOTS, type Bait, type Fruit, type Spot } from './dictionaries';
 import { STRINGS, type Lang } from './strings';
@@ -65,6 +66,18 @@ export const altName = (f: Fish, lang: Lang) => f.names[lang === 'cs' ? 'en' : '
 export function baitLabel(b: Bait, lang: Lang) {
   const l = BAITS[b];
   return { text: (lang === 'cs' ? l.cs : null) ?? l.en, untranslated: lang === 'cs' && l.cs === null };
+}
+
+/** Chance 0–1 as percent, small ones keep two significant digits: "58 %", "3,4 %", "0,024 %". */
+export function fmtChance(c: number, lang: Lang) {
+  const n = (c * 100).toLocaleString(lang === 'cs' ? 'cs-CZ' : 'en-GB', { maximumSignificantDigits: 2 });
+  return lang === 'cs' ? `${n} %` : `${n}%`;
+}
+
+/** Spots of one row of bait odds: "zóny B, C", "Z mola", or null for open water. */
+export function fmtRowSpots(p: Pick<PlaceOdds, 'area' | 'spots'>, lang: Lang): string | null {
+  const zones = rowZones(p);
+  return zones ? STRINGS[lang].zones(zones) : p.spots?.map(s => spotLabel(s, lang).text).join(', ') ?? null;
 }
 
 export function fruitLabel(f: Fruit, lang: Lang) {

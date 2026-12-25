@@ -151,3 +151,5 @@ prvky). Data, klíče a schéma v localStorage, URL parametry ani model ovládá
   „Kbelík“ přejmenován na „inventář“ (uživatel). Barva ceny jako v Trhu (zelená = aspoň obchodní cena), k tomu text
   „dnes X % · draze / běžně / levně“ proti normální hodnotě ryby (doporučení, uživatel souhlasil). Oproti mockupu:
   tabulka je opravdová `<table>` (záhlaví pro čtečky), počet kusů zůstává i na mobilu, overlay má tlačítko i pro zavření.
+- **Nejlepší návnada** (schváleno 2026-12-25, bez mockupu): ikonka na kartě ryby a tabulka šancí v detailu. Oficiální wiki šance neuvádí,
+  uživatel schválil odhad vzorcem fishao-tracker.cz se štítkem. Ikony z funwiki (na fishao.net scraper dostane 403, neobcházíme).

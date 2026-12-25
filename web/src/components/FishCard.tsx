@@ -1,9 +1,11 @@
 import { memo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import type { BestBait } from '../bait/odds';
 import { fishImage, isBackyard } from '../data';
 import { isZonedArea, unlockArea, type Fish } from '../data/types';
 import { baitLabel, fishName, fmtPrice, fmtRecord, fmtSeason, fmtSize, fmtTime, spotLabel } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import type { FishProgress, ProgressField } from '../progress/schema';
+import { BaitIcon } from './BaitIcon';
 import { CalendarIcon, ClockIcon, CoinIcon, GlowIcon, HouseIcon, UnlockIcon } from './icons';
 import { Stars } from './Stars';
 import styles from './FishCard.module.css';
@@ -17,6 +19,8 @@ type Props = {
   areaName: (id: string) => string;
   onToggle: (id: string, field: ProgressField) => void;
   onOpen: (id: string) => void;
+  /** Bait with the best chance (several on a tie), in the picked area or anywhere: named first, with its icon. */
+  best?: BestBait;
   /** Above the fold: load eagerly (the first image is the LCP element). */
   priority?: 'high' | 'eager';
 };
@@ -44,7 +48,7 @@ export function Rarer({ fish }: { fish: Fish }) {
   return <abbr className="rarer" title={long}>×{fish.rarer}<span className="visually-hidden"> {long}</span></abbr>;
 }
 
-function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Props) {
+function FishCardImpl({ fish, state, areaName, onToggle, onOpen, best, priority }: Props) {
   const { lang, t } = useI18n();
   const name = fishName(fish, lang);
   const [pressing, setPressing] = useState(false);
@@ -71,6 +75,7 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Pro
     if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); onToggle(fish.id, 'caughtGlowing'); }
   };
 
+  const baits = best ? [...best.baits, ...fish.bait.filter(b => !best.baits.includes(b))] : fish.bait;
   const yard = isBackyard(fish);
   const unl = unlockArea(fish);
   const cls = pressing ? `${styles.card} ${styles.pressing}` : styles.card;
@@ -96,9 +101,18 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, priority }: Pro
         <h3 className={styles.name}>{name}</h3>
         <p className={styles.bait}>
           <span className="visually-hidden">{t.bait}: </span>
-          {fish.bait.map((b, i) => {
+          {baits.map((b, i) => {
             const l = baitLabel(b, lang);
-            return <span key={b}>{i > 0 && ', '}<span className={l.untranslated ? 'untranslated' : undefined}>{l.text}</span></span>;
+            const top = best?.baits.includes(b);
+            return (
+              <span key={b}>{i > 0 && ', '}
+                <span className={top ? styles.best : undefined}>
+                  {top && <BaitIcon bait={b} className={styles.baitIcon} />}
+                  <span className={l.untranslated ? 'untranslated' : undefined}>{l.text}</span>
+                  {top && best!.baits.length < fish.bait.length && <span className="visually-hidden"> ({t.odds.best})</span>}
+                </span>
+              </span>
+            );
           })}
         </p>
         <p className={styles.meta}>

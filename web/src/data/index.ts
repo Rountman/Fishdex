@@ -5,7 +5,7 @@ import furnitureJson from './furniture.json';
 import collectionsJson from './furnitureCollections.json';
 import fruitRewardsJson from './fruitRewards.json';
 import type { Area, Fish, FruitReward, FurnitureCollection, FurnitureItem } from './types';
-import type { Fruit } from '../i18n/dictionaries';
+import type { Bait, Fruit } from '../i18n/dictionaries';
 
 // shape is validated by build-data.ts; the inferred JSON type is too literal to cast directly
 export const FISH = fishJson as unknown as Fish[];
@@ -28,5 +28,8 @@ export const furnitureImage = (id: string) => `${import.meta.env.BASE_URL}furnit
 export const badgeImage = (collectionId: string) => `${import.meta.env.BASE_URL}furniture/sets/${collectionId}.webp`;
 /** Same file name rule as fruitSlug in scripts/build-data.ts. */
 export const fruitImage = (f: Fruit) => `${import.meta.env.BASE_URL}fruits/${f.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp`;
+
+/** Same file name rule as baitSlug in scripts/build-data.ts. */
+export const baitImage = (b: Bait) => `${import.meta.env.BASE_URL}baits/${b.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp`;
 
 export const isBackyard = (f: Fish) => f.areas.includes('backyard');
