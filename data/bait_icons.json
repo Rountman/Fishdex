@@ -1,0 +1,87 @@
+{
+  "source": "fishaofunwiki",
+  "bundle": "/assets/v2-App-CKmE8Ig7.js",
+  "fetched_at": "2026-12-25T19:16:26.939Z",
+  "baits": [
+    {
+      "name": "Barracuda Lure",
+      "image": "images/baits/barracuda-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/barracuda-lure.webp"
+    },
+    {
+      "name": "Dough",
+      "image": "images/baits/dough.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/dough.webp"
+    },
+    {
+      "name": "Fish",
+      "image": "images/baits/fish.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/fish.webp"
+    },
+    {
+      "name": "Hook",
+      "image": "images/baits/hook.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/hook.webp"
+    },
+    {
+      "name": "Insects",
+      "image": "images/baits/insects.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/insects.webp"
+    },
+    {
+      "name": "Lures",
+      "image": "images/baits/lures.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/lures.webp"
+    },
+    {
+      "name": "Marlin Lure",
+      "image": "images/baits/marlin-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/marlin-lure.webp"
+    },
+    {
+      "name": "Meat",
+      "image": "images/baits/meat.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/meat.webp"
+    },
+    {
+      "name": "Monkfish Lure",
+      "image": "images/baits/monkfish-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/monkfish-lure.webp"
+    },
+    {
+      "name": "Monster Bait",
+      "image": "images/baits/monster-bait.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/monster-bait.webp"
+    },
+    {
+      "name": "Pelican Lure",
+      "image": "images/baits/pelican-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/pelican-lure.webp"
+    },
+    {
+      "name": "Prehistoric Bait",
+      "image": "images/baits/prehistoric-bait.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/prehistoric-bait.webp"
+    },
+    {
+      "name": "Shark Bait",
+      "image": "images/baits/shark-bait.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/shark-lure.webp"
+    },
+    {
+      "name": "Star Lure",
+      "image": "images/baits/star-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/star-lure.webp"
+    },
+    {
+      "name": "Tuna Lure",
+      "image": "images/baits/tuna-lure.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/tuna-lure.webp"
+    },
+    {
+      "name": "Vegetal",
+      "image": "images/baits/vegetal.webp",
+      "source_image": "https://www.fishaofunwiki.com/baits/vegetal.webp"
+    }
+  ]
+}
