@@ -140,13 +140,23 @@ describe('a "Kam dnes na ryby" tile picked (place + bait)', () => {
 
 describe('URL and trade price', () => {
   it('round-trips the filters, defaults stay out of the URL', () => {
-    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null, mplus: null, mnow: null, mbait: null });
-    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false, plus: true, now: true, bait: 'Vegetal' };
+    expect(serializeMarket(DEFAULT_MARKET_FILTERS)).toEqual({ marea: null, mq: null, mown: null, mplus: null, mnow: null, mbait: null, minv: null });
+    const f: MarketFilters = { place: 'laketown:Trout Farm', q: 'kapr', catchable: false, plus: true, now: true, bait: 'Vegetal', inv: true };
     const q = serializeMarket(f);
     const back = parseMarket(new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]));
     expect(back).toEqual(f);
     expect(parseMarket(new URLSearchParams('marea=laketown,club&mmin=-5&mmax=abc&msort=change')))
       .toEqual(DEFAULT_MARKET_FILTERS);
+  });
+
+  it('keeps only fish in the inventory, and only while there is one', () => {
+    const held = new Set(['common-carp', 'bluegill']);
+    const ids = (h: Set<string> | null, inv = true) =>
+      marketRows(FISH, data, { ...all, inv }, progress(), 'cs', index, 90, AT, h).map(x => x.fish.id).sort();
+    expect(ids(held)).toEqual(['bluegill', 'common-carp']);
+    expect(ids(held, false)).toHaveLength(FISH.length);
+    expect(ids(null)).toHaveLength(FISH.length);
+    expect(marketFacets(FISH, data, { ...all, inv: true }, progress(), index, 90, AT, held).all.total).toBe(2);
   });
 
   it('takes the share of the price', () => {

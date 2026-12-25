@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addGameCatches } from '../progress/progress';
 import { SCHEMA_VERSION, type Progress } from '../progress/schema';
-import { parseCatch, parseLocation, toGameCatches } from './bridge';
+import { parseCatch, parseInventory, parseLocation, toGameCatches, toInventory } from './bridge';
+import { parseSnapshot } from './inventoryStore';
 
 const T0 = new Date('2026-12-25T10:00:00Z');
 const AT = Date.parse('2026-12-25T09:38:54Z');
@@ -63,5 +64,29 @@ describe('addGameCatches', () => {
   it('the same fish twice in one batch is written once', () => {
     const p = addGameCatches(doc({}), [{ id: 'a', glowing: false, at: AT }, { id: 'a', glowing: false, at: AT + 1000 }], T0);
     expect(p.fish.a.caughtAt).toBe(new Date(AT).toISOString());
+  });
+});
+
+describe('inventory', () => {
+  const items = [{ netId: 528, glowing: false, count: 3, worth: 45 }, { netId: 75, glowing: true, count: 1, worth: null }];
+  it('reads the inventory event and the one inside hello', () => {
+    expect(parseInventory(JSON.stringify({ at: AT, items }))).toEqual({ at: AT, items });
+    expect(parseInventory(JSON.stringify({ version: 2, location: null, inventory: { at: AT, items } }), true)).toEqual({ at: AT, items });
+    // a bridge without inventory says nothing; one that has not seen it yet says null
+    expect(parseInventory(JSON.stringify({ version: 1, location: null }), true)).toBeUndefined();
+    expect(parseInventory(JSON.stringify({ version: 2, inventory: null }), true)).toBeNull();
+    expect(parseInventory('nope')).toBeUndefined();
+  });
+  it('drops items it cannot trust', () => {
+    expect(toInventory({ at: AT, items: [{ netId: -1, count: 1 }, { netId: 5, count: 0 }, { netId: 5, count: 2.5 }, { netId: 7, count: 2, worth: 'x' }] }))
+      .toEqual({ at: AT, items: [{ netId: 7, glowing: false, count: 2, worth: null }] });
+    expect(toInventory({ items: [] })).toBeNull();
+  });
+  it('reads back what was saved, and nothing from another version', () => {
+    const last = { netId: 528, glowing: false, worth: 45, at: AT };
+    expect(parseSnapshot(JSON.stringify({ version: 1, inventory: { at: AT, items }, last }))).toEqual({ inventory: { at: AT, items }, last });
+    expect(parseSnapshot(JSON.stringify({ version: 2, inventory: { at: AT, items } }))).toEqual({ inventory: null, last: null });
+    expect(parseSnapshot('{')).toEqual({ inventory: null, last: null });
+    expect(parseSnapshot(null)).toEqual({ inventory: null, last: null });
   });
 });

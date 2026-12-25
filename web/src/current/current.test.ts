@@ -151,7 +151,7 @@ describe('catch times converted to every offered zone', () => {
       });
     }
     expect(checks).toBe(timed.length * offsets.length * 1440);
-  });
+  }, 30_000); // every fish × zone × minute: ~5 s, the default timeout is 5 s
 
   it('keep the hour filter right: local hour h = game hour h − offset', () => {
     for (const off of offsets.filter(o => o % 60 === 0)) {

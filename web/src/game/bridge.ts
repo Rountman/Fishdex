@@ -1,8 +1,8 @@
 // Most do hry: messages from bridge/fishdex-bridge.mjs (a local program reading the Fishao client's own log).
 import type { GameCatch } from '../progress/progress';
 
-/** Where the bridge listens; fixed, the bridge only answers on this machine. */
-export const BRIDGE_URL = 'http://127.0.0.1:47613';
+/** Where the bridge listens; fixed, the bridge only answers on this machine (VITE_BRIDGE_URL only for local tests). */
+export const BRIDGE_URL: string = import.meta.env.VITE_BRIDGE_URL || 'http://127.0.0.1:47613';
 
 export type BridgeCatch = {
   seq: number;
@@ -17,6 +17,11 @@ export type BridgeCatch = {
 };
 
 export type BridgeLocation = { locationId: number | null; sublocationId: number | null };
+
+/** One kind of fish in the player's inventory; `worth` = what the game pays per piece today (FB). */
+export type InventoryItem = { netId: number; glowing: boolean; count: number; worth: number | null };
+/** The whole inventory as the bridge last saw it in the game's log; `at` = epoch ms of that log line. */
+export type Inventory = { at: number; items: InventoryItem[] };
 
 const isInt = (v: unknown): v is number => Number.isInteger(v);
 
@@ -46,6 +51,31 @@ export function parseLocation(data: string): BridgeLocation | null {
     return { locationId: isInt(l.locationId) ? l.locationId : null, sublocationId: isInt(l.sublocationId) ? l.sublocationId : null };
   } catch {
     return null;
+  }
+}
+
+/** An inventory as the bridge sends it (an `inventory` event, `hello.inventory`, or what we saved), or null. */
+export function toInventory(v: unknown): Inventory | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as { at?: unknown; items?: unknown };
+  if (typeof o.at !== 'number' || !Number.isFinite(o.at) || !Array.isArray(o.items)) return null;
+  const items: InventoryItem[] = [];
+  for (const it of o.items as Array<Record<string, unknown>>) {
+    if (!it || typeof it !== 'object' || !isInt(it.netId) || it.netId <= 0 || !isInt(it.count) || it.count <= 0) continue;
+    const worth = typeof it.worth === 'number' && Number.isFinite(it.worth) && it.worth >= 0 ? it.worth : null;
+    items.push({ netId: it.netId, glowing: it.glowing === true, count: it.count, worth });
+  }
+  return { at: o.at, items };
+}
+
+/** The `inventory` event's data or the inventory inside `hello`; undefined = the message does not say. */
+export function parseInventory(data: string, inHello = false): Inventory | null | undefined {
+  try {
+    const v = JSON.parse(data) as Record<string, unknown>;
+    if (inHello) return 'inventory' in v ? toInventory(v.inventory) : undefined;
+    return toInventory(v);
+  } catch {
+    return undefined;
   }
 }
 

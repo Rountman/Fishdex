@@ -1,7 +1,8 @@
 // Most do hry: listens to the local bridge while "Propojit s hrou" is on.
 // Only one Fishdex tab listens at a time (Web Locks), so two tabs never write the same catches over each other.
 import { useEffect, useRef, useState } from 'react';
-import { BRIDGE_URL, parseCatch, parseLocation, type BridgeCatch, type BridgeLocation } from './bridge';
+import { BRIDGE_URL, parseCatch, parseInventory, parseLocation, type BridgeCatch, type BridgeLocation } from './bridge';
+import { INVENTORY_KEY, loadSnapshot, parseSnapshot, saveSnapshot, type GameSnapshot } from './inventoryStore';
 
 /** off = switched off; other = another Fishdex tab is connected; down = bridge not running (keeps retrying). */
 export type BridgeStatus = 'off' | 'other' | 'connecting' | 'connected' | 'down';
@@ -15,8 +16,17 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
   // the live state while switched on; switched off, the hook says 'off' whatever was last seen
   const [status, setStatus] = useState<Exclude<BridgeStatus, 'off'>>('connecting');
   const [location, setLocation] = useState<BridgeLocation | null>(null);
+  // the inventory and the last catch outlive the connection (saved), so Trh shows them while the bridge is down
+  const [snap, setSnap] = useState<GameSnapshot>(loadSnapshot);
   const handler = useRef(onCatches);
   useEffect(() => { handler.current = onCatches; });
+
+  // the connected tab saves; the others (and this one, switched off) follow through the storage event
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === INVENTORY_KEY) setSnap(parseSnapshot(e.newValue)); };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -46,9 +56,22 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
       const src = new EventSource(`${BRIDGE_URL}/events`);
       es = src;
       src.onopen = () => setStatus('connected');
+      const keep = (patch: Partial<GameSnapshot>) => setSnap(s => {
+        const next = { ...s, ...patch };
+        saveSnapshot(next);
+        return next;
+      });
       src.addEventListener('hello', e => {
-        const l = parseLocation((e as MessageEvent<string>).data);
+        const data = (e as MessageEvent<string>).data;
+        const l = parseLocation(data);
         if (l) setLocation(l);
+        // an older bridge (no inventory in hello) leaves what we have
+        const inv = parseInventory(data, true);
+        if (inv) keep({ inventory: inv });
+      });
+      src.addEventListener('inventory', e => {
+        const inv = parseInventory((e as MessageEvent<string>).data);
+        if (inv) keep({ inventory: inv });
       });
       src.addEventListener('location', e => {
         const l = parseLocation((e as MessageEvent<string>).data);
@@ -59,6 +82,12 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
         if (!c || c.seq <= lastSeq) return;
         lastSeq = c.seq;
         batch.push(c);
+        setSnap(s => {
+          if (s.last && s.last.at > c.at) return s;
+          const next = { ...s, last: { netId: c.netId, glowing: c.glowing, worth: c.worth, at: c.at } };
+          saveSnapshot(next);
+          return next;
+        });
         clearTimeout(flushTimer);
         flushTimer = window.setTimeout(flush, BATCH_MS);
       });
@@ -101,5 +130,10 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
     };
   }, [enabled]);
 
-  return { status: enabled ? status : 'off' as BridgeStatus, location: enabled ? location : null };
+  return {
+    status: enabled ? status : 'off' as BridgeStatus,
+    location: enabled ? location : null,
+    inventory: enabled ? snap.inventory : null,
+    last: enabled ? snap.last : null,
+  };
 }

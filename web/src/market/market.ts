@@ -36,8 +36,10 @@ export type MarketFilters = {
    * season today ('' = off). A pier, boat, raft or enclosure then includes the open water of its area.
    */
   bait: ProfitBait | '';
+  /** "Jen co mám v inventáři": only fish the game bridge says I hold (ignored while there is no inventory). */
+  inv: boolean;
 };
-export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true, plus: false, now: false, bait: '' };
+export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true, plus: false, now: false, bait: '', inv: false };
 
 const validPlace = (v: string | null, areas: readonly Area[]) =>
   v && areas.some(a => a.id === v || a.spots.some(s => `${a.id}:${s}` === v)) ? v : '';
@@ -47,6 +49,7 @@ export const parseMarket = (p: URLSearchParams, areas: readonly Area[] = AREAS):
   plus: p.get('mplus') === '1',
   now: p.get('mnow') === '1',
   bait: (PROFIT_BAITS as readonly string[]).includes(p.get('mbait') ?? '') ? p.get('mbait') as ProfitBait : '',
+  inv: p.get('minv') === '1',
 });
 
 export const serializeMarket = (f: MarketFilters) => ({
@@ -56,6 +59,7 @@ export const serializeMarket = (f: MarketFilters) => ({
   mplus: f.plus ? '1' : null,
   mnow: f.now ? '1' : null,
   mbait: f.bait || null,
+  minv: f.inv ? '1' : null,
 });
 
 export type Row = { fish: Fish; today: Today | null };
@@ -69,9 +73,13 @@ export const inPlus = (r: Row, tradePct: number) => {
   return !!r.today && !!tp && r.today.price >= tp.price;
 };
 
-/** The market's own filters: "Jen co můžu chytit", "Jen co teď bere" (at `at`) and "Jen v plusu" (only while the trading price is on). */
-const keep = (r: Row, f: MarketFilters, progress: Progress, tradePct: number | null, at: number) =>
-  (!f.catchable || canCatch(r.fish, progress)) && (!f.now || bitesNow(r.fish, at)) && (!f.plus || tradePct === null || inPlus(r, tradePct));
+/**
+ * The market's own filters: "Jen co můžu chytit", "Jen co teď bere" (at `at`), "Jen v plusu" (only while the trading
+ * price is on) and "Jen co mám v inventáři" (only with an inventory from the game, `held` = fish ids).
+ */
+const keep = (r: Row, f: MarketFilters, progress: Progress, tradePct: number | null, at: number, held: ReadonlySet<string> | null) =>
+  (!f.catchable || canCatch(r.fish, progress)) && (!f.now || bitesNow(r.fish, at)) && (!f.plus || tradePct === null || inPlus(r, tradePct))
+  && (!f.inv || !held || held.has(r.fish.id));
 
 /** With a tile's bait: the ids of the fish that tile counts (in season on the UTC day of `at`), otherwise null. */
 const tileIds = (fish: readonly Fish[], f: MarketFilters, progress: Progress, at: number, areas: readonly Area[]) =>
@@ -79,7 +87,7 @@ const tileIds = (fish: readonly Fish[], f: MarketFilters, progress: Progress, at
 
 export function marketRows(
   fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, lang: Lang, index: SearchIndex,
-  tradePct: number | null, at: number, areas: readonly Area[] = AREAS,
+  tradePct: number | null, at: number, held: ReadonlySet<string> | null = null, areas: readonly Area[] = AREAS,
 ): Row[] {
   const ids = tileIds(fish, f, progress, at, areas);
   // with a tile's bait the tile decides the water (open water + its spot), the search still applies
@@ -88,14 +96,14 @@ export function marketRows(
   // the Ryby order (stars, "× rarer", name), whatever the price
   return sortFish(base, 'rarity', lang)
     .map(x => ({ fish: x, today: todayOf(x, data) }))
-    .filter(r => keep(r, f, progress, tradePct, at));
+    .filter(r => keep(r, f, progress, tradePct, at, held));
 }
 
 /** Counts for the location index: fish per area / spot under the search and the market's own filters. */
 export function marketFacets(fish: readonly Fish[], data: MarketData | null, f: MarketFilters, progress: Progress, index: SearchIndex,
-  tradePct: number | null, at: number, areas: readonly Area[] = AREAS,
+  tradePct: number | null, at: number, held: ReadonlySet<string> | null = null, areas: readonly Area[] = AREAS,
 ): Facets {
-  const pool = fish.filter(x => keep({ fish: x, today: todayOf(x, data) }, f, progress, tradePct, at));
+  const pool = fish.filter(x => keep({ fish: x, today: todayOf(x, data) }, f, progress, tradePct, at, held));
   const out = facets(pool, asFilters(f), progress, index);
   if (!f.bait) return out;
   // with a tile's bait every location counts like its tile would

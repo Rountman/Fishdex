@@ -24,6 +24,8 @@ export type Prefs = {
   trade: { on: boolean; pct: number };
   /** Trh: "Kam dnes na ryby" unfolded; folded by default, the cards matter more. */
   bestOpen: boolean;
+  /** Trh: "Můj inventář" (from the game bridge) unfolded; folded by default like "Kam dnes na ryby". */
+  invOpen: boolean;
   /** Ryby: "Za domem" and "Odemčeno: mám / nemám" stay picked across areas and visits ('' = all). */
   have: { bred: Bred; unlocked: Bred };
   /** Most do hry: listen to the local bridge and check catches from the game (off by default). */
@@ -41,6 +43,7 @@ const defaults = (): Prefs => ({
   hintAckAt: 0,
   trade: { on: true, pct: TRADE_DEFAULT },
   bestOpen: false,
+  invOpen: false,
   have: { bred: '', unlocked: '' },
   game: false,
 });
@@ -59,6 +62,7 @@ export function loadPrefs(): Prefs {
       hintAckAt: typeof v.hintAckAt === 'number' && v.hintAckAt >= 0 ? v.hintAckAt : 0,
       trade: { on: v.trade?.on !== false, pct: isTradePct(v.trade?.pct) ? v.trade.pct : TRADE_DEFAULT },
       bestOpen: v.bestOpen === true,
+      invOpen: v.invOpen === true,
       have: { bred: bredOf(v.have?.bred), unlocked: bredOf(v.have?.unlocked) },
       game: v.game === true,
     };
