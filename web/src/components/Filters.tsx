@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { SIZE_BOUNDS } from '../data';
-import { isUnlockArea, isZonedArea, ZONES, type Area } from '../data/types';
+import { isUnlockArea, isZonedArea, type Area } from '../data/types';
 import { baitLabel, spotLabel } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { cap } from '../i18n/strings';
 import { useModal } from '../hooks/useModal';
 import { activeFilterCount, EMPTY_FILTERS, locationPatch, SIZE_LIMIT, splitSpot, zoneFilterCount, type Facets, type Filters as F, type Sort, type Status } from '../state/filters';
 import { BaitPicker } from './BaitPicker';
-import { ZoneModeChips } from './ZoneModeChips';
+import { ZoneOnlyChips } from './ZoneOnlyChips';
 import { FilterIcon, SearchIcon } from './icons';
 import { Stars } from './Stars';
 import styles from './Filters.module.css';
@@ -60,8 +60,7 @@ function AreaRow({ filters: f, facets, areas, onChange }: RowProps & Pick<Props,
     <div className={styles.row}>
       <label className={styles.label} htmlFor={id}>{t.area}</label>
       {/* areas and, right under each, its spots as full entries */}
-      {/* several zones: the select shows the area, the picked zones are listed under it */}
-      <select id={id} className={styles.select} value={f.spot || (f.zones.size === 1 ? `${f.area}:Zone ${[...f.zones][0]}` : f.area)}
+      <select id={id} className={styles.select} value={f.spot || (f.zone ? `${f.area}:Zone ${f.zone}` : f.area)}
         aria-describedby={f.spot ? `${id}-note` : undefined} onChange={e => onChange(locationPatch(e.target.value, f))}>
         <option value="">{t.allAreas} ({facets.all.total})</option>
         {(['area', 'tournament', 'backyard'] as const).map(kind => (
@@ -76,8 +75,8 @@ function AreaRow({ filters: f, facets, areas, onChange }: RowProps & Pick<Props,
           </optgroup>
         ))}
       </select>
-      {isZonedArea(f.area) && f.zones.size > 0 && (
-        <ZoneModeChips zones={f.zones} mode={f.zoneMode} counts={facets.zoneModes} onMode={zoneMode => onChange({ zoneMode })} />
+      {isZonedArea(f.area) && f.zone && (
+        <ZoneOnlyChips zone={f.zone} only={f.zoneOnly} counts={facets.zone} onOnly={zoneOnly => onChange({ zoneOnly })} />
       )}
       {f.spot && (
         <p className={styles.spotNote} id={`${id}-note`}>
@@ -200,7 +199,7 @@ function ActiveChips({ filters: f, areas, onChange, breeders }: Pick<Props, 'fil
   const area = areas.find(a => a.id === f.area);
   if (f.area) {
     const name = area?.name ?? f.area;
-    chips.push({ key: 'area', label: name, text: name, clear: { area: '', spot: '', zones: new Set(), breeder: null } });
+    chips.push({ key: 'area', label: name, text: name, clear: { area: '', spot: '', zone: null, breeder: null } });
   }
   if (f.spot) {
     const { area, spot } = splitSpot(f.spot);
@@ -208,13 +207,10 @@ function ActiveChips({ filters: f, areas, onChange, breeders }: Pick<Props, 'fil
     const l = f.area === area ? spotLabel(spot, lang).text : `${areas.find(a => a.id === area)?.name ?? area} › ${spotLabel(spot, lang).text}`;
     chips.push({ key: 'spot', label: l, text: l, clear: { spot: '' } });
   }
-  if (isZonedArea(f.area) && f.zones.size) {
-    const l = t.zonesPicked(ZONES.filter(z => f.zones.has(z)));
-    chips.push({ key: 'zones', label: l, text: l, clear: { zones: new Set() } });
-    if (f.zoneMode !== 'any') {
-      const m = (f.zones.size > 1 ? t.zoneMode : t.zoneModeOne)[f.zoneMode];
-      chips.push({ key: 'zoneMode', label: m, text: m, clear: { zoneMode: 'any' } });
-    }
+  if (isZonedArea(f.area) && f.zone) {
+    const l = t.zoneName(f.zone);
+    chips.push({ key: 'zone', label: l, text: l, clear: { zone: null } });
+    if (f.zoneOnly) chips.push({ key: 'zoneOnly', label: t.zoneOnly, text: t.zoneOnly, clear: { zoneOnly: false } });
   }
   for (const r of [...f.rarity].sort()) {
     chips.push({ key: `r${r}`, label: <Stars r={r} decorative />, text: t.rarityAria(r), clear: { rarity: new Set([...f.rarity].filter(x => x !== r)) } });

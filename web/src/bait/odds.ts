@@ -25,7 +25,7 @@ export type FishOdds = {
 };
 export type BestBait = { baits: Bait[]; chance: number; area: string; spots: Spot[] | null };
 /** The part of the journal filters that says where I am. */
-export type Place = { area: string; spot: string; zones: ReadonlySet<Zone> };
+export type Place = { area: string; spot: string; zone: Zone | null };
 
 const DAY_MS = 86_400_000;
 const same = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(a, b);
@@ -92,7 +92,7 @@ export function rowZones(p: Pick<PlaceOdds, 'area' | 'spots'>): Zone[] | null {
 /** The best chance in the picked place (nothing picked, or the fish is not there = anywhere); a tie keeps every bait. */
 export function bestBait(odds: FishOdds, at?: Place): BestBait {
   const here = at?.area ? odds.places.filter(p => p.area === at.area
-    && (!at.zones.size || !!rowZones(p)?.some(z => at.zones.has(z)))
+    && (!at.zone || !!rowZones(p)?.includes(at.zone))
     && (!at.spot || !!p.spots?.some(s => at.spot === `${at.area}:${s}`))) : [];
   const top = (here.length ? here : odds.places)[0];
   const { chance } = top.odds[0];

@@ -7,7 +7,7 @@ import { baitOdds, bestBait, oddsDay, rowZones } from './odds';
 
 const DEC = Date.UTC(2026, 11, 25, 12);
 const odds = baitOdds(FISH, AREAS, DEC);
-const at = (area = '', spot = '', zones: Zone[] = []) => ({ area, spot, zones: new Set(zones) });
+const at = (area = '', spot = '', zone: Zone | null = null) => ({ area, spot, zone });
 
 const area = (id: string, over: Partial<Area> = {}): Area => ({ id, name: id, kind: 'area', spots: [], count: 0, open: true, ...over });
 const fish = (id: string, over: Partial<Fish> = {}): Fish =>
@@ -74,7 +74,7 @@ describe('bestBait', () => {
     const f = FISH.find(x => x.areas.includes('palm-island') && odds.get(x.id)!.places.filter(p => p.area === 'palm-island').length > 1)!;
     for (const row of odds.get(f.id)!.places.filter(p => p.area === 'palm-island')) {
       const z = rowZones(row)!;
-      expect(bestBait(odds.get(f.id)!, at('palm-island', '', [z[0]])).spots).toEqual(row.spots);
+      expect(bestBait(odds.get(f.id)!, at('palm-island', '', z[0])).spots).toEqual(row.spots);
     }
     const pier = FISH.find(x => x.spots['pinheira-beach']?.includes('Pier'))!;
     expect(bestBait(odds.get(pier.id)!, at('pinheira-beach', 'pinheira-beach:Pier')).spots).toEqual(['Pier']);

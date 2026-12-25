@@ -282,12 +282,12 @@ export default function App() {
   const sum = totals(p.progress, FISH_IDS);
   useEffect(() => { sumRef.current = sum; });
   const visible = useMemo(() => sortFish(applyFilters(fish, filters, p.progress, INDEX, breederFish), sort, lang), [fish, filters, p.progress, sort, lang, breederFish]);
-  // best bait on the cards: in the picked area / spot / zones, otherwise wherever the chance is highest
+  // best bait on the cards: in the picked area / spot / zone, otherwise wherever the chance is highest
   const odds = useMemo(() => baitOdds(FISH, AREAS, openedAt), [openedAt]);
   const best = useMemo(
-    () => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: filters.area, spot: filters.spot, zones: filters.zones })])),
-    [odds, filters.area, filters.spot, filters.zones]);
-  const bestInYard = useMemo(() => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: 'backyard', spot: '', zones: new Set() })])), [odds]);
+    () => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: filters.area, spot: filters.spot, zone: filters.zone })])),
+    [odds, filters.area, filters.spot, filters.zone]);
+  const bestInYard = useMemo(() => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: 'backyard', spot: '', zone: null })])), [odds]);
   // counts next to filter options follow the other active filters
   const facets = useMemo(() => countFacets(fish, filters, p.progress, INDEX, breederFish), [fish, filters, p.progress, breederFish]);
   // the overview is the whole journal, no filters
@@ -316,15 +316,13 @@ export default function App() {
     showToast(t.exported(file));
   };
 
-  /** '' = all, an area id, or '<area>:<Spot>' (sets the area too). `toggle`: a zone of the picked area is added / taken away. */
+  /** '' = all, an area id, or '<area>:<Spot>' (sets the area too). `toggle`: the picked zone again = back to its whole area. */
   const selectArea = (value: string, toggle = false) => {
     setFilters(f => ({ ...f, ...locationPatch(value, f, toggle) }));
     setView('grid');
     if (view !== 'grid') window.scrollTo({ top: 0 });
   };
   const toggleArea = (value: string) => selectArea(value, true);
-  const zoneKeys = useMemo(
-    () => new Set(isZonedArea(filters.area) ? [...filters.zones].map(z => `${filters.area}:Zone ${z}`) : []), [filters.area, filters.zones]);
 
   const switchTab = (next: Tab) => {
     // the tab itself leads back to the list of players
@@ -428,7 +426,7 @@ export default function App() {
           )}
           {/* phone: the index would land under all 615 cards; the overview (tally) carries it there */}
           {tab === 'fish' && view === 'grid' && !mobile && (
-            <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.spot} zones={zoneKeys} onSelect={toggleArea} />
+            <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.zone ? `${filters.area}:Zone ${filters.zone}` : filters.spot} onSelect={toggleArea} />
           )}
           {tab === 'guides' && !mobile && (
             <GuidesIndex totals={gTotals} selected={gFilters.sec} onSelect={sec => changeGFilters({ sec })} />
@@ -518,8 +516,8 @@ export default function App() {
                 )}
                 {isZonedArea(filters.area) && (
                   <ZoneMap
-                    key={filters.area} area={filters.area} facets={facets} zones={filters.zones} mode={filters.zoneMode}
-                    onToggle={toggleArea} onAll={() => selectArea(filters.area)} onMode={zoneMode => changeFilters({ zoneMode })}
+                    key={filters.area} area={filters.area} facets={facets} zone={filters.zone} only={filters.zoneOnly}
+                    onToggle={toggleArea} onAll={() => selectArea(filters.area)} onOnly={zoneOnly => changeFilters({ zoneOnly })}
                   />
                 )}
                 <FishGrid

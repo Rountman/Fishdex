@@ -8,12 +8,6 @@ import { matches, type SearchIndex } from './search';
 export type Status = 'all' | 'uncaught' | 'caught' | 'noglow';
 export type Bred = '' | 'yes' | 'no';
 export type View = 'grid' | 'progress';
-/**
- * How picked zones of Palm Island / Moray turnaj combine: `any` = fish biting in at least one of them,
- * `all` = in every one of them (the overlap), `only` = in none outside them ("Jen tady").
- */
-export type ZoneMode = 'any' | 'all' | 'only';
-export const ZONE_MODES: readonly ZoneMode[] = ['any', 'all', 'only'];
 /** List order, not a filter: "Zrušit vše" keeps it. `rarity` = 1★ → 5★, rarer (×n) later within a star count, then by name. */
 export type Sort = 'rarity' | 'name';
 
@@ -39,8 +33,8 @@ export type Filters = {
   q: string;
   area: string;                 // '' = all areas
   spot: string;                 // '' = any, else '<area>:<Spot>' (a spot belongs to one area); never a zone
-  zones: ReadonlySet<Zone>;     // zoned area only (Palm Island, Moray turnaj): empty = the whole area
-  zoneMode: ZoneMode;           // how the picked zones combine
+  zone: Zone | null;            // zoned area only (Palm Island, Moray turnaj), one at a time: null = the whole area
+  zoneOnly: boolean;            // "Jen odsud": only fish that bite in no other zone
   rarity: ReadonlySet<number>;  // empty = any
   bait: ReadonlySet<Bait>;      // empty = any; otherwise fish takes at least one
   status: Status;
@@ -54,7 +48,7 @@ export type Filters = {
 };
 
 export const EMPTY_FILTERS: Filters = {
-  q: '', area: '', spot: '', zones: new Set(), zoneMode: 'any', rarity: new Set(), bait: new Set(), status: 'all', bred: '', unlocked: '', breeder: null, hour: null, month: null, sizeMin: null, sizeMax: null,
+  q: '', area: '', spot: '', zone: null, zoneOnly: false, rarity: new Set(), bait: new Set(), status: 'all', bred: '', unlocked: '', breeder: null, hour: null, month: null, sizeMin: null, sizeMax: null,
 };
 
 const STATUSES: Status[] = ['all', 'uncaught', 'caught', 'noglow'];
@@ -76,14 +70,15 @@ export function parseFilters(params: URLSearchParams, areaIds: ReadonlySet<strin
   // a zone used to be a spot ('palm-island:Zone B', "Jen odsud" = only=1): old links still work
   const oldZone = spot && isZonedArea(spot.area) ? zoneOf(spot.spot) : null;
   const zoned = oldZone ? spot!.area : areaIds.has(area) && isZonedArea(area) ? area : '';
-  const zones = new Set<Zone>(oldZone ? [oldZone] : zoned ? (params.get('zone') ?? '').split(',').filter(isZone) : []);
-  const zmode = params.get('zmode');
+  // links from when several zones could be picked ('zone=B,C') open the whole area
+  const newZone = params.get('zone') ?? '';
+  const zone = oldZone ?? (zoned && isZone(newZone) ? newZone : null);
   return {
     q: params.get('q') ?? '',
     area: zoned || (areaIds.has(area) ? area : ''),
     spot: spot && !oldZone ? `${spot.area}:${spot.spot}` : '',
-    zones,
-    zoneMode: !zones.size ? 'any' : oldZone ? (params.get('only') === '1' ? 'only' : 'any') : zmode === 'all' || zmode === 'only' ? zmode : 'any',
+    zone,
+    zoneOnly: !!zone && (oldZone ? params.get('only') === '1' : params.get('zmode') === 'only'),
     rarity: new Set((params.get('rarity') ?? '').split(',').map(r => int(r, 1, 5)).filter((r): r is number => r !== null)),
     bait: new Set((params.get('bait') ?? '').split(',').filter((b): b is Bait => b in BAITS)),
     status: STATUSES.includes(status) ? status : 'all',
@@ -103,8 +98,8 @@ export function serializeFilters(f: Filters): Record<string, string | null> {
     q: f.q.trim() || null,
     area: f.area || null,
     spot: f.spot || null,
-    zone: isZonedArea(f.area) && f.zones.size ? ZONES.filter(z => f.zones.has(z)).join(',') : null,
-    zmode: isZonedArea(f.area) && f.zones.size && f.zoneMode !== 'any' ? f.zoneMode : null,
+    zone: isZonedArea(f.area) ? f.zone : null,
+    zmode: isZonedArea(f.area) && f.zone && f.zoneOnly ? 'only' : null,
     only: null,                 // old "Jen odsud" key, read by parseFilters only
     rarity: f.rarity.size ? [...f.rarity].sort().join(',') : null,
     bait: f.bait.size ? [...f.bait].join(',') : null,
@@ -138,20 +133,17 @@ export const zoneOf = (spot: string): Zone | null => {
 };
 
 /**
- * Picking an area (or "all") clears the spot and zones; picking '<area>:<Spot>' sets both, '<area>:Zone B' that one zone.
- * With `toggle` (zone map, index) a zone of the area already picked is added to / taken from the picked ones instead.
+ * Picking an area (or "all") clears the spot and zone; picking '<area>:<Spot>' sets both, '<area>:Zone B' switches to that zone.
+ * With `toggle` (zone map, index) picking the zone already picked goes back to the whole area.
  * "Za domem" and "Odemčeno: mám / nemám" stay as they are: they are remembered, and apply only where they belong.
  */
-export function locationPatch(value: string, current?: Pick<Filters, 'area' | 'zones' | 'zoneMode'>, toggle = false): Partial<Filters> {
-  if (!value.includes(':')) return { area: value, spot: '', zones: new Set(), breeder: null };
+export function locationPatch(value: string, current?: Pick<Filters, 'area' | 'zone'>, toggle = false): Partial<Filters> {
+  if (!value.includes(':')) return { area: value, spot: '', zone: null, breeder: null };
   const { area, spot } = splitSpot(value);
   const zone = isZonedArea(area) ? zoneOf(spot) : null;
-  if (!zone) return { area, spot: value, zones: new Set(), breeder: null };
-  if (!toggle || !current || current.area !== area) return { area, spot: '', zones: new Set([zone]), breeder: null };
-  const zones = new Set(current.zones);
-  if (zones.has(zone)) zones.delete(zone); else zones.add(zone);
-  // "ve všech" needs two zones; with fewer it would equal "v kterékoli"
-  return { area, spot: '', zones, ...(zones.size < 2 && current.zoneMode === 'all' ? { zoneMode: 'any' as const } : {}) };
+  if (!zone) return { area, spot: value, zone: null, breeder: null };
+  const off = toggle && current?.area === area && current.zone === zone;
+  return { area, spot: '', zone: off ? null : zone, breeder: null };
 }
 
 /** Areas without open water (Palm Island, Club): picking one shows every fish of all its spots. */
@@ -167,12 +159,10 @@ export const inArea = (x: Fish, area: string) =>
 /** Fish zones in its zoned area (all eight when the source lists none). */
 const zonesOf = (x: Fish): readonly Zone[] => x.zones ?? ZONES;
 
-/** Does the fish fit the picked zones (non-empty) in this mode? Other areas don't matter. */
-export function zoneMatches(x: Fish, zones: ReadonlySet<Zone>, mode: ZoneMode): boolean {
+/** Does the fish bite in the zone (`only`: and in no other zone)? Other areas don't matter. */
+function zoneMatches(x: Fish, zone: Zone, only: boolean): boolean {
   const own = zonesOf(x);
-  if (mode === 'all') return [...zones].every(z => own.includes(z));
-  if (mode === 'only') return own.every(z => zones.has(z));
-  return own.some(z => zones.has(z));
+  return own.includes(zone) && (!only || own.length === 1);
 }
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
@@ -217,7 +207,7 @@ function predicate(f: Filters, progress: Progress, index: SearchIndex, skip?: Fa
     const s = progress.fish[x.id] ?? NONE;
     if (skip !== 'location') {
       if (spot ? !x.spots[spot.area]?.includes(spot.spot) : f.area && !inArea(x, f.area)) return false;
-      if (!spot && isZonedArea(f.area) && f.zones.size && !zoneMatches(x, f.zones, f.zoneMode)) return false;
+      if (!spot && isZonedArea(f.area) && f.zone && !zoneMatches(x, f.zone, f.zoneOnly)) return false;
       if (f.area === 'backyard' && f.bred === 'yes' && !s.bred) return false;
       if (f.area === 'backyard' && f.bred === 'no' && s.bred) return false;
       // "mám" = can catch it here (locked and unlocked, or not locked at all: most Palm Island fish), "nemám" = still locked
@@ -260,8 +250,8 @@ export type Facets = {
   areas: Map<string, Tally>;
   /** Keyed '<area>:<Spot>'. */
   spots: Map<string, Tally>;
-  /** Fish of the picked zones per zone mode (0 each without picked zones). */
-  zoneModes: Record<ZoneMode, number>;
+  /** Fish of the picked zone: all of them / those of no other zone (0 each without a picked zone). */
+  zone: { all: number; only: number };
   rarity: Map<number, number>;
   bait: Map<Bait, number>;
   status: Record<Status, number>;
@@ -272,7 +262,7 @@ export type Facets = {
  * give together with all the *other* active filters (its own group ignored).
  */
 export function facets(fish: readonly Fish[], f: Filters, progress: Progress, index: SearchIndex, breederFish: BreederFish = null): Facets {
-  const out: Facets = { all: tally(), areas: new Map(), spots: new Map(), zoneModes: { any: 0, all: 0, only: 0 }, rarity: new Map(), bait: new Map(), status: { all: 0, uncaught: 0, caught: 0, noglow: 0 } };
+  const out: Facets = { all: tally(), areas: new Map(), spots: new Map(), zone: { all: 0, only: 0 }, rarity: new Map(), bait: new Map(), status: { all: 0, uncaught: 0, caught: 0, noglow: 0 } };
   const count = (t: Tally, s: FishProgress, locked: boolean) => {
     t.total++;
     if (s.caught) t.caught++;
@@ -285,7 +275,7 @@ export function facets(fish: readonly Fish[], f: Filters, progress: Progress, in
     if (!t) map.set(key, (t = tally()));
     count(t, s, locked);
   };
-  const zoned = !f.spot && isZonedArea(f.area) && f.zones.size ? f.area : null;
+  const zone = !f.spot && isZonedArea(f.area) ? f.zone : null;
   const loc = predicate(f, progress, index, 'location'), rar = predicate(f, progress, index, 'rarity', breederFish);
   const bai = predicate(f, progress, index, 'bait', breederFish), sta = predicate(f, progress, index, 'status', breederFish);
   for (const x of fish) {
@@ -294,7 +284,10 @@ export function facets(fish: readonly Fish[], f: Filters, progress: Progress, in
       count(out.all, s, x.areas.some(a => locksIn(x, a)));
       for (const a of x.areas) if (inArea(x, a)) add(out.areas, a, s, locksIn(x, a));
       for (const [a, list] of Object.entries(x.spots)) for (const sp of list) add(out.spots, `${a}:${sp}`, s, locksIn(x, a));
-      if (zoned && x.areas.includes(zoned)) for (const m of ZONE_MODES) if (zoneMatches(x, f.zones, m)) out.zoneModes[m]++;
+      if (zone && x.areas.includes(f.area)) {
+        if (zoneMatches(x, zone, false)) out.zone.all++;
+        if (zoneMatches(x, zone, true)) out.zone.only++;
+      }
     }
     if (rar(x)) out.rarity.set(x.rarity, (out.rarity.get(x.rarity) ?? 0) + 1);
     if (bai(x)) for (const b of x.bait) out.bait.set(b, (out.bait.get(b) ?? 0) + 1);
@@ -309,6 +302,6 @@ export const activeFilterCount = (f: Filters) =>
   (f.area === 'backyard' && f.bred ? 1 : 0) + (f.area === 'backyard' && f.breeder !== null ? 1 : 0) + (isUnlockArea(f.area) && f.unlocked ? 1 : 0) + (f.hour !== null ? 1 : 0) + (f.month !== null ? 1 : 0) +
   (f.sizeMin !== null || f.sizeMax !== null ? 1 : 0);
 
-/** Picked zones count as one filter, a mode other than "any" as another. */
-export const zoneFilterCount = (f: Pick<Filters, 'area' | 'zones' | 'zoneMode'>) =>
-  isZonedArea(f.area) && f.zones.size ? 1 + (f.zoneMode !== 'any' ? 1 : 0) : 0;
+/** The picked zone counts as one filter, "Jen odsud" as another. */
+export const zoneFilterCount = (f: Pick<Filters, 'area' | 'zone' | 'zoneOnly'>) =>
+  isZonedArea(f.area) && f.zone ? 1 + (f.zoneOnly ? 1 : 0) : 0;

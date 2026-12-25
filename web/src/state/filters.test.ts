@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, FISH } from '../data';
-import { ZONED_AREAS, type Zone } from '../data/types';
+import { ZONED_AREAS } from '../data/types';
 import { emptyProgress, type Progress } from '../progress/schema';
 import { activeFilterCount, applyFilters, bitesAtHour, facets, locationPatch, EMPTY_FILTERS, inSeasonMonth, parseFilters, parseSort, serializeFilters, serializeSort, sortFish, type Filters } from './filters';
 import { buildIndex, fold, matches, nearlyEqual } from './search';
@@ -209,35 +209,29 @@ describe('applyFilters', () => {
   });
 
   it.each([
-    ['palm-island', 'E', 38, 38, 6],       // the other 32 bite in other zones too
-    ['palm-island', 'H', 33, 33, 6],
-    ['palm-island', 'BC', 43, 33, 6],      // any of B, C / in both / nowhere else
-    ['palm-island', 'EH', 47, 24, 13],
-    ['moray-tournament', 'D', 7, 7, 1],    // only the zebra moray
-  ] as const)('zones %s %s: any %i, all %i, only here %i', (area, zs, any, all, only) => {
-    const zones = new Set([...zs] as Zone[]);
-    for (const [zoneMode, n] of [['any', any], ['all', all], ['only', only]] as const) {
-      expect(run({ area, zones, zoneMode })).toHaveLength(n);
-    }
-    expect(facets(FISH, { ...EMPTY_FILTERS, area, zones }, emptyProgress(), index).zoneModes).toEqual({ any, all, only });
+    ['palm-island', 'E', 38, 6],       // the other 32 bite in other zones too
+    ['palm-island', 'H', 33, 6],
+    ['moray-tournament', 'D', 7, 1],   // only the zebra moray
+  ] as const)('zone %s %s: %i fish, only here %i', (area, zone, all, only) => {
+    expect(run({ area, zone })).toHaveLength(all);
+    expect(run({ area, zone, zoneOnly: true })).toHaveLength(only);
+    expect(facets(FISH, { ...EMPTY_FILTERS, area, zone }, emptyProgress(), index).zone).toEqual({ all, only });
   });
 
-  it('a single picked zone shows the same fish as its spot used to', () => {
-    expect(ids(run({ area: 'palm-island', zones: new Set(['E']) }))).toEqual(ids(run({ spot: 'palm-island:Zone E' })));
+  it('a picked zone shows the same fish as its spot used to', () => {
+    expect(ids(run({ area: 'palm-island', zone: 'E' }))).toEqual(ids(run({ spot: 'palm-island:Zone E' })));
   });
 
-  it('zones only narrow a zoned area', () => {
-    expect(run({ area: 'laketown', zones: new Set(['A']) })).toHaveLength(run({ area: 'laketown' }).length);
+  it('a zone only narrows a zoned area', () => {
+    expect(run({ area: 'laketown', zone: 'A' })).toHaveLength(run({ area: 'laketown' }).length);
   });
 
-  it('map and index toggle zones of the picked area; the select and other areas pick one', () => {
-    const cur = { area: 'palm-island', zones: new Set<Zone>(['B']), zoneMode: 'all' as const };
-    expect([...locationPatch('palm-island:Zone C', cur, true).zones!]).toEqual(['B', 'C']);
-    const off = locationPatch('palm-island:Zone B', cur, true);
-    expect([...off.zones!]).toEqual([]);
-    expect(off.zoneMode).toBe('any');                      // "ve všech" needs two zones
-    expect([...locationPatch('palm-island:Zone C', cur).zones!]).toEqual(['C']);
-    expect([...locationPatch('moray-tournament:Zone C', cur, true).zones!]).toEqual(['C']);
+  it('picking another zone switches to it; the picked one again (map, index) is the whole area', () => {
+    const cur = { area: 'palm-island', zone: 'B' as const };
+    expect(locationPatch('palm-island:Zone C', cur, true).zone).toBe('C');
+    expect(locationPatch('palm-island:Zone B', cur, true)).toMatchObject({ area: 'palm-island', zone: null });
+    expect(locationPatch('palm-island:Zone B', cur).zone).toBe('B');
+    expect(locationPatch('moray-tournament:Zone B', cur, true)).toMatchObject({ area: 'moray-tournament', zone: 'B' });
     expect(locationPatch('palm-island:Zone C', cur).spot).toBe('');
     expect(locationPatch('cool-mountain:Raft', cur, true)).toMatchObject({ area: 'cool-mountain', spot: 'cool-mountain:Raft' });
   });
@@ -310,11 +304,11 @@ describe('applyFilters', () => {
     expect(facets(FISH, { ...EMPTY_FILTERS, sizeMin: 108 }, emptyProgress(), index).all.total).toBe(run({ sizeMin: 108 }).length);
   });
 
-  it('picking a spot sets its area, picking an area clears the spot and zones', () => {
-    expect(locationPatch('cool-mountain:Raft')).toEqual({ area: 'cool-mountain', spot: 'cool-mountain:Raft', zones: new Set(), breeder: null });
-    expect(locationPatch('club')).toEqual({ area: 'club', spot: '', zones: new Set(), breeder: null });
-    expect(locationPatch('')).toEqual({ area: '', spot: '', zones: new Set(), breeder: null });
-    expect(locationPatch('palm-island:Zone B')).toEqual({ area: 'palm-island', spot: '', zones: new Set(['B']), breeder: null });
+  it('picking a spot sets its area, picking an area clears the spot and zone', () => {
+    expect(locationPatch('cool-mountain:Raft')).toEqual({ area: 'cool-mountain', spot: 'cool-mountain:Raft', zone: null, breeder: null });
+    expect(locationPatch('club')).toEqual({ area: 'club', spot: '', zone: null, breeder: null });
+    expect(locationPatch('')).toEqual({ area: '', spot: '', zone: null, breeder: null });
+    expect(locationPatch('palm-island:Zone B')).toEqual({ area: 'palm-island', spot: '', zone: 'B', breeder: null });
   });
 
   it('combines with search', () => {
@@ -344,7 +338,7 @@ describe('breeder filter (Chovatelé)', () => {
 describe('URL round trip', () => {
   it('serializes and parses back', () => {
     const f: Filters = {
-      q: 'stika', area: 'backyard', spot: '', zones: new Set(), zoneMode: 'any', rarity: new Set([5, 4]), bait: new Set(['Fish', 'Insects']),
+      q: 'stika', area: 'backyard', spot: '', zone: null, zoneOnly: false, rarity: new Set([5, 4]), bait: new Set(['Fish', 'Insects']),
       status: 'uncaught', bred: 'no', unlocked: '', breeder: 7, hour: 22, month: 12, sizeMin: 10, sizeMax: 50,
     };
     const params = new URLSearchParams(Object.entries(serializeFilters(f)).filter(([, v]) => v) as [string, string][]);
@@ -356,22 +350,26 @@ describe('URL round trip', () => {
     expect(activeFilterCount(f)).toBe(11);
   });
 
-  it('zones and their mode round trip; dropped outside a zoned area', () => {
-    const f = parseFilters(new URLSearchParams('area=palm-island&zone=C,B,X&zmode=all'), areaIds);
-    expect(f).toMatchObject({ area: 'palm-island', spot: '', zoneMode: 'all' });
-    expect([...f.zones].sort()).toEqual(['B', 'C']);
-    expect(serializeFilters(f)).toMatchObject({ zone: 'B,C', zmode: 'all' });
+  it('the zone and "Jen odsud" round trip; dropped outside a zoned area', () => {
+    const f = parseFilters(new URLSearchParams('area=palm-island&zone=C&zmode=only'), areaIds);
+    expect(f).toMatchObject({ area: 'palm-island', spot: '', zone: 'C', zoneOnly: true });
+    expect(serializeFilters(f)).toMatchObject({ zone: 'C', zmode: 'only' });
     expect(activeFilterCount(f)).toBe(3);
-    expect(parseFilters(new URLSearchParams('area=laketown&zone=B'), areaIds).zones.size).toBe(0);
-    expect(parseFilters(new URLSearchParams('area=palm-island&zmode=only'), areaIds).zoneMode).toBe('any');
-    expect(serializeFilters({ ...EMPTY_FILTERS, area: 'palm-island', zoneMode: 'only' }).zmode).toBeNull();
+    expect(parseFilters(new URLSearchParams('area=laketown&zone=B'), areaIds).zone).toBeNull();
+    expect(parseFilters(new URLSearchParams('area=palm-island&zmode=only'), areaIds).zoneOnly).toBe(false);
+    expect(serializeFilters({ ...EMPTY_FILTERS, area: 'palm-island', zoneOnly: true }).zmode).toBeNull();
   });
 
   it('old zone links (a zone as the spot, "Jen odsud" = only=1) still work', () => {
     const f = parseFilters(new URLSearchParams('area=palm-island&spot=palm-island:Zone E&only=1'), areaIds);
-    expect(f).toMatchObject({ area: 'palm-island', spot: '', zoneMode: 'only' });
-    expect([...f.zones]).toEqual(['E']);
-    expect(parseFilters(new URLSearchParams('spot=moray-tournament:Zone D'), areaIds)).toMatchObject({ area: 'moray-tournament', zoneMode: 'any' });
+    expect(f).toMatchObject({ area: 'palm-island', spot: '', zone: 'E', zoneOnly: true });
+    expect(parseFilters(new URLSearchParams('spot=moray-tournament:Zone D'), areaIds)).toMatchObject({ area: 'moray-tournament', zone: 'D', zoneOnly: false });
+  });
+
+  it('links with several zones open the whole area', () => {
+    for (const zmode of ['', '&zmode=all', '&zmode=only']) {
+      expect(parseFilters(new URLSearchParams(`area=palm-island&zone=B,C${zmode}`), areaIds)).toMatchObject({ area: 'palm-island', zone: null, zoneOnly: false });
+    }
   });
 
   it('links to a heading area and its spots work; old Inside / Outside links are ignored', () => {

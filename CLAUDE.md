@@ -144,15 +144,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Thombani Town (za plotem), Seagull Harbor (člun), Club (slaná / sladká nádrž; Monster Pond neexistuje),
   Palm Island a Moray turnaj (`ZONED_AREAS`: zóny A–H jako místa `Zone A`…; `zones` u ryby, ryba bez zóny
   ve zdroji = všechny zóny). Palm Island, Moray turnaj a Club nemají volnou vodu (`open: false`): jejich výběr
-  ukáže všechny ryby všech jejich míst, každou jednou. **Zóny jde vybrat víc najednou** (`zone=B,C`, filtr `zones`,
-  ne `spot`): na mapě a v rejstříku klik zónu přidá / odebere, výběr v roletce nastaví jednu. Režim (`zmode=`,
-  `ZoneModeChips` u mapy i ve filtrech, s počty): „V kterékoli“ (sjednocení, výchozí), „Ve všech“ (průnik, jen od 2 zón),
-  „Jen tady“ (ryby, které mimo vybrané zóny nechytíš; dřív „Jen odsud“). Staré odkazy `spot=palm-island:Zone E&only=1`
-  dál fungují. Trh má dál jednu lokaci (`marea=`).
+  ukáže všechny ryby všech jejich míst, každou jednou. **Vybraná je vždy jen jedna zóna** (`zone=B`, filtr `zone`,
+  ne `spot`; rozhodnutí uživatele 2026-12-25, výběr víc zón a jejich průnik zrušen): klik na jinou zónu na ni přepne, opětovný
+  klik na mapě nebo v rejstříku ji zruší. Přepínač „Všechny ryby zóny / Jen odsud“ (`zoneOnly`, `zmode=only`, `ZoneOnlyChips`
+  u mapy i ve filtrech, s počty) nechá jen ryby, které jinou zónu nemají. Staré odkazy `spot=palm-island:Zone E&only=1`
+  dál fungují, odkaz s víc zónami (`zone=B,C`) otevře celou oblast.
 - Mapa se zónami (`ZoneMap`, prop `area`) nad mřížkou po výběru Palm Islandu, Moray turnaje nebo jejich zóny:
   oficiální obrázek Palm Islandu (`images/maps/palm-island.webp` ze scraperu → `public/maps/`), turnaj se
   chytá na téže mapě. Přes něj naše vrstva zón z mřížky 13 × 13 (`palmZones.json`, viewBox 0 0 12.5 12.5
-  jako na fishao.net). Klik na zónu = přidá / odebere ji z výběru, bez zóny celá oblast. Ovládání klávesnicí přes legendu
+  jako na fishao.net). Klik na zónu = přepne na ni, znovu = celá oblast. Ovládání klávesnicí přes legendu
   vedle mapy (SVG je `aria-hidden`).
   V detailu ryby žádná mapka, jen text „zóny B, C, G“ / „všechny zóny“.
   Řazení podle rarity: hvězdy, pak „× vzácnější“, pak jméno. U každé volby filtru počet ryb podle ostatních aktivních filtrů,
