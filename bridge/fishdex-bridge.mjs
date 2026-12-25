@@ -11,7 +11,7 @@ import { open, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyBucket, bucketKey, createParser } from './parse.mjs';
+import { applyInventory, inventoryKey, createParser } from './parse.mjs';
 
 // Built as fishdex-bridge.exe (Node SEA, see build-exe.mjs) the build injects the fish names and
 // a double-clicked window must not vanish before the error can be read.
@@ -26,7 +26,7 @@ function fatal(msg) {
   process.stdin.once('data', () => process.exit(1));
 }
 
-const VERSION = 2; // 2: bucket
+const VERSION = 2; // 2: inventory
 const args = process.argv.slice(2);
 const arg = (name) => {
   const i = args.indexOf(name);
@@ -57,8 +57,8 @@ const names = (() => {
 })();
 
 // ---- persisted state: where we stopped in which file, and catches Fishdex has not confirmed yet ----
-/** @type {{ head: string | null, offset: number, seq: number, queue: any[], bucket: { at: number, items: any[] } | null }} */
-let state = { head: null, offset: 0, seq: 0, queue: [], bucket: null };
+/** @type {{ head: string | null, offset: number, seq: number, queue: any[], inventory: { at: number, items: any[] } | null }} */
+let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null };
 try {
   state = { ...state, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
 } catch {}
@@ -79,36 +79,36 @@ const save = () => {
 const parser = createParser();
 let location = { locationId: null, sublocationId: null };
 const clients = new Set();
-// the bucket: what the player holds and what the game pays per piece today (null until a snapshot was seen)
-let bucket = new Map((state.bucket?.items ?? []).map((it) => [bucketKey(it), it]));
-let bucketTimer = null;
+// the inventory: what the player holds and what the game pays per piece today (null until a snapshot was seen)
+let inventory = new Map((state.inventory?.items ?? []).map((it) => [inventoryKey(it), it]));
+let inventoryTimer = null;
 const fmt = (n) => n.toLocaleString('cs-CZ');
-const bucketSummary = () => {
-  const items = state.bucket?.items ?? [];
+const inventorySummary = () => {
+  const items = state.inventory?.items ?? [];
   return `${fmt(items.reduce((s, it) => s + it.count, 0))} ryb, ${fmt(items.reduce((s, it) => s + it.count * (it.worth ?? 0), 0))} FB`;
 };
-function setBucket(ev) {
-  bucket = applyBucket(bucket, ev);
-  state.bucket = { at: ev.at ?? Date.now(), items: [...bucket.values()] };
+function setInventory(ev) {
+  inventory = applyInventory(inventory, ev);
+  state.inventory = { at: ev.at ?? Date.now(), items: [...inventory.values()] };
   save();
   // catching up on the log brings bursts of changes: one message for the lot
-  clearTimeout(bucketTimer);
-  bucketTimer = setTimeout(() => broadcast('bucket', state.bucket), 200);
+  clearTimeout(inventoryTimer);
+  inventoryTimer = setTimeout(() => broadcast('inventory', state.inventory), 200);
 }
-/** No bucket known yet (first run): the last snapshot, later changes and the location from the logs on disk. */
-function initBucket() {
+/** No inventory known yet (first run): the last snapshot, later changes and the location from the logs on disk. */
+function initInventory() {
   const p = createParser();
   for (const file of [OLD, CURRENT]) {
     if (!existsSync(file)) continue;
     for (const line of readFileSync(file, 'utf8').split('\n')) {
       for (const ev of p.push(line)) {
-        if (ev.type === 'bucket') setBucket(ev);
+        if (ev.type === 'inventory') setInventory(ev);
         else if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
         else if (ev.type === 'sublocation') location = { ...location, sublocationId: ev.sublocationId };
       }
     }
   }
-  if (state.bucket) console.log(`Kbelík podle logu: ${bucketSummary()}`);
+  if (state.inventory) console.log(`Inventář podle logu: ${inventorySummary()}`);
 }
 
 async function headOf(file) {
@@ -168,9 +168,9 @@ function onEvent(ev) {
     const name = names[ev.netId] ?? `ryba ${ev.netId}`;
     console.log(`${new Date(ev.at).toLocaleTimeString('cs-CZ')}  ✓ ${name}${ev.glowing ? ' ✦ zářivá' : ''}  ${ev.length} cm${ev.worth != null ? `, ${ev.worth} FB` : ''}`);
     broadcast('catch', item, item.seq);
-  } else if (ev.type === 'bucket') {
-    setBucket(ev);
-    if (ev.snapshot) console.log(`Kbelík: ${bucketSummary()}`);
+  } else if (ev.type === 'inventory') {
+    setInventory(ev);
+    if (ev.snapshot) console.log(`Inventář: ${inventorySummary()}`);
   } else {
     if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
     else location = { ...location, sublocationId: ev.sublocationId };
@@ -239,7 +239,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, bucket: state.bucket })}\n\n`);
+    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, inventory: state.inventory })}\n\n`);
     for (const item of state.queue) res.write(`id: ${item.seq}\nevent: catch\ndata: ${JSON.stringify(item)}\n\n`);
     clients.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
@@ -266,7 +266,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/status') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
-    return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location, bucket: state.bucket ? state.bucket.items.length : null }));
+    return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location, inventory: state.inventory ? state.inventory.items.length : null }));
   }
 
   res.writeHead(404, cors).end();
@@ -282,6 +282,6 @@ server.listen(PORT, '127.0.0.1', () => {
   if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
   console.log('Most jen čte log, který hra sama ukládá. Do hry nesahá a nic neposílá ven.');
   console.log('Nech okno otevřené. Ukončení: Ctrl+C nebo zavřít okno.\n');
-  if (!state.bucket) initBucket();
+  if (!state.inventory) initInventory();
   tick().then(() => setInterval(tick, 1000));
 });

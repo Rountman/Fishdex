@@ -1,16 +1,16 @@
 // Reads lines of the Fishao client's own packets.log and turns them into catches and location changes.
 //
-// Only a whitelist of packet types is ever JSON-parsed (bite, bucket update, location). Everything else,
+// Only a whitelist of packet types is ever JSON-parsed (bite, inventory update, location). Everything else,
 // including the login packet with the session id and the reel-result request with the game's protect key,
 // is skipped by a plain substring check and never parsed or kept.
 //
 // A catch is confirmed by the server, not by the client:
 //   <-- protocol.sr.FishingResp   d.fishId > 0          bite: which fish, its length, isShiny
-//   <-- protocol.sr.UpdateResp    d.data.inventory      the same fish lands in the bucket
+//   <-- protocol.sr.UpdateResp    d.data.inventory      the same fish lands in the inventory
 //                                 resourceType 5 = fish, 22 = glowing fish, `worth` = sale price now
-// A fish that got away never reaches the bucket; the next cast (StartFishingReq) drops the bite.
+// A fish that got away never reaches the inventory; the next cast (StartFishingReq) drops the bite.
 //
-// The bucket (what the player holds, and what the game pays for it today):
+// The inventory (what the player holds, and what the game pays for it today):
 //   UpdateResp with `charView` (entering the world) or `usersAtLoc` (entering a location) carries the WHOLE
 //   inventory = snapshot; any other inventory update lists changed items with their new count (`qualityLeft`,
 //   0 = sold). Fish items: resourceType 5 / 22, `worth` = price per piece.
@@ -35,19 +35,19 @@ function body(line) {
   }
 }
 
-/** Bucket key: a glowing fish is its own item. */
-export const bucketKey = (it) => `${it.glowing ? GLOWING_FISH : FISH}:${it.netId}`;
+/** Inventory key: a glowing fish is its own item. */
+export const inventoryKey = (it) => `${it.glowing ? GLOWING_FISH : FISH}:${it.netId}`;
 
 /**
- * Applies a `bucket` event: a snapshot replaces everything, a change sets the listed counts (0 = gone).
- * @param {Map<string, import('./parse.mjs').BucketItem>} bucket
+ * Applies a `inventory` event: a snapshot replaces everything, a change sets the listed counts (0 = gone).
+ * @param {Map<string, import('./parse.mjs').InventoryItem>} inventory
  * @returns {Map<string, any>} a new map
  */
-export function applyBucket(bucket, ev) {
-  const next = ev.snapshot ? new Map() : new Map(bucket);
+export function applyInventory(inventory, ev) {
+  const next = ev.snapshot ? new Map() : new Map(inventory);
   for (const it of ev.items) {
-    if (it.count > 0) next.set(bucketKey(it), it);
-    else next.delete(bucketKey(it));
+    if (it.count > 0) next.set(inventoryKey(it), it);
+    else next.delete(inventoryKey(it));
   }
   return next;
 }
@@ -62,10 +62,10 @@ export function lineTime(line) {
 const isFish = (it) => it && Number.isInteger(it.resourceId) && (it.resourceType === FISH || it.resourceType === GLOWING_FISH);
 
 /**
- * @typedef {{ netId: number, glowing: boolean, count: number, worth: number | null }} BucketItem
+ * @typedef {{ netId: number, glowing: boolean, count: number, worth: number | null }} InventoryItem
  * @returns {{ push(line: string): Array<
  *   | { type: 'catch', netId: number, glowing: boolean, length: number, worth: number | null, at: number }
- *   | { type: 'bucket', snapshot: boolean, items: BucketItem[] }
+ *   | { type: 'inventory', snapshot: boolean, items: InventoryItem[] }
  *   | { type: 'location', locationId: number }
  *   | { type: 'sublocation', sublocationId: number | null }
  * > }}
@@ -115,7 +115,7 @@ export function createParser() {
         const snapshot = 'charView' in data || 'usersAtLoc' in data;
         if (snapshot || fish.length) {
           out.push({
-            type: 'bucket',
+            type: 'inventory',
             snapshot,
             at: lineTime(line),
             items: fish.map((it) => ({
