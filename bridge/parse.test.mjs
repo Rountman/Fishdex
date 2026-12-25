@@ -1,7 +1,7 @@
 // Lines follow the real packets.log format (2026-12-25); protect keys, reel data and the session id are left out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyInventory, createParser } from './parse.mjs';
+import { applyAlbum, applyInventory, createParser } from './parse.mjs';
 
 const M = '"maintenanceTime":0,"maintenanceIn":0,"needLog":false,';
 const cast = (req) =>
@@ -110,4 +110,47 @@ test('applyInventory: snapshot replaces, change sets counts, 0 removes', () => {
   assert.equal(b.size, 2);
   b = applyInventory(b, { snapshot: true, items: [] });
   assert.equal(b.size, 0);
+});
+
+// ---- album (collections) and the backyard pond
+const coll = (type, collected, extra = {}) => ({
+  collected_items_ids: JSON.stringify(collected), collection_items_ids: JSON.stringify([...collected, 999]),
+  completed_time_ago: 0, id: type * 10, is_complete: false, reward_info: '{}', type, ...extra,
+});
+const albumInit = (list) =>
+  `2026-12-25 10:37:57.000 <-- {"t":"protocol.api.collections.init.ResponseCollectionsInit","reqId":12,${M}"d":{"list":${JSON.stringify(JSON.stringify(list))}}}`;
+const albumUpd = (c) =>
+  `2026-12-25 10:58:19.321 <-- {"t":"protocol.api.collections.update.ResponseCollectionsUpdate","reqId":-1,${M}"d":{"collectionID":${c.id},"data":${JSON.stringify(JSON.stringify(c))}}}`;
+
+test('the collections at login give the album: type 1 = caught (all locations), type 4 = glowing', () => {
+  const list = [coll(1, [16, 17], { location_ids: '[1,101]' }), coll(1, [17, 400], { location_ids: '[11]' }), coll(4, [18]), coll(4, [400]),
+    coll(3, [1, 2]), coll(2, [1000]), coll(7, [32])];
+  assert.deepEqual(all([albumInit(list)]), [
+    { type: 'album', snapshot: true, at: Date.parse('2026-12-25T10:37:57.000Z'), caught: [16, 17, 400], glowing: [18, 400] },
+  ]);
+});
+
+test('a collection that grew adds to the album; other collection types say nothing', () => {
+  const [u] = all([albumUpd(coll(1, [400, 423], { id: 52 }))]);
+  assert.deepEqual([u.snapshot, u.caught, u.glowing], [false, [400, 423], []]);
+  assert.deepEqual(all([albumUpd(coll(7, [32]))]), []);
+  const a = applyAlbum({ caught: [16], glowing: [18] }, u);
+  assert.deepEqual(a, { caught: [16, 400, 423], glowing: [18] });
+  assert.deepEqual(applyAlbum(a, { snapshot: true, caught: [1], glowing: [] }), { caught: [1], glowing: [] });
+});
+
+test('broken collections are ignored', () => {
+  assert.deepEqual(all([albumInit('nope').replace('"\\"nope\\""', '"{"')]), []);
+  assert.deepEqual(all([albumInit([{ type: 1, collected_items_ids: 'x' }, null])]), [
+    { type: 'album', snapshot: true, at: Date.parse('2026-12-25T10:37:57.000Z'), caught: [], glowing: [] },
+  ]);
+});
+
+test('entering the backyard tells the fish in the pond', () => {
+  const evs = all([inv([it(7, 2, 9, 1)], '"usersAtLoc":"{}","pondFishes":"[190,198,191]",')]);
+  assert.deepEqual(evs.find((e) => e.type === 'pond'), { type: 'pond', at: T_INV, fish: [190, 198, 191] });
+  assert.ok(evs.some((e) => e.type === 'inventory' && e.snapshot));
+  // a pond without an inventory in the same update still counts
+  const line = `2026-12-25 11:03:21.000 <-- {"t":"protocol.sr.UpdateResp","reqId":-1,${M}"d":{"data":{"pondFishes":"[200]"}}}`;
+  assert.deepEqual(all([line]), [{ type: 'pond', at: T_INV, fish: [200] }]);
 });

@@ -11,7 +11,7 @@ import { open, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyInventory, inventoryKey, createParser } from './parse.mjs';
+import { applyAlbum, applyInventory, inventoryKey, createParser } from './parse.mjs';
 
 // Built as fishdex-bridge.exe (Node SEA, see build-exe.mjs) the build injects the fish names and
 // a double-clicked window must not vanish before the error can be read.
@@ -26,7 +26,7 @@ function fatal(msg) {
   process.stdin.once('data', () => process.exit(1));
 }
 
-const VERSION = 2; // 2: inventory
+const VERSION = 3; // 2: inventory, 3: album + pond
 const args = process.argv.slice(2);
 const arg = (name) => {
   const i = args.indexOf(name);
@@ -57,8 +57,11 @@ const names = (() => {
 })();
 
 // ---- persisted state: where we stopped in which file, and catches Fishdex has not confirmed yet ----
-/** @type {{ head: string | null, offset: number, seq: number, queue: any[], inventory: { at: number, items: any[] } | null }} */
-let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null };
+/**
+ * @type {{ head: string | null, offset: number, seq: number, queue: any[], inventory: { at: number, items: any[] } | null,
+ *   album: { at: number, caught: number[], glowing: number[] } | null, pond: { at: number, fish: number[] } | null }}
+ */
+let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null, album: null, pond: null };
 try {
   state = { ...state, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
 } catch {}
@@ -95,20 +98,43 @@ function setInventory(ev) {
   clearTimeout(inventoryTimer);
   inventoryTimer = setTimeout(() => broadcast('inventory', state.inventory), 200);
 }
-/** No inventory known yet (first run): the last snapshot, later changes and the location from the logs on disk. */
-function initInventory() {
+// the album (every fish ever caught, normal and glowing) and the backyard pond, as the game last said
+function setAlbum(ev) {
+  state.album = { at: ev.at ?? Date.now(), ...applyAlbum(state.album, ev) };
+  save();
+  clearTimeout(albumTimer);
+  albumTimer = setTimeout(() => broadcast('album', state.album), 200);
+}
+let albumTimer = null;
+function setPond(ev) {
+  state.pond = { at: ev.at ?? Date.now(), fish: ev.fish };
+  save();
+  broadcast('pond', state.pond);
+}
+const albumSummary = () => `${fmt(state.album?.caught.length ?? 0)} ulovených, ${fmt(state.album?.glowing.length ?? 0)} zářivých`;
+
+/**
+ * What is not known yet (first run, or a bridge from before the album): the last inventory, album and pond,
+ * and the location, from the logs on disk.
+ */
+function initFromLogs() {
+  const want = { inventory: !state.inventory, album: !state.album, pond: !state.pond };
   const p = createParser();
   for (const file of [OLD, CURRENT]) {
     if (!existsSync(file)) continue;
     for (const line of readFileSync(file, 'utf8').split('\n')) {
       for (const ev of p.push(line)) {
-        if (ev.type === 'inventory') setInventory(ev);
+        if (ev.type === 'inventory') { if (want.inventory) setInventory(ev); }
+        else if (ev.type === 'album') { if (want.album) setAlbum(ev); }
+        else if (ev.type === 'pond') { if (want.pond) setPond(ev); }
         else if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
         else if (ev.type === 'sublocation') location = { ...location, sublocationId: ev.sublocationId };
       }
     }
   }
-  if (state.inventory) console.log(`Inventář podle logu: ${inventorySummary()}`);
+  if (want.inventory && state.inventory) console.log(`Inventář podle logu: ${inventorySummary()}`);
+  if (want.album && state.album) console.log(`Album podle logu: ${albumSummary()}`);
+  if (want.pond && state.pond) console.log(`Za domem podle logu: ${fmt(state.pond.fish.length)} ryb`);
 }
 
 async function headOf(file) {
@@ -171,6 +197,12 @@ function onEvent(ev) {
   } else if (ev.type === 'inventory') {
     setInventory(ev);
     if (ev.snapshot) console.log(`Inventář: ${inventorySummary()}`);
+  } else if (ev.type === 'album') {
+    setAlbum(ev);
+    if (ev.snapshot) console.log(`Album: ${albumSummary()}`);
+  } else if (ev.type === 'pond') {
+    setPond(ev);
+    console.log(`Za domem: ${fmt(ev.fish.length)} ryb`);
   } else {
     if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
     else location = { ...location, sublocationId: ev.sublocationId };
@@ -239,7 +271,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, inventory: state.inventory })}\n\n`);
+    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, inventory: state.inventory, album: state.album, pond: state.pond })}\n\n`);
     for (const item of state.queue) res.write(`id: ${item.seq}\nevent: catch\ndata: ${JSON.stringify(item)}\n\n`);
     clients.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
@@ -266,7 +298,8 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/status') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
-    return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location, inventory: state.inventory ? state.inventory.items.length : null }));
+    return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location, inventory: state.inventory ? state.inventory.items.length : null,
+      album: state.album ? { caught: state.album.caught.length, glowing: state.album.glowing.length } : null, pond: state.pond ? state.pond.fish.length : null }));
   }
 
   res.writeHead(404, cors).end();
@@ -282,6 +315,6 @@ server.listen(PORT, '127.0.0.1', () => {
   if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
   console.log('Most jen čte log, který hra sama ukládá. Do hry nesahá a nic neposílá ven.');
   console.log('Nech okno otevřené. Ukončení: Ctrl+C nebo zavřít okno.\n');
-  if (!state.inventory) initInventory();
+  if (!state.inventory || !state.album || !state.pond) initFromLogs();
   tick().then(() => setInterval(tick, 1000));
 });
