@@ -102,9 +102,14 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Ryby z Backyard (`areas` obsahuje `backyard`) mají navíc třetí nezávislý stav
   `bred` = „mám za domem“ (ikonka domku na kartě, přepínač v detailu).
   Ostatní ryby ho nemají.
-- Ryby z Clubu a z Lucky Raft (`UNLOCK_AREAS` v `data/types.ts`) mají obdobně nezávislý stav `unlocked` = „odemčeno“
+- Ryby z Clubu a z Lucky Raft a na Palm Islandu jen 18 ryb, které odemyká Jahni za ovoce (`unlock` kind `fruits`)
+  (`UNLOCK_AREAS` + `locksIn` v `data/types.ts`), mají obdobně nezávislý stav `unlocked` = „odemčeno“
   (v klubu za klubové body / fishcoiny; u Lucky Raft rozhodnutí uživatele, wiki zamyká jen celý raft na úrovni 100)
-  (ikonka otevřeného zámku na kartě, přepínač v detailu, filtr „Odemčeno: mám / nemám“ při vybraném Clubu nebo Lucky Raft, URL `unl=`).
+  (ikonka otevřeného zámku na kartě, přepínač v detailu, filtr „Odemčeno: mám / nemám“ při vybraném Clubu, Lucky Raft
+  nebo Palm Islandu, URL `unl=`). Filtr: „mám“ = můžu chytit (odemčená nebo bez zámku, tj. ostatní ryby Palm Islandu),
+  „nemám“ = ještě zamčená. Rejstřík u oblasti ukazuje odemčené / zamykané.
+- Filtry „Za domem“ a „Odemčeno: mám / nemám“ se **pamatují** (`fishdex:prefs:v1` → `have: { bred, unlocked }`)
+  a při změně oblasti se nenulují; platí jen v oblasti, kam patří. Odkaz s `bred=` / `unl=` má přednost. „Zrušit vše“ je vynuluje.
 - Ovládání karty ryby:
   - klik → přepne `caught`
   - Shift+klik nebo klik na ikonku záře → přepne `caughtGlowing`
@@ -116,12 +121,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Thombani Town (za plotem), Seagull Harbor (člun), Club (slaná / sladká nádrž; Monster Pond neexistuje),
   Palm Island a Moray turnaj (`ZONED_AREAS`: zóny A–H jako místa `Zone A`…; `zones` u ryby, ryba bez zóny
   ve zdroji = všechny zóny). Palm Island, Moray turnaj a Club nemají volnou vodu (`open: false`): jejich výběr
-  ukáže všechny ryby všech jejich míst, každou jednou. Přepínač „Jen odsud“ (`only=1`) se ukáže jen tam,
-  kde ryba může být na víc místech oblasti (zóny).
+  ukáže všechny ryby všech jejich míst, každou jednou. **Zóny jde vybrat víc najednou** (`zone=B,C`, filtr `zones`,
+  ne `spot`): na mapě a v rejstříku klik zónu přidá / odebere, výběr v roletce nastaví jednu. Režim (`zmode=`,
+  `ZoneModeChips` u mapy i ve filtrech, s počty): „V kterékoli“ (sjednocení, výchozí), „Ve všech“ (průnik, jen od 2 zón),
+  „Jen tady“ (ryby, které mimo vybrané zóny nechytíš; dřív „Jen odsud“). Staré odkazy `spot=palm-island:Zone E&only=1`
+  dál fungují. Trh má dál jednu lokaci (`marea=`).
 - Mapa se zónami (`ZoneMap`, prop `area`) nad mřížkou po výběru Palm Islandu, Moray turnaje nebo jejich zóny:
   oficiální obrázek Palm Islandu (`images/maps/palm-island.webp` ze scraperu → `public/maps/`), turnaj se
   chytá na téže mapě. Přes něj naše vrstva zón z mřížky 13 × 13 (`palmZones.json`, viewBox 0 0 12.5 12.5
-  jako na fishao.net). Klik na zónu = filtr zóny, znovu = celá oblast. Ovládání klávesnicí přes legendu
+  jako na fishao.net). Klik na zónu = přidá / odebere ji z výběru, bez zóny celá oblast. Ovládání klávesnicí přes legendu
   vedle mapy (SVG je `aria-hidden`).
   V detailu ryby žádná mapka, jen text „zóny B, C, G“ / „všechny zóny“.
   Řazení podle rarity: hvězdy, pak „× vzácnější“, pak jméno. U každé volby filtru počet ryb podle ostatních aktivních filtrů,
@@ -163,7 +171,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Filtry: Skrýt chycené (`chide=1`), **Jen co můžu chytit** (výchozí zapnuto, `cown=0` = vypnuto) a Oblasti
   jako multi-výběr (`carea=laketown,club`, NEBO; starý odkaz s jednou oblastí platí dál); URL `tab=current`.
   Klik na řádek otevře detail.
-- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu a Lucky Raft jen s `unlocked`
+- „Jen co můžu chytit“ (`state/catchable.ts`, stejné v Trhu): ryba z Backyardu jen s `bred`, z Clubu, Lucky Raft a Jahniho ryby z Palm Islandu jen s `unlocked`
   (Barracuda bere i jinde, takže zůstane).
   Jinde se tyhle ryby nechytají, takže bez toho stavu je skryje celé.
 - Mockup: `prototypes/b-aktualni/`.

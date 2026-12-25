@@ -11,6 +11,8 @@ type Props = {
   facets: Facets;
   area: string;
   spot: string;
+  /** Ryby: picked zones of a zoned area as '<area>:Zone A' keys (several at once); clicking one toggles it. */
+  zones?: ReadonlySet<string>;
   /** '' = all areas, an area id, or '<area>:<Spot>'. */
   onSelect: (value: string) => void;
   /** Trh: only how many fish, no caught tally or progress bar. */
@@ -23,7 +25,7 @@ type Props = {
   foldZones?: boolean;
 };
 
-const EMPTY: Tally = { total: 0, caught: 0, glow: 0, bred: 0, unlocked: 0 };
+const EMPTY: Tally = { total: 0, caught: 0, glow: 0, bred: 0, locked: 0, unlocked: 0 };
 
 const Count = ({ tally, only }: { tally: Tally; only?: boolean }) => (only ? <span className={styles.count}>{tally.total}</span> : (
   <>
@@ -47,7 +49,7 @@ function Row({ label, tally, pressed, onClick, sub, extra, only }: {
   );
 }
 
-export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, title, sticky, foldZones }: Props) {
+export function AreaIndex({ areas, facets, area, spot, zones, onSelect, countOnly, title, sticky, foldZones }: Props) {
   const { lang, t } = useI18n();
   const kinds = ['area', 'tournament', 'backyard'] as const;
   const nav = useRef<HTMLElement>(null);
@@ -59,7 +61,7 @@ export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, titl
     const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     if (top < box.scrollTop) box.scrollTop = top - 8;
     else if (top + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + row.offsetHeight - box.clientHeight + 8;
-  }, [sticky, area, spot]);
+  }, [sticky, area, spot, zones]);
   const index = (
     <nav className={styles.index} aria-labelledby="index-title" ref={nav} data-sticky={sticky || undefined}>
       <h2 className={styles.title} id="index-title">{title ?? t.indexTitle}</h2>
@@ -76,11 +78,11 @@ export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, titl
                 return (
                   <li key={a.id}>
                     <Row
-                      label={a.name} tally={tally} pressed={area === a.id && !spot} onClick={() => onSelect(a.id)} only={countOnly}
+                      label={a.name} tally={tally} pressed={area === a.id && !spot && !zones?.size} onClick={() => onSelect(a.id)} only={countOnly}
                       extra={countOnly ? null : kind === 'backyard' ? (
                         <span className={styles.bred}>{t.bredNote} {tally.bred}<span className="of">/{tally.total}</span></span>
                       ) : isUnlockArea(a.id) && (
-                        <span className={styles.bred}>{t.unlockedLabel} {tally.unlocked}<span className="of">/{tally.total}</span></span>
+                        <span className={styles.bred}>{t.unlockedLabel} {tally.unlocked}<span className="of">/{tally.locked}</span></span>
                       )}
                     />
                     {foldZones && isZonedArea(a.id) && area !== a.id ? (
@@ -93,7 +95,7 @@ export function AreaIndex({ areas, facets, area, spot, onSelect, countOnly, titl
                             <li key={key}>
                               <Row
                                 sub label={spotLabel(sp, lang).text} tally={facets.spots.get(key) ?? EMPTY}
-                                pressed={spot === key} onClick={() => onSelect(key)} only={countOnly}
+                                pressed={spot === key || !!zones?.has(key)} onClick={() => onSelect(key)} only={countOnly}
                               />
                             </li>
                           );

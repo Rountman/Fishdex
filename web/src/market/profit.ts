@@ -20,7 +20,7 @@
 // - Rods and time of day are not counted (as in the table).
 // - Waters like the tracker and the table: a pier, boat, raft or enclosure adds its own fish to the open water of
 //   its area; farm, pyramid, factory, ponds and zones are their own waters (their fish only).
-import { isUnlockArea, type Area, type Fish } from '../data/types';
+import { locksIn, type Area, type Fish } from '../data/types';
 import type { Bait, Spot } from '../i18n/dictionaries';
 import type { Progress } from '../progress/schema';
 import { inSeasonOn } from '../current/current';
@@ -55,10 +55,10 @@ export type Profit = Water & {
   yield: number;
 };
 
-/** A fish can be caught in this area: a backyard needs it bred, the club and Lucky Raft need it unlocked. */
+/** A fish can be caught in this area: a backyard needs it bred, the club, Lucky Raft and Jahni's Palm Island fish unlocked. */
 const canCatchIn = (f: Fish, area: Area, progress: Progress) => {
   const s = progress.fish[f.id];
-  return area.kind === 'backyard' ? !!s?.bred : isUnlockArea(area.id) ? !!s?.unlocked : true;
+  return area.kind === 'backyard' ? !!s?.bred : locksIn(f, area.id) ? !!s?.unlocked : true;
 };
 
 /** The fish of one water: open water = fish of the area without a spot there. */

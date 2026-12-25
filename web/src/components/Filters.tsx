@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import { SIZE_BOUNDS } from '../data';
-import { isUnlockArea, type Area } from '../data/types';
+import { isUnlockArea, isZonedArea, ZONES, type Area } from '../data/types';
 import { baitLabel, spotLabel } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { cap } from '../i18n/strings';
 import { useModal } from '../hooks/useModal';
-import { activeFilterCount, EMPTY_FILTERS, locationPatch, SIZE_LIMIT, splitSpot, type Facets, type Filters as F, type Sort, type Status } from '../state/filters';
+import { activeFilterCount, EMPTY_FILTERS, locationPatch, SIZE_LIMIT, splitSpot, zoneFilterCount, type Facets, type Filters as F, type Sort, type Status } from '../state/filters';
 import { BaitPicker } from './BaitPicker';
+import { ZoneModeChips } from './ZoneModeChips';
 import { FilterIcon, SearchIcon } from './icons';
 import { Stars } from './Stars';
 import styles from './Filters.module.css';
@@ -59,8 +60,9 @@ function AreaRow({ filters: f, facets, areas, onChange }: RowProps & Pick<Props,
     <div className={styles.row}>
       <label className={styles.label} htmlFor={id}>{t.area}</label>
       {/* areas and, right under each, its spots as full entries */}
-      <select id={id} className={styles.select} value={f.spot || f.area}
-        aria-describedby={f.spot ? `${id}-note` : undefined} onChange={e => onChange(locationPatch(e.target.value))}>
+      {/* several zones: the select shows the area, the picked zones are listed under it */}
+      <select id={id} className={styles.select} value={f.spot || (f.zones.size === 1 ? `${f.area}:Zone ${[...f.zones][0]}` : f.area)}
+        aria-describedby={f.spot ? `${id}-note` : undefined} onChange={e => onChange(locationPatch(e.target.value, f))}>
         <option value="">{t.allAreas} ({facets.all.total})</option>
         {(['area', 'tournament', 'backyard'] as const).map(kind => (
           <optgroup key={kind} label={t.kinds[kind]}>
@@ -74,15 +76,12 @@ function AreaRow({ filters: f, facets, areas, onChange }: RowProps & Pick<Props,
           </optgroup>
         ))}
       </select>
-      {/* only where some fish of the spot also sit at another spot of the area (Palm Island) */}
-      {f.spot && (f.spotOnly || facets.spotOnly < (facets.spots.get(f.spot)?.total ?? 0)) && (
-        <button type="button" className="chip" aria-pressed={f.spotOnly} onClick={() => onChange({ spotOnly: !f.spotOnly })}>
-          {t.spotOnly}<span className={styles.n}>{facets.spotOnly}</span>
-        </button>
+      {isZonedArea(f.area) && f.zones.size > 0 && (
+        <ZoneModeChips zones={f.zones} mode={f.zoneMode} counts={facets.zoneModes} onMode={zoneMode => onChange({ zoneMode })} />
       )}
       {f.spot && (
         <p className={styles.spotNote} id={`${id}-note`}>
-          {f.spotOnly ? t.spotOnlyNote : areas.find(a => a.id === f.area)?.open === false ? t.spotNoteShared : t.spotNote}
+          {areas.find(a => a.id === f.area)?.open === false ? t.spotNoteShared : t.spotNote}
         </p>
       )}
     </div>
@@ -157,6 +156,7 @@ function Controls({ filters: f, facets, areas, mobile, onChange, sort, onSort, b
               {v === '' ? t.statusAll : v === 'yes' ? t.yardHave : t.yardNot}
             </button>
           ))}
+          {f.area === 'palm-island' && <p className={styles.spotNote}>{t.unlockedPalmNote}</p>}
         </div>
       )}
       {f.area === 'backyard' && (breeders?.length || f.breeder !== null) ? (
@@ -200,14 +200,21 @@ function ActiveChips({ filters: f, areas, onChange, breeders }: Pick<Props, 'fil
   const area = areas.find(a => a.id === f.area);
   if (f.area) {
     const name = area?.name ?? f.area;
-    chips.push({ key: 'area', label: name, text: name, clear: { area: '', spot: '', spotOnly: false, bred: '', unlocked: '', breeder: null } });
+    chips.push({ key: 'area', label: name, text: name, clear: { area: '', spot: '', zones: new Set(), breeder: null } });
   }
   if (f.spot) {
     const { area, spot } = splitSpot(f.spot);
     // the area chip stands right before it, so the spot alone is enough
     const l = f.area === area ? spotLabel(spot, lang).text : `${areas.find(a => a.id === area)?.name ?? area} › ${spotLabel(spot, lang).text}`;
-    chips.push({ key: 'spot', label: l, text: l, clear: { spot: '', spotOnly: false } });
-    if (f.spotOnly) chips.push({ key: 'spotOnly', label: t.spotOnly, text: t.spotOnly, clear: { spotOnly: false } });
+    chips.push({ key: 'spot', label: l, text: l, clear: { spot: '' } });
+  }
+  if (isZonedArea(f.area) && f.zones.size) {
+    const l = t.zonesPicked(ZONES.filter(z => f.zones.has(z)));
+    chips.push({ key: 'zones', label: l, text: l, clear: { zones: new Set() } });
+    if (f.zoneMode !== 'any') {
+      const m = (f.zones.size > 1 ? t.zoneMode : t.zoneModeOne)[f.zoneMode];
+      chips.push({ key: 'zoneMode', label: m, text: m, clear: { zoneMode: 'any' } });
+    }
   }
   for (const r of [...f.rarity].sort()) {
     chips.push({ key: `r${r}`, label: <Stars r={r} decorative />, text: t.rarityAria(r), clear: { rarity: new Set([...f.rarity].filter(x => x !== r)) } });
@@ -259,7 +266,7 @@ export function Filters(props: Props) {
   const sheet = useModal(mobile && sheetOpen, () => onSheet(false));
   // phone: the button counts what is inside the sheet (status and area sit outside it)
   const n = activeFilterCount(f) - (mobile
-    ? (f.area ? 1 : 0) + (f.spot ? 1 : 0) + (f.spot && f.spotOnly ? 1 : 0) + (f.status !== 'all' ? 1 : 0)
+    ? (f.area ? 1 : 0) + (f.spot ? 1 : 0) + zoneFilterCount(f) + (f.status !== 'all' ? 1 : 0)
     : 0);
 
   return (

@@ -97,7 +97,11 @@ export default function App() {
   const fishById = useMemo(() => new Map(fish.map(f => [f.id, f])), [fish]);
 
   // ---- URL state ---------------------------------------------------------
-  const [filters, setFilters] = useState<FilterState>(() => parseFilters(readParams(), AREA_IDS));
+  // "Za domem" / "Odemčeno: mám / nemám" are remembered (prefs) unless the link says otherwise
+  const [filters, setFilters] = useState<FilterState>(() => {
+    const params = readParams(), f = parseFilters(params, AREA_IDS);
+    return { ...f, bred: params.has('bred') ? f.bred : prefs.have.bred, unlocked: params.has('unl') ? f.unlocked : prefs.have.unlocked };
+  });
   const [sort, setSort] = useState<Sort>(() => parseSort(readParams()));
   const [tab, setTab] = useState<Tab>(() => parseTab(readParams().get('tab')));
   const [ffilters, setFFilters] = useState<FurnitureFilterState>(() => parseFurnitureFilters(readParams(), COLLECTION_IDS));
@@ -139,6 +143,9 @@ export default function App() {
   }, [prefs.theme]);
 
   const changeFilters = useCallback((patch: Partial<FilterState>) => setFilters(f => ({ ...f, ...patch })), []);
+  useEffect(() => {
+    if (filters.bred !== prefs.have.bred || filters.unlocked !== prefs.have.unlocked) setPrefs({ have: { bred: filters.bred, unlocked: filters.unlocked } });
+  }, [filters.bred, filters.unlocked, prefs.have, setPrefs]);
   const changeFFilters = useCallback((patch: Partial<FurnitureFilterState>) => setFFilters(f => ({ ...f, ...patch })), []);
   const changeMFilters = useCallback((patch: Partial<MarketFilters>) => setMFilters(f => ({ ...f, ...patch })), []);
 
@@ -224,12 +231,15 @@ export default function App() {
     showToast(t.exported(file));
   };
 
-  /** '' = all, an area id, or '<area>:<Spot>' (sets the area too). */
-  const selectArea = (value: string) => {
-    setFilters(f => ({ ...f, ...locationPatch(value) }));
+  /** '' = all, an area id, or '<area>:<Spot>' (sets the area too). `toggle`: a zone of the picked area is added / taken away. */
+  const selectArea = (value: string, toggle = false) => {
+    setFilters(f => ({ ...f, ...locationPatch(value, f, toggle) }));
     setView('grid');
     if (view !== 'grid') window.scrollTo({ top: 0 });
   };
+  const toggleArea = (value: string) => selectArea(value, true);
+  const zoneKeys = useMemo(
+    () => new Set(isZonedArea(filters.area) ? [...filters.zones].map(z => `${filters.area}:Zone ${z}`) : []), [filters.area, filters.zones]);
 
   const switchTab = (next: Tab) => {
     // the tab itself leads back to the list of players
@@ -288,7 +298,7 @@ export default function App() {
   useEffect(() => { if (openBackyard) ensureList(); }, [openBackyard, ensureList]);
   /** From the register or a fish detail: the journal grid with one player's backyard. */
   const showBreeder = (no: number) => {
-    setFilters({ ...EMPTY_FILTERS, area: 'backyard', breeder: no });
+    setFilters(f => ({ ...EMPTY_FILTERS, bred: f.bred, unlocked: f.unlocked, area: 'backyard', breeder: no }));
     setOpenId(null);
     setView('grid');
     setTab('fish');
@@ -324,7 +334,7 @@ export default function App() {
           )}
           {/* phone: the index would land under all 615 cards; the overview (tally) carries it there */}
           {tab === 'fish' && view === 'grid' && !mobile && (
-            <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.spot} onSelect={selectArea} />
+            <AreaIndex areas={AREAS} facets={facets} area={filters.area} spot={filters.spot} zones={zoneKeys} onSelect={toggleArea} />
           )}
           {tab === 'market' && mFacets && !mobile && (
             <AreaIndex
@@ -386,7 +396,7 @@ export default function App() {
               </>
             ) : view === 'progress' ? (
               <Overview
-                areas={AREAS} facets={overall} onArea={selectArea} onBack={() => setView('grid')}
+                areas={AREAS} facets={overall} onArea={value => selectArea(value)} onBack={() => setView('grid')}
               />
             ) : (
               <>
@@ -403,7 +413,12 @@ export default function App() {
                     onDismiss={() => setPrefs({ hintDismissed: true })}
                   />
                 )}
-                {isZonedArea(filters.area) && <ZoneMap key={filters.area} area={filters.area} facets={facets} spot={filters.spot} onSelect={selectArea} />}
+                {isZonedArea(filters.area) && (
+                  <ZoneMap
+                    key={filters.area} area={filters.area} facets={facets} zones={filters.zones} mode={filters.zoneMode}
+                    onToggle={toggleArea} onAll={() => selectArea(filters.area)} onMode={zoneMode => changeFilters({ zoneMode })}
+                  />
+                )}
                 <FishGrid
                   fish={visible} progress={p.progress} query={filters.q} areaName={areaName}
                   onToggle={onToggle} onOpen={setOpenId} onReset={() => setFilters(EMPTY_FILTERS)}

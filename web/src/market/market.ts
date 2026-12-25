@@ -8,7 +8,7 @@ import { bitesNow, mmdd } from '../current/current';
 import { canCatch } from '../state/catchable';
 import { bitingIn, PROFIT_BAITS, type ProfitBait } from './profit';
 import { tradeOf } from './trade';
-import { applyFilters, EMPTY_FILTERS, facets, locationPatch, sortFish, type Facets, type Filters } from '../state/filters';
+import { applyFilters, EMPTY_FILTERS, facets, locationPatch, sortFish, tally, type Facets, type Filters } from '../state/filters';
 import type { SearchIndex } from '../state/search';
 
 /** What GET /market returns: prices by fishao.net id, [price, shiny, % since yesterday]. */
@@ -101,7 +101,7 @@ export function marketFacets(fish: readonly Fish[], data: MarketData | null, f: 
   // with a tile's bait every location counts like its tile would
   const found = applyFilters(pool, { ...EMPTY_FILTERS, q: f.q }, progress, index);
   const count = (place: string) => bitingIn(found, areas, place, f.bait as ProfitBait, mmdd(at), progress, f.catchable).length;
-  const total = (n: number) => ({ total: n, caught: 0, glow: 0, bred: 0, unlocked: 0 });
+  const total = (n: number) => ({ ...tally(), total: n });
   return {
     ...out,
     all: total(count('')),

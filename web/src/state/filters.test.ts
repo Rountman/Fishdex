@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, FISH } from '../data';
-import { ZONED_AREAS } from '../data/types';
+import { ZONED_AREAS, type Zone } from '../data/types';
 import { emptyProgress, type Progress } from '../progress/schema';
 import { activeFilterCount, applyFilters, bitesAtHour, facets, locationPatch, EMPTY_FILTERS, inSeasonMonth, parseFilters, parseSort, serializeFilters, serializeSort, sortFish, type Filters } from './filters';
 import { buildIndex, fold, matches, nearlyEqual } from './search';
@@ -101,14 +101,27 @@ describe('applyFilters', () => {
     expect(facets(FISH, { ...EMPTY_FILTERS }, p, index).areas.get('club')?.unlocked).toBe(1);
   });
 
-  it('"odemčeno" lives in the URL only with the Club area', () => {
+  it('"odemčeno" goes in the URL only with its area, but is kept when the area changes', () => {
     expect(parseFilters(new URLSearchParams('area=club&unl=no'), areaIds).unlocked).toBe('no');
-    expect(parseFilters(new URLSearchParams('area=laketown&unl=yes'), areaIds).unlocked).toBe('');
     expect(parseFilters(new URLSearchParams('area=club&unl=maybe'), areaIds).unlocked).toBe('');
     expect(serializeFilters({ ...EMPTY_FILTERS, area: 'club', unlocked: 'yes' }).unl).toBe('yes');
     expect(serializeFilters({ ...EMPTY_FILTERS, area: 'backyard', unlocked: 'yes' }).unl).toBeNull();
     expect(activeFilterCount({ ...EMPTY_FILTERS, area: 'club', unlocked: 'yes' })).toBe(2);
-    expect(locationPatch('club').unlocked).toBe('');
+    expect(activeFilterCount({ ...EMPTY_FILTERS, area: 'laketown', unlocked: 'yes', bred: 'no' })).toBe(1);
+    expect(locationPatch('club')).not.toHaveProperty('unlocked');
+    expect(locationPatch('palm-island:Zone B')).not.toHaveProperty('bred');
+  });
+
+  it('Palm Island: only Jahni\'s fruit fish are locked; "mám" = can catch, "nemám" = still locked', () => {
+    const palm = FISH.filter(f => f.areas.includes('palm-island'));
+    const fruit = palm.filter(f => f.unlock?.some(u => u.kind === 'fruits'));
+    expect(fruit).toHaveLength(18);
+    const p: Progress = { ...emptyProgress(), fish: { [fruit[0].id]: { caught: false, caughtGlowing: false, unlocked: true } } };
+    expect(run({ area: 'palm-island', unlocked: 'yes' }, p)).toHaveLength(palm.length - 17);
+    expect(run({ area: 'palm-island', unlocked: 'no' }, p)).toHaveLength(17);
+    expect(run({ area: 'palm-island', unlocked: 'no' }, p).every(f => fruit.includes(f))).toBe(true);
+    expect(facets(FISH, EMPTY_FILTERS, p, index).areas.get('palm-island')).toMatchObject({ locked: 18, unlocked: 1 });
+    expect(serializeFilters({ ...EMPTY_FILTERS, area: 'palm-island', unlocked: 'no' }).unl).toBe('no');
   });
 
   it('Lucky Raft fish have "odemčeno" too', () => {
@@ -186,7 +199,7 @@ describe('applyFilters', () => {
     const shared = FISH.find(f => f.spots['palm-island']?.length === 8)!;
     const p: Progress = { ...emptyProgress(), fish: { [shared.id]: { caught: true, caughtGlowing: false } } };
     const c = facets(FISH, EMPTY_FILTERS, p, index);
-    expect(c.areas.get('palm-island')).toEqual({ total: 84, caught: 1, glow: 0, bred: 0, unlocked: 0 });
+    expect(c.areas.get('palm-island')).toEqual({ total: 84, caught: 1, glow: 0, bred: 0, locked: 18, unlocked: 0 });
     expect(c.spots.get('palm-island:Zone H')).toMatchObject({ total: 33, caught: 1 });
     expect(c.areas.get('club')?.total).toBe(80);
   });
@@ -196,19 +209,37 @@ describe('applyFilters', () => {
   });
 
   it.each([
-    ['palm-island:Zone E', 38, 6],       // the other 32 bite in other zones too
-    ['palm-island:Zone H', 33, 6],
-    ['moray-tournament:Zone D', 7, 1],   // only the zebra moray
-    ['seagull-harbor:Boat', 26, 26],
-    ['club:Fresh Water Pond', 31, 31],
-  ])('"only here" at %s: %i → %i fish', (spot, all, only) => {
-    expect(run({ spot })).toHaveLength(all);
-    expect(run({ spot, spotOnly: true })).toHaveLength(only);
-    expect(facets(FISH, { ...EMPTY_FILTERS, spot, area: spot.split(':')[0] }, emptyProgress(), index).spotOnly).toBe(only);
+    ['palm-island', 'E', 38, 38, 6],       // the other 32 bite in other zones too
+    ['palm-island', 'H', 33, 33, 6],
+    ['palm-island', 'BC', 43, 33, 6],      // any of B, C / in both / nowhere else
+    ['palm-island', 'EH', 47, 24, 13],
+    ['moray-tournament', 'D', 7, 7, 1],    // only the zebra moray
+  ] as const)('zones %s %s: any %i, all %i, only here %i', (area, zs, any, all, only) => {
+    const zones = new Set([...zs] as Zone[]);
+    for (const [zoneMode, n] of [['any', any], ['all', all], ['only', only]] as const) {
+      expect(run({ area, zones, zoneMode })).toHaveLength(n);
+    }
+    expect(facets(FISH, { ...EMPTY_FILTERS, area, zones }, emptyProgress(), index).zoneModes).toEqual({ any, all, only });
   });
 
-  it('"only here" ignores other areas: the Trout Farm rainbow trout also bites at Cool Mountain', () => {
-    expect(ids(run({ spot: 'laketown:Trout Farm', spotOnly: true }))).toContain('rainbow-trout');
+  it('a single picked zone shows the same fish as its spot used to', () => {
+    expect(ids(run({ area: 'palm-island', zones: new Set(['E']) }))).toEqual(ids(run({ spot: 'palm-island:Zone E' })));
+  });
+
+  it('zones only narrow a zoned area', () => {
+    expect(run({ area: 'laketown', zones: new Set(['A']) })).toHaveLength(run({ area: 'laketown' }).length);
+  });
+
+  it('map and index toggle zones of the picked area; the select and other areas pick one', () => {
+    const cur = { area: 'palm-island', zones: new Set<Zone>(['B']), zoneMode: 'all' as const };
+    expect([...locationPatch('palm-island:Zone C', cur, true).zones!]).toEqual(['B', 'C']);
+    const off = locationPatch('palm-island:Zone B', cur, true);
+    expect([...off.zones!]).toEqual([]);
+    expect(off.zoneMode).toBe('any');                      // "ve všech" needs two zones
+    expect([...locationPatch('palm-island:Zone C', cur).zones!]).toEqual(['C']);
+    expect([...locationPatch('moray-tournament:Zone C', cur, true).zones!]).toEqual(['C']);
+    expect(locationPatch('palm-island:Zone C', cur).spot).toBe('');
+    expect(locationPatch('cool-mountain:Raft', cur, true)).toMatchObject({ area: 'cool-mountain', spot: 'cool-mountain:Raft' });
   });
 
   it('Palm Island zones follow the official grid and are the island\'s spots', () => {
@@ -279,10 +310,11 @@ describe('applyFilters', () => {
     expect(facets(FISH, { ...EMPTY_FILTERS, sizeMin: 108 }, emptyProgress(), index).all.total).toBe(run({ sizeMin: 108 }).length);
   });
 
-  it('picking a spot sets its area, picking an area clears the spot', () => {
-    expect(locationPatch('cool-mountain:Raft')).toEqual({ area: 'cool-mountain', spot: 'cool-mountain:Raft', spotOnly: false, bred: '', unlocked: '', breeder: null });
-    expect(locationPatch('club')).toEqual({ area: 'club', spot: '', spotOnly: false, bred: '', unlocked: '', breeder: null });
-    expect(locationPatch('')).toEqual({ area: '', spot: '', spotOnly: false, bred: '', unlocked: '', breeder: null });
+  it('picking a spot sets its area, picking an area clears the spot and zones', () => {
+    expect(locationPatch('cool-mountain:Raft')).toEqual({ area: 'cool-mountain', spot: 'cool-mountain:Raft', zones: new Set(), breeder: null });
+    expect(locationPatch('club')).toEqual({ area: 'club', spot: '', zones: new Set(), breeder: null });
+    expect(locationPatch('')).toEqual({ area: '', spot: '', zones: new Set(), breeder: null });
+    expect(locationPatch('palm-island:Zone B')).toEqual({ area: 'palm-island', spot: '', zones: new Set(['B']), breeder: null });
   });
 
   it('combines with search', () => {
@@ -312,7 +344,7 @@ describe('breeder filter (Chovatelé)', () => {
 describe('URL round trip', () => {
   it('serializes and parses back', () => {
     const f: Filters = {
-      q: 'stika', area: 'backyard', spot: '', spotOnly: false, rarity: new Set([5, 4]), bait: new Set(['Fish', 'Insects']),
+      q: 'stika', area: 'backyard', spot: '', zones: new Set(), zoneMode: 'any', rarity: new Set([5, 4]), bait: new Set(['Fish', 'Insects']),
       status: 'uncaught', bred: 'no', unlocked: '', breeder: 7, hour: 22, month: 12, sizeMin: 10, sizeMax: 50,
     };
     const params = new URLSearchParams(Object.entries(serializeFilters(f)).filter(([, v]) => v) as [string, string][]);
@@ -324,13 +356,22 @@ describe('URL round trip', () => {
     expect(activeFilterCount(f)).toBe(11);
   });
 
-  it('"only here" round trips with a spot and is dropped without one', () => {
-    const f = parseFilters(new URLSearchParams('area=cool-mountain&spot=cool-mountain:Raft&only=1'), areaIds);
-    expect(f.spotOnly).toBe(true);
-    expect(serializeFilters(f).only).toBe('1');
+  it('zones and their mode round trip; dropped outside a zoned area', () => {
+    const f = parseFilters(new URLSearchParams('area=palm-island&zone=C,B,X&zmode=all'), areaIds);
+    expect(f).toMatchObject({ area: 'palm-island', spot: '', zoneMode: 'all' });
+    expect([...f.zones].sort()).toEqual(['B', 'C']);
+    expect(serializeFilters(f)).toMatchObject({ zone: 'B,C', zmode: 'all' });
     expect(activeFilterCount(f)).toBe(3);
-    expect(parseFilters(new URLSearchParams('area=cool-mountain&only=1'), areaIds).spotOnly).toBe(false);
-    expect(serializeFilters({ ...EMPTY_FILTERS, spotOnly: true }).only).toBeNull();
+    expect(parseFilters(new URLSearchParams('area=laketown&zone=B'), areaIds).zones.size).toBe(0);
+    expect(parseFilters(new URLSearchParams('area=palm-island&zmode=only'), areaIds).zoneMode).toBe('any');
+    expect(serializeFilters({ ...EMPTY_FILTERS, area: 'palm-island', zoneMode: 'only' }).zmode).toBeNull();
+  });
+
+  it('old zone links (a zone as the spot, "Jen odsud" = only=1) still work', () => {
+    const f = parseFilters(new URLSearchParams('area=palm-island&spot=palm-island:Zone E&only=1'), areaIds);
+    expect(f).toMatchObject({ area: 'palm-island', spot: '', zoneMode: 'only' });
+    expect([...f.zones]).toEqual(['E']);
+    expect(parseFilters(new URLSearchParams('spot=moray-tournament:Zone D'), areaIds)).toMatchObject({ area: 'moray-tournament', zoneMode: 'any' });
   });
 
   it('links to a heading area and its spots work; old Inside / Outside links are ignored', () => {
@@ -341,7 +382,8 @@ describe('URL round trip', () => {
 
   it('ignores junk instead of guessing', () => {
     const f = parseFilters(new URLSearchParams('area=atlantis&spot=club:Lava&rarity=0,7,x,3&bait=Worms,Fish&status=maybe&bred=yes&hour=24&month=0&sizemin=x&sizemax=-1'), areaIds);
-    expect(f).toEqual({ ...EMPTY_FILTERS, rarity: new Set([3]), bait: new Set(['Fish']) });
+    // bred=yes is a real value: kept, it only applies once Backyard is picked
+    expect(f).toEqual({ ...EMPTY_FILTERS, rarity: new Set([3]), bait: new Set(['Fish']), bred: 'yes' });
   });
 
   it('empty filters produce no query keys', () => {
@@ -357,7 +399,7 @@ describe('facets (counts next to filter options)', () => {
     const c = fx({});
     expect(c.all.total).toBe(FISH.length);
     expect(c.areas.get('pirate-cave')?.total).toBe(7);
-    expect(c.spots.get('cool-mountain:Raft')).toEqual({ total: 10, caught: 1, glow: 0, bred: 0, unlocked: 0 });
+    expect(c.spots.get('cool-mountain:Raft')).toEqual({ total: 10, caught: 1, glow: 0, bred: 0, locked: 0, unlocked: 0 });
     expect(c.bait.get('Insects')).toBe(337);
     expect([1, 2, 3, 4, 5].map(r => c.rarity.get(r))).toEqual([48, 102, 153, 150, 162]);
     expect(c.status).toEqual({ all: FISH.length, uncaught: FISH.length - 2, caught: 2, noglow: FISH.length - 1 });

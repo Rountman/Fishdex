@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FISH } from '../data';
+import { unlockArea } from '../data/types';
 import { emptyProgress, type Progress } from '../progress/schema';
 import { inAreas, parseAreaList, serializeAreaList } from './areaList';
 import { canCatch } from './catchable';
@@ -28,6 +29,15 @@ describe('canCatch', () => {
     expect(canCatch(raft, progress({ [raft.id]: { caught: false, caughtGlowing: false, unlocked: true } }))).toBe(true);
     const barracuda = FISH.find(f => f.areas.includes('lucky-raft') && f.areas.length > 1)!;
     expect(canCatch(barracuda, progress({}))).toBe(true);
+  });
+  it('needs only Jahni\'s fruit fish unlocked on Palm Island', () => {
+    const fruit = FISH.find(f => f.areas.includes('palm-island') && f.unlock?.some(u => u.kind === 'fruits'))!;
+    const free = FISH.find(f => f.areas.includes('palm-island') && !f.unlock?.some(u => u.kind === 'fruits'))!;
+    expect(canCatch(fruit, progress({}))).toBe(false);
+    expect(canCatch(fruit, progress({ [fruit.id]: { caught: false, caughtGlowing: false, unlocked: true } }))).toBe(true);
+    expect(canCatch(free, progress({}))).toBe(true);
+    expect(unlockArea(fruit)).toBe('palm-island');
+    expect(unlockArea(free)).toBeNull();
   });
 });
 

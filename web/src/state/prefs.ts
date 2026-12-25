@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import type { Lang } from '../i18n/strings';
 import { isTradePct, TRADE_DEFAULT } from '../market/trade';
 import { browserStorage } from '../progress/storage';
+import type { Bred } from './filters';
 import { DEFAULT_ZONE, isValidPref, type ZonePref } from '../time/zone';
 
 export const PREFS_KEY = 'fishdex:prefs:v1';
@@ -23,7 +24,11 @@ export type Prefs = {
   trade: { on: boolean; pct: number };
   /** Trh: "Kam dnes na ryby" unfolded; folded by default, the cards matter more. */
   bestOpen: boolean;
+  /** Ryby: "Za domem" and "Odemčeno: mám / nemám" stay picked across areas and visits ('' = all). */
+  have: { bred: Bred; unlocked: Bred };
 };
+
+const bredOf = (v: unknown): Bred => (v === 'yes' || v === 'no' ? v : '');
 
 const defaults = (): Prefs => ({
   lang: typeof navigator !== 'undefined' && !navigator.language?.toLowerCase().startsWith('cs') &&
@@ -34,6 +39,7 @@ const defaults = (): Prefs => ({
   hintAckAt: 0,
   trade: { on: true, pct: TRADE_DEFAULT },
   bestOpen: false,
+  have: { bred: '', unlocked: '' },
 });
 
 export function loadPrefs(): Prefs {
@@ -50,6 +56,7 @@ export function loadPrefs(): Prefs {
       hintAckAt: typeof v.hintAckAt === 'number' && v.hintAckAt >= 0 ? v.hintAckAt : 0,
       trade: { on: v.trade?.on !== false, pct: isTradePct(v.trade?.pct) ? v.trade.pct : TRADE_DEFAULT },
       bestOpen: v.bestOpen === true,
+      have: { bred: bredOf(v.have?.bred), unlocked: bredOf(v.have?.unlocked) },
     };
   } catch {
     return d;

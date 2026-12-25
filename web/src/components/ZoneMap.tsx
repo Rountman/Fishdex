@@ -3,10 +3,11 @@ import zoneGrid from '../data/palmZones.json';
 import { ZONES, type Zone, type ZonedArea } from '../data/types';
 import type { Spot } from '../i18n/dictionaries';
 import { useI18n } from '../i18n/context';
-import type { Facets, Tally } from '../state/filters';
+import type { Facets, Tally, ZoneMode } from '../state/filters';
+import { ZoneModeChips } from './ZoneModeChips';
 import styles from './ZoneMap.module.css';
 
-const EMPTY: Tally = { total: 0, caught: 0, glow: 0, bred: 0, unlocked: 0 };
+const EMPTY: Tally = { total: 0, caught: 0, glow: 0, bred: 0, locked: 0, unlocked: 0 };
 const spotOf = (z: Zone): Spot => `Zone ${z}`;
 const zoneValue = (area: ZonedArea, z: Zone) => `${area}:${spotOf(z)}`;
 
@@ -55,18 +56,21 @@ type Props = {
   /** Palm Island or the Moray tournament: both are fished on this map with the same zones. */
   area: ZonedArea;
   facets: Facets;
-  /** '' or '<area>:<Spot>' */
-  spot: string;
-  /** Same values as the area filter: '<area>' = the whole area, '<area>:Zone A' = one zone. */
-  onSelect: (value: string) => void;
+  /** Picked zones, empty = the whole area. */
+  zones: ReadonlySet<Zone>;
+  mode: ZoneMode;
+  /** Adds the zone to the picked ones or takes it away; the value is '<area>:Zone A'. */
+  onToggle: (value: string) => void;
+  /** Back to the whole area. */
+  onAll: () => void;
+  onMode: (mode: ZoneMode) => void;
 };
 
 /** Official Palm Island map with our zone layer; the list beside it is the keyboard / screen reader control. */
-export function ZoneMap({ area, facets, spot, onSelect }: Props) {
+export function ZoneMap({ area, facets, zones, mode, onToggle, onAll, onMode }: Props) {
   const { t } = useI18n();
-  const selected = ZONES.find(z => spot === zoneValue(area, z)) ?? null;
   const tally = (z: Zone) => facets.spots.get(zoneValue(area, z)) ?? EMPTY;
-  const pick = (z: Zone) => onSelect(z === selected ? area : zoneValue(area, z));
+  const pick = (z: Zone) => onToggle(zoneValue(area, z));
   const done = (x: Tally) => x.total > 0 && x.caught === x.total;
 
   return (
@@ -75,11 +79,11 @@ export function ZoneMap({ area, facets, spot, onSelect }: Props) {
       <div className={styles.body}>
         <div className={styles.chart}>
           <img src={MAP_SRC} alt={t.mapAlt(area)} width={1000} height={1000} />
-          <svg viewBox="0 0 12.5 12.5" aria-hidden="true" data-selection={selected !== null}>
+          <svg viewBox="0 0 12.5 12.5" aria-hidden="true" data-selection={zones.size > 0}>
             {SHAPES.map(s => {
               const x = tally(s.zone);
               return (
-                <g key={s.zone} className={styles.zone} data-zone={s.zone} data-selected={s.zone === selected} onClick={() => pick(s.zone)}>
+                <g key={s.zone} className={styles.zone} data-zone={s.zone} data-selected={zones.has(s.zone)} onClick={() => pick(s.zone)}>
                   <path className={styles.fill} d={s.fill} shapeRendering="crispEdges" />
                   <path className={styles.edge} d={s.edge} />
                   <g className={styles.label} transform={`translate(${s.label.x} ${s.label.y})`}>
@@ -100,7 +104,7 @@ export function ZoneMap({ area, facets, spot, onSelect }: Props) {
               return (
                 <li key={z}>
                   <button
-                    type="button" aria-pressed={z === selected} onClick={() => pick(z)} data-done={done(x)}
+                    type="button" aria-pressed={zones.has(z)} onClick={() => pick(z)} data-done={done(x)}
                     aria-label={t.zoneAria(z, x.caught, x.total)} style={{ '--zone': `var(--zone-${z.toLowerCase()})` } as CSSProperties}
                   >
                     <span className={styles.swatch} aria-hidden="true">{z}</span>
@@ -111,7 +115,8 @@ export function ZoneMap({ area, facets, spot, onSelect }: Props) {
               );
             })}
           </ul>
-          {selected && <button type="button" className="link" onClick={() => onSelect(area)}>{t.mapAll(area)}</button>}
+          {zones.size > 0 && <ZoneModeChips zones={zones} mode={mode} counts={facets.zoneModes} onMode={onMode} />}
+          {zones.size > 0 && <button type="button" className="link" onClick={onAll}>{t.mapAll(area)}</button>}
           <p className={styles.credit}>{t.mapCredit(area)}</p>
         </div>
       </div>
