@@ -309,16 +309,28 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Fishao běží jako desktopová appka Adobe AIR (ne v prohlížeči). Klient sám zapisuje protokol jako JSON řádky do
   `%APPDATA%\net.fishao.game\Local Store\packets.log` (při ~16 MB přesune do `packets.old.log`).
   Chrome výběr souboru z AppData blokuje („contains system files“, ověřeno 2026-12-25), proto Node most.
+- **macOS** (2026-12-25, na skutečném Macu **neověřeno**): oficiální klient Fishaa pro Mac (dmg z fishao.net) jen pro
+  Apple Silicon, nepodepsaný. Kde na Macu leží `packets.log` a jestli ho Mac klient vůbec píše, nevíme. Most zkouší
+  (`bridge/paths.mjs`, testy `paths.test.mjs`) `~/Library/Application Support/net.fishao.game/Local Store` (AIR 3.3+),
+  `~/Library/Preferences/…` (starší AIR), kontejner sandboxu a každou složku s „fishao“ v názvu; dokud log nenajde,
+  hledá znovu a vypíše, kde hledal (`--dir` přebije). Stav v `~/Library/Application Support/fishdex-bridge/`.
+  Až hráč s Macem potvrdí cestu, zapsat sem.
 - `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `node --test bridge/parse.test.mjs`.
 - **`fishdex-bridge.exe` bez instalace**: `cd bridge && npm install && npm run build:exe` → `bridge/dist/` (v .gitignore,
   ~94 MB, Node SEA: esbuild bundle do CJS + jména ryb z `data/` → blob → postject do kopie `node.exe`). Bez podpisu
   (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`.
+  Na Macu týž build udělá `bridge/dist/fishdex-bridge` (codesign --remove-signature → postject s `machoSegmentName`
+  → ad hoc `codesign --sign -`, bez Apple ID a notarizace) a `fishdex-bridge-macos.zip` (ditto, drží spustitelnost).
+  Build musí běžet na systému a CPU, pro který je (kopíruje vlastní node).
   Build staví v `dist/.build` a starý exe přepíše až na konci (běžící most Windows zamyká, build to pak řekne).
-- **Pro hráče: GitHub Release** (`.github/workflows/bridge-release.yml`, Windows runner: testy parseru, build exe, release
-  s návodem a SHA-256). Spouští ho tag `bridge-v1.2.3` (nebo ručně z Actions s verzí). Web odkazuje na
-  `releases/latest/download/fishdex-bridge.exe` (`BRIDGE_DOWNLOAD` v `src/game/bridge.ts`): hláška „Most do hry neběží“
-  pod hlavičkou (jen se zapnutým propojením, s „Jak na to“ a „Vypnout propojení“, `BridgeNotice`) a řádek v patičce.
-  Exe není podepsané (SmartScreen „Přesto spustit“, návod to říká). Chyba v exe
+- **Pro hráče: GitHub Release** (`.github/workflows/bridge-release.yml`: build na `windows-latest` a `macos-latest` (arm64,
+  na Macu i kontrola podpisu a že se spustí), pak jeden release s oběma soubory, návodem a dvěma SHA-256). Spouští ho tag `bridge-v1.2.3` (nebo ručně z Actions s verzí). Web odkazuje na
+  `releases/latest/download/fishdex-bridge.exe` / `fishdex-bridge-macos.zip` (`bridgeDownload(os)` v `src/game/bridge.ts`,
+  systém odhadne `bridgeOsOf` z prohlížeče, Mac → Mac, jinak Windows): hláška „Most do hry neběží“ pod hlavičkou (jen se
+  zapnutým propojením, odkaz a „Jak na to“ pro odhadnutý systém, přepnutí na druhý, „Vypnout propojení“, `BridgeNotice`)
+  a v patičce „Most do hry: Windows · macOS“.
+  Exe není podepsané (SmartScreen „Přesto spustit“, návod to říká), Mac verze není notarizovaná (Soukromí a zabezpečení
+  → „Přesto otevřít“, jako u hry). Chyba v exe
   (obsazený port = most už běží) nechá okno otevřené do Enteru. Log se začne číst až po získání portu.
 - **Úlovek** = záběr `protocol.sr.FishingResp` (`fishId` = fishao.net id = `Fish.netId`, `fishLength`, `isShiny`,
   `timestamp`) a hned potom ta ryba v inventáři (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,

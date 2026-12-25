@@ -6,7 +6,7 @@
 
 ## Česky
 
-Fishdex most je malý program pro Windows, který propojí hru **Fishao** s rybářským deníkem
+Fishdex most je malý program pro Windows a Mac, který propojí hru **Fishao** s rybářským deníkem
 **[Fishdex](https://rountman.github.io/Fishdex/)**.
 
 ### Co umí
@@ -24,7 +24,7 @@ Fishdex most je malý program pro Windows, který propojí hru **Fishao** s ryb�
 
 ### Co potřebuješ
 
-- Windows a Fishao jako aplikaci pro počítač.
+- Windows, nebo Mac s čipem M1 a novějším (jako hra), a Fishao jako aplikaci pro počítač.
 - Prohlížeč. Na okno nad hrou Chrome nebo Edge, zbytek funguje v jakémkoli.
 
 ### Jak na to
@@ -36,13 +36,28 @@ Fishdex most je malý program pro Windows, který propojí hru **Fishao** s ryb�
 4. Otevři [Fishdex](https://rountman.github.io/Fishdex/) a v hlavičce klikni na **Propojit s hrou**.
 5. Chrome se jednou zeptá na **přístup k zařízením v místní síti**. Povol to, jinak se web k mostu nedostane.
 
+### Na Macu
+
+Most pro Mac je nový a na skutečném Macu jsme ho zatím nezkoušeli. Kdyby nešel, napiš rountmanovi na Discordu.
+
+1. Stáhni **`fishdex-bridge-macos.zip`** dole v sekci *Assets* a rozbal ho (Safari to udělá samo).
+2. Na **`fishdex-bridge`** poklepej. Otevře se v Terminálu.
+3. Most není ověřený u Applu, takže ho macOS napoprvé nespustí, stejně jako hru Fishao. Otevři
+   **Nastavení systému → Soukromí a zabezpečení**, dole u fishdex-bridge klikni na **Přesto otevřít** a potvrď.
+   (Kdo radši Terminál: `xattr -d com.apple.quarantine ~/Downloads/fishdex-bridge`.)
+4. Nech okno Terminálu otevřené a pokračuj jako na Windows od bodu 4.
+
+Když most i se spuštěnou hrou píše **„Log hry zatím nevidím“**, vypíše, kde log hledal. Hra ho na Macu
+nejspíš ukládá jinam: pošli nám ten výpis. Most jde spustit i se složkou ručně:
+`~/Downloads/fishdex-bridge --dir "<složka s packets.log>"`.
+
 Hotovo. V hlavičce Fishdexu svítí **Hra: propojeno** a v okně mostu se u každého úlovku objeví řádek s ✓.
 Okno nad hrou otevřeš v **Trh › Můj inventář › Otevřít nad hrou**.
 
 ### Je to bezpečné? Není to cheat?
 
 Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). Z něj si vezme jen úlovky, inventář, album, rybník za domem, odemčené ryby na Lucky Raftu a lokaci.
+(na Windows `%APPDATA%\net.fishao.game\Local Store\packets.log`, na Macu ve složce hry v `~/Library`). Z něj si vezme jen úlovky, inventář, album, rybník za domem, odemčené ryby na Lucky Raftu a lokaci.
 
 - Do hry nesahá a nic jí neposílá.
 - Nečte heslo ani přihlášení.
@@ -71,13 +86,14 @@ Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
 ### Ukončení a odinstalace
 
 Most ukončíš zavřením jeho okna. Odinstalace: smaž `fishdex-bridge.exe` a složku `%APPDATA%\fishdex-bridge`
-(je v ní jen to, kde most v logu skončil, a poslední inventář).
+(je v ní jen to, kde most v logu skončil, a poslední inventář). Na Macu smaž `fishdex-bridge` a složku
+`~/Library/Application Support/fishdex-bridge`.
 
 ---
 
 ## English
 
-The Fishdex bridge is a small Windows program that links the game **Fishao** with the fishing journal
+The Fishdex bridge is a small program for Windows and Mac that links the game **Fishao** with the fishing journal
 **[Fishdex](https://rountman.github.io/Fishdex/)**.
 
 ### What it does
@@ -96,7 +112,7 @@ The Fishdex bridge is a small Windows program that links the game **Fishao** wit
 
 ### What you need
 
-- Windows and Fishao as the desktop app.
+- Windows, or a Mac with M1 or newer (like the game), and Fishao as the desktop app.
 - A browser. Chrome or Edge for the window over the game; everything else works in any browser.
 
 ### How to set it up
@@ -107,13 +123,28 @@ The Fishdex bridge is a small Windows program that links the game **Fishao** wit
 4. Open [Fishdex](https://rountman.github.io/Fishdex/) and click **Link the game** in the header.
 5. Chrome asks once for **access to devices on your local network**. Allow it, or the page cannot reach the bridge.
 
+### On a Mac
+
+The Mac bridge is new and has not been tried on a real Mac yet. If it does not work, message rountman on Discord.
+
+1. Download **`fishdex-bridge-macos.zip`** from *Assets* below and unzip it (Safari does that by itself).
+2. Double-click **`fishdex-bridge`**. It opens in Terminal.
+3. The bridge is not notarized by Apple, so macOS will not open it the first time, just like the Fishao game. Open
+   **System Settings → Privacy & Security**, click **Open Anyway** next to fishdex-bridge at the bottom and confirm.
+   (Terminal fans: `xattr -d com.apple.quarantine ~/Downloads/fishdex-bridge`.)
+4. Keep the Terminal window open and go on as on Windows from step 4.
+
+If the bridge keeps saying **"Log hry zatím nevidím"** (no game log yet) while the game runs, it lists where it
+looked. The Mac game probably keeps its log elsewhere: send us that list. You can also start the bridge with the
+folder yourself: `~/Downloads/fishdex-bridge --dir "<folder with packets.log>"`.
+
 Done. The Fishdex header shows **Game: linked**, and the bridge window prints a line with ✓ for every catch.
 Open the window over the game from **Market › My inventory › Open over the game**.
 
 ### Is it safe? Is it a cheat?
 
 The bridge **only reads a file the game itself saves** on your disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). It takes only catches, the inventory, the album, your backyard pond, your Lucky Raft unlocks and your location from it.
+(on Windows `%APPDATA%\net.fishao.game\Local Store\packets.log`, on a Mac in the game's folder under `~/Library`). It takes only catches, the inventory, the album, your backyard pond, your Lucky Raft unlocks and your location from it.
 
 - It does not touch the game and sends it nothing.
 - It never reads your password or login.
@@ -142,11 +173,12 @@ The bridge **only reads a file the game itself saves** on your disk
 ### Quitting and uninstalling
 
 Close the bridge window to quit. To uninstall, delete `fishdex-bridge.exe` and the folder `%APPDATA%\fishdex-bridge`
-(it only holds where the bridge stopped in the log and your last inventory).
+(it only holds where the bridge stopped in the log and your last inventory). On a Mac, delete `fishdex-bridge`
+and the folder `~/Library/Application Support/fishdex-bridge`.
 
 The bridge window talks Czech for now; the Fishdex page has a CZ / EN switch.
 
 ---
 
 <sub>Pro vývojáře / For developers: `node fishdex-bridge.mjs` (Node 24), testy `npm test`,
-exe `npm install && npm run build:exe`. Podrobnosti v [CLAUDE.md](https://github.com/Rountman/Fishdex/blob/main/CLAUDE.md#most-do-hry-bridge).</sub>
+exe `npm install && npm run build:exe` (na Macu vznikne `fishdex-bridge` + zip / on a Mac it builds `fishdex-bridge` + zip). Podrobnosti v [CLAUDE.md](https://github.com/Rountman/Fishdex/blob/main/CLAUDE.md#most-do-hry-bridge).</sub>
