@@ -64,6 +64,7 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Discord's own address of an avatar. It holds the Discord id: only for that user and for admins, never in public. */
 export function avatarUrl(discordId: string, hash: string | null): string | null {
   return hash ? `https://cdn.discordapp.com/avatars/${discordId}/${hash}.png?size=96` : null;
 }
@@ -71,9 +72,19 @@ export function avatarUrl(discordId: string, hash: string | null): string | null
 const hiddenOf = (r: Pick<Row, 'hidden' | 'reports'>): Hidden =>
   r.hidden ? 'admin' : r.reports >= AUTO_HIDE_REPORTS ? 'reports' : null;
 
-function entryOf(r: Row) {
+/**
+ * The avatar as everyone sees it: served by us under the entry number, so the Discord id stays here. `v` changes
+ * with the picture (browsers keep it for a day). A hidden entry has no public avatar; only its owner and admins get here.
+ */
+async function publicAvatar(r: Row, origin: string): Promise<string | null> {
+  if (!r.avatar) return null;
+  if (hiddenOf(r)) return avatarUrl(r.discord_id, r.avatar);
+  return `${origin}/breeders/${r.no}/avatar?v=${(await sha256(r.avatar)).slice(0, 8)}`;
+}
+
+async function entryOf(r: Row, origin: string) {
   return {
-    no: r.no, nick: r.nick, avatar: avatarUrl(r.discord_id, r.avatar), fish: JSON.parse(r.fish) as string[], updatedAt: r.updated_at,
+    no: r.no, nick: r.nick, avatar: await publicAvatar(r, origin), fish: JSON.parse(r.fish) as string[], updatedAt: r.updated_at,
     counts: r.caught_n === null ? null : { caught: r.caught_n, glowing: r.glowing_n ?? 0 },
   };
 }
@@ -144,8 +155,8 @@ export function createApp(deps: Deps) {
     return r?.catches ? JSON.parse(r.catches) as Catches : null;
   }
 
-  async function myEntry(r: Row | null) {
-    return r ? { ...entryOf(r), hidden: hiddenOf(r), catches: await catchesOf(r.discord_id) } : null;
+  async function myEntry(r: Row | null, origin: string) {
+    return r ? { ...await entryOf(r, origin), hidden: hiddenOf(r), catches: await catchesOf(r.discord_id) } : null;
   }
 
   function returnUrl(raw: string | null): URL {
@@ -166,11 +177,11 @@ export function createApp(deps: Deps) {
     const viewer = await session(req);
     const admin = !!viewer && config.adminIds.has(viewer.discord_id);
     const { results } = await db.prepare(`${ROW_SQL} WHERE u.banned = 0 ORDER BY b.no`).all<Row>();
-    const entries = results.flatMap(r => {
-      const hidden = hiddenOf(r);
-      if (hidden && !admin) return [];
-      return [admin ? { ...entryOf(r), hidden, reports: r.reports } : entryOf(r)];
-    });
+    const { origin } = new URL(req.url);
+    const entries = await Promise.all(results.filter(r => admin || !hiddenOf(r)).map(async r => {
+      const entry = await entryOf(r, origin);
+      return admin ? { ...entry, hidden: hiddenOf(r), reports: r.reports } : entry;
+    }));
     // anonymous lists may be cached briefly; anything personal never is
     return json(req, { entries }, 200, viewer ? {} : { 'Cache-Control': 'public, max-age=30' });
   }
@@ -241,7 +252,7 @@ export function createApp(deps: Deps) {
       admin: config.adminIds.has(u.discord_id),
       banned: !!u.banned,
       avatar: avatarUrl(u.discord_id, u.avatar),
-      entry: await myEntry(await rowByUser(u.discord_id)),
+      entry: await myEntry(await rowByUser(u.discord_id), new URL(req.url).origin),
     });
   }
 
@@ -297,7 +308,7 @@ export function createApp(deps: Deps) {
       if (String(e).includes('UNIQUE')) throw new HttpError(409, 'nick_taken');
       throw e;
     }
-    return json(req, { entry: await myEntry(await rowByUser(u.discord_id)) });
+    return json(req, { entry: await myEntry(await rowByUser(u.discord_id), new URL(req.url).origin) });
   }
 
   async function deleteMe(req: Request) {
@@ -327,6 +338,18 @@ export function createApp(deps: Deps) {
     if (!c) throw new HttpError(404, 'not_published');
     // never cached: after "stop publishing" nobody should still get the lists
     return json(req, c);
+  }
+
+  /** The picture itself, fetched from Discord here: neither its address nor any Discord header goes out. */
+  async function avatar(no: string) {
+    const r = await target(no);
+    const url = hiddenOf(r) ? null : avatarUrl(r.discord_id, r.avatar);
+    if (!url) throw new HttpError(404, 'not_found');
+    const res = await deps.fetch(url);
+    if (!res.ok || !/^image\/(png|webp|jpeg|gif)$/.test(res.headers.get('Content-Type') ?? '')) throw new HttpError(502, 'avatar_failed');
+    return new Response(res.body, {
+      headers: { 'Content-Type': res.headers.get('Content-Type')!, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' },
+    });
   }
 
   async function report(req: Request, no: string) {
@@ -426,6 +449,8 @@ export function createApp(deps: Deps) {
     if (p && m === 'POST') return report(req, p[1]);
     p = /^\/breeders\/(\d{1,9})\/catches$/.exec(path);
     if (p && m === 'GET') return catches(req, p[1]);
+    p = /^\/breeders\/(\d{1,9})\/avatar$/.exec(path);
+    if (p && m === 'GET') return avatar(p[1]);
     p = /^\/admin\/breeders\/(\d{1,9})(?:\/(hide|restore|ban))?$/.exec(path);
     if (p && m === 'POST' && p[2]) return moderate(req, p[1], p[2]);
     if (p && m === 'DELETE' && !p[2]) return moderate(req, p[1], 'delete');

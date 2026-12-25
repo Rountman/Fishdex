@@ -27,6 +27,9 @@ const fakeFetch: typeof fetch = async (input, init) => {
     return Response.json({ access_token: `at-${body.get('code')}` });
   }
   if (url === 'https://discord.com/api/users/@me') return Response.json({ ...discordUser, username: 'never-shown' });
+  if (url.startsWith('https://cdn.discordapp.com/avatars/')) {
+    return new Response(`png of ${url}`, { headers: { 'Content-Type': 'image/png', 'X-Discord': url } });
+  }
   throw new Error(`unexpected fetch ${url}`);
 };
 
@@ -230,17 +233,35 @@ describe('register and moderation', () => {
     await publish(owner, 'Ošklivé_jméno', [F1, F2]);
   });
 
-  it('lists public entries with avatar and no Discord name, cacheable when anonymous', async () => {
+  it('lists public entries with avatar and no Discord name or id, cacheable when anonymous', async () => {
     const res = await req('GET', '/breeders');
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=30');
     expect(res.headers.get('Vary')).toBe('Origin, Authorization');
     const list = (await res.json() as { entries: unknown[] }).entries;
     expect(list).toEqual([{
       no: 1, nick: 'Ošklivé_jméno', fish: [F1, F2].sort(), updatedAt: clock, counts: null,
-      avatar: `https://cdn.discordapp.com/avatars/600000000000000001/${AVATAR}.png?size=96`,
+      avatar: expect.stringMatching(/^https:\/\/api\.test\/breeders\/1\/avatar\?v=[0-9a-f]{8}$/),
     }]);
-    expect(JSON.stringify(list)).not.toContain('never-shown');
+    expect(JSON.stringify(list)).not.toMatch(/never-shown|600000000000000001|discordapp/);
     expect((await req('GET', '/breeders', { token: owner })).headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('serves the avatar itself, without the Discord id, and not for hidden or missing entries', async () => {
+    const [{ avatar }] = await entries() as { avatar: string }[];
+    const res = await app(new Request(avatar));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(`png of https://cdn.discordapp.com/avatars/600000000000000001/${AVATAR}.png?size=96`);
+    expect(Object.fromEntries(res.headers)).toEqual({
+      'content-type': 'image/png', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff',
+    });
+    expect((await req('GET', '/breeders/99/avatar')).status).toBe(404);
+    discordFails = true;
+    expect((await app(new Request(avatar))).status).toBe(502);
+    discordFails = false;
+    await req('POST', '/admin/breeders/1/hide', { token: admin });
+    expect((await app(new Request(avatar))).status).toBe(404);
+    // an admin still sees the picture of a hidden entry
+    expect((await entries(admin))[0].avatar).toContain('https://cdn.discordapp.com/');
   });
 
   it('hides an entry after enough reports from different users', async () => {

@@ -3,7 +3,9 @@
 //   GET /dev/as?id=<discord id>   who the next "Přihlásit přes Discord" logs in as (default 100…01)
 //   --seed                        fills the register with sample players and a Fish Market snapshot
 //                                 (the 100 real prices of 2026-12-03, other fish without a price)
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { ALL_FISH, BACKYARD, createApp } from '../src/app';
 import { refreshMarket } from '../src/market';
 import { encodeMarket, fullMarket } from './market-fixture';
@@ -12,6 +14,7 @@ import { memoryDb } from './sqlite';
 const PORT = Number(process.env.PORT ?? 8787);
 const ADMIN = '428601328571514900';
 let nextUser = '100000000000000001';
+const AVATAR = readFileSync(join(import.meta.dirname, '..', '..', 'images', 'fish', 'acanthodes.png'));
 
 const db = memoryDb();
 const app = createApp({
@@ -21,10 +24,13 @@ const app = createApp({
     clientId: 'dev', clientSecret: 'dev', adminIds: new Set([ADMIN]),
     allowedOrigins: ['http://localhost:5173', 'http://localhost:4173'],
   },
-  // fake Discord: the token endpoint accepts anything, /users/@me returns `nextUser`
-  fetch: async input => String(input).endsWith('/oauth2/token')
-    ? Response.json({ access_token: 'dev' })
-    : Response.json({ id: nextUser, avatar: null }),
+  // fake Discord: the token endpoint accepts anything, /users/@me returns `nextUser`, every avatar is the same fish
+  fetch: async input => {
+    const url = String(input);
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'dev' });
+    if (url.startsWith('https://cdn.discordapp.com/')) return new Response(AVATAR, { headers: { 'Content-Type': 'image/png' } });
+    return Response.json({ id: nextUser, avatar: 'a'.repeat(32) });
+  },
 });
 
 /** Runs the whole OAuth round trip in place of the Discord consent screen. */
