@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+// Fishdex bridge: reads the log the Fishao client itself writes to disk and hands your catches to Fishdex.
+//
+//   node bridge/fishdex-bridge.mjs [--dir "<folder with packets.log>"] [--port 47613] [--from-start]
+//
+// Read-only: never talks to the game or its server, never touches the game files, reads only
+// %APPDATA%\net.fishao.game\Local Store\packets.log (+ packets.old.log after the game rotates it).
+// Fishdex (https://rountman.github.io or a localhost dev server) connects to http://127.0.0.1:<port>/events.
+import { createServer } from 'node:http';
+import { open, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createParser } from './parse.mjs';
+
+const VERSION = 1;
+const args = process.argv.slice(2);
+const arg = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const APPDATA = process.env.APPDATA ?? join(process.env.HOME ?? '.', '.config');
+const LOG_DIR = arg('--dir') ?? join(APPDATA, 'net.fishao.game', 'Local Store');
+const PORT = Number(arg('--port') ?? 47613);
+const FROM_START = args.includes('--from-start');
+const STATE_FILE = join(APPDATA, 'fishdex-bridge', 'state.json');
+const CURRENT = join(LOG_DIR, 'packets.log');
+const OLD = join(LOG_DIR, 'packets.old.log');
+const HEAD_BYTES = 64; // identifies a log file: its first line starts with a timestamp
+const QUEUE_MAX = 1000;
+const ORIGINS = new Set(['https://rountman.github.io']);
+const isAllowedOrigin = (o) => !!o && (ORIGINS.has(o) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o));
+
+// Optional names for the console; the bridge works without them.
+const names = await (async () => {
+  try {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const net = JSON.parse(await readFile(join(here, '..', 'data', 'fishao_net.json'), 'utf8'));
+    return Object.fromEntries(net.fish.map((f) => [f.id, f.name]));
+  } catch {
+    return {};
+  }
+})();
+
+// ---- persisted state: where we stopped in which file, and catches Fishdex has not confirmed yet ----
+/** @type {{ head: string | null, offset: number, seq: number, queue: any[] }} */
+let state = { head: null, offset: 0, seq: 0, queue: [] };
+try {
+  state = { ...state, ...JSON.parse(await readFile(STATE_FILE, 'utf8')) };
+} catch {}
+let saveTimer = null;
+const save = () => {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await mkdir(dirname(STATE_FILE), { recursive: true });
+      await writeFile(STATE_FILE, JSON.stringify(state));
+    } catch (e) {
+      console.error('Nejde uložit stav:', e.message);
+    }
+  }, 300);
+};
+
+// ---- reading the log ----
+const parser = createParser();
+let location = { locationId: null, sublocationId: null };
+const clients = new Set();
+
+async function headOf(file) {
+  if (!existsSync(file)) return null;
+  const fh = await open(file, 'r');
+  try {
+    const buf = Buffer.alloc(HEAD_BYTES);
+    const { bytesRead } = await fh.read(buf, 0, HEAD_BYTES, 0);
+    return bytesRead === HEAD_BYTES ? buf.toString('latin1') : null;
+  } finally {
+    await fh.close();
+  }
+}
+
+const feed = (text) => {
+  for (const line of text.split('\n')) for (const ev of parser.push(line)) onEvent(ev);
+};
+
+/**
+ * Reads `file` from `from`, feeding whole lines to the parser, and returns the offset just after the last
+ * complete line (so it never stops inside a line or a multi-byte character). With `final`, a last line
+ * without a newline is fed too (the old file after rotation will not grow any more).
+ */
+async function readFrom(file, from, final = false) {
+  const fh = await open(file, 'r');
+  try {
+    const { size } = await fh.stat();
+    let pos = from;
+    const buf = Buffer.alloc(1 << 20);
+    while (pos < size) {
+      const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, size - pos), pos);
+      if (!bytesRead) break;
+      const end = buf.lastIndexOf(0x0a, bytesRead - 1);
+      if (end < 0) {
+        if (final || bytesRead === buf.length) {
+          feed(buf.toString('utf8', 0, bytesRead));
+          pos += bytesRead;
+          continue;
+        }
+        break; // a line still being written: wait for the rest
+      }
+      feed(buf.toString('utf8', 0, end));
+      pos += end + 1;
+    }
+    return pos;
+  } finally {
+    await fh.close();
+  }
+}
+
+function onEvent(ev) {
+  if (ev.type === 'catch') {
+    const item = { seq: ++state.seq, ...ev };
+    state.queue.push(item);
+    if (state.queue.length > QUEUE_MAX) state.queue.splice(0, state.queue.length - QUEUE_MAX);
+    save();
+    const name = names[ev.netId] ?? `ryba ${ev.netId}`;
+    console.log(`${new Date(ev.at).toLocaleTimeString('cs-CZ')}  ✓ ${name}${ev.glowing ? ' ✦ zářivá' : ''}  ${ev.length} cm${ev.worth != null ? `, ${ev.worth} FB` : ''}`);
+    broadcast('catch', item, item.seq);
+  } else {
+    if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
+    else location = { ...location, sublocationId: ev.sublocationId };
+    broadcast('location', location);
+  }
+}
+
+let busy = false;
+async function tick() {
+  if (busy) return;
+  busy = true;
+  try {
+    if (!existsSync(CURRENT)) return;
+    const head = await headOf(CURRENT);
+    if (!head) return;
+    if (state.head === null) {
+      // First run: start at the end (or the beginning with --from-start), so old history does not flood in.
+      state.head = head;
+      state.offset = FROM_START ? 0 : (await stat(CURRENT)).size;
+      save();
+    } else if (head !== state.head) {
+      // The game rotated the log (or it was replaced): finish the old file if it is ours, then start the new one.
+      if ((await headOf(OLD)) === state.head) await readFrom(OLD, state.offset, true);
+      state.head = head;
+      state.offset = 0;
+      save();
+    }
+    const { size } = await stat(CURRENT);
+    if (size < state.offset) state.offset = 0;
+    if (size > state.offset) {
+      const next = await readFrom(CURRENT, state.offset);
+      if (next !== state.offset) {
+        state.offset = next;
+        save();
+      }
+    }
+  } catch (e) {
+    console.error('Čtení logu selhalo:', e.message);
+  } finally {
+    busy = false;
+  }
+}
+
+// ---- server for Fishdex: Server-Sent Events + acknowledgement ----
+function broadcast(event, data, id) {
+  const msg = `${id != null ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of clients) res.write(msg);
+}
+
+const server = createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  const host = req.headers.host ?? '';
+  // DNS rebinding guard: only answer requests addressed to this machine.
+  if (host !== `127.0.0.1:${PORT}` && host !== `localhost:${PORT}`) return void res.writeHead(421).end();
+  if (!isAllowedOrigin(origin)) return void res.writeHead(403).end('Fishdex bridge: origin not allowed');
+  const cors = {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Private-Network': 'true',
+    Vary: 'Origin',
+  };
+  const url = new URL(req.url ?? '/', `http://${host}`);
+
+  if (req.method === 'OPTIONS') return void res.writeHead(204, cors).end();
+
+  if (req.method === 'GET' && url.pathname === '/events') {
+    res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location })}\n\n`);
+    for (const item of state.queue) res.write(`id: ${item.seq}\nevent: catch\ndata: ${JSON.stringify(item)}\n\n`);
+    clients.add(res);
+    const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
+    req.on('close', () => {
+      clearInterval(ping);
+      clients.delete(res);
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && url.pathname === '/ack') {
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 1000) return void res.writeHead(413, cors).end();
+    }
+    const upTo = Number(JSON.parse(raw || '{}').upTo);
+    if (Number.isFinite(upTo)) {
+      state.queue = state.queue.filter((it) => it.seq > upTo);
+      save();
+    }
+    return void res.writeHead(204, cors).end();
+  }
+
+  if (req.method === 'GET' && url.pathname === '/status') {
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+    return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location }));
+  }
+
+  res.writeHead(404, cors).end();
+});
+
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} je obsazený (běží most už jednou?). Zkus --port.` : e.message);
+  process.exit(1);
+});
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`Fishdex most běží na http://127.0.0.1:${PORT}`);
+  console.log(existsSync(CURRENT) ? `Čtu ${CURRENT}` : `Log zatím neexistuje: ${CURRENT} (spusť hru)`);
+  if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
+  console.log('Nech okno otevřené. Ukončení: Ctrl+C.\n');
+});
+
+await tick();
+setInterval(tick, 1000);

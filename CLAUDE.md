@@ -18,6 +18,7 @@ web/           # samotná webovka (Vite + React + TS)
   src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
   src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
 worker/        # Cloudflare Worker + D1: registr hráčů a hodinové stahování cen z fishao.net (market.ts)
+bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
 
@@ -302,6 +303,24 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Lokálně bez Cloudflare: `worker/test/dev-server.ts --seed` (stejná aplikace nad node:sqlite, falešný Discord),
   web s `VITE_API_URL=http://localhost:8787`. Bez `VITE_API_URL` záložka jen řekne, že registr není zapnutý.
 - Mockup: `prototypes/c-chovatele/`.
+
+## Most do hry (`bridge/`)
+
+- Fishao běží jako desktopová appka Adobe AIR (ne v prohlížeči). Klient sám zapisuje protokol jako JSON řádky do
+  `%APPDATA%\net.fishao.game\Local Store\packets.log` (při ~16 MB přesune do `packets.old.log`).
+  Chrome výběr souboru z AppData blokuje („contains system files“, ověřeno 2026-12-25), proto Node most.
+- `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `node --test bridge/parse.test.mjs`.
+- **Úlovek** = záběr `protocol.sr.FishingResp` (`fishId` = fishao.net id = `Fish.netId`, `fishLength`, `isShiny`,
+  `timestamp`) a hned potom ta ryba v kbelíku (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,
+  `worth` = prodejní cena). Utečená ryba do kbelíku nepřijde, další nához (`StartFishingReq`) záběr zruší.
+  Lokace: `EnterLocation.locationId` (fishao.net id lokace), `EnterSublocationReq.id`.
+- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`), `POST /ack {upTo}`,
+  `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
+  a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).
+- **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
+  login (`sid`) ani `FishingRsltReq` (`protect_key`) se nikdy nečtou ani neposílají. Nikdy neodchytávat síťový
+  provoz, neupravovat SWF, nečíst paměť hry, nic neautomatizovat, nic neposílat hře ani jejímu serveru.
+- Web zatím úlovky nepřijímá (další krok: posluchač, toast „Z hry“ s Vrátit, overlay přes Document PiP).
 
 ## Časové pásmo
 
