@@ -40,6 +40,23 @@ export type Unlock =
   | { kind: 'clubPoints'; points: number }    // the club needs this many club points
   | { kind: 'clubEarly'; coins: number };     // unlocked early in club waters for fishcoins
 
+/** Fossil pieces of one fossil collection (fishaofunwiki: "Fossil A, B, C, D and E"); all five unlock the fish. */
+export const FOSSIL_PIECES = ['A', 'B', 'C', 'D', 'E'] as const;
+export type FossilPiece = typeof FOSSIL_PIECES[number];
+
+/**
+ * A fruit combo that does not unlock a fish (energy, a lure, a rod, fishbucks). Only on fishaofunwiki, fishao.net
+ * lists just the fish ones (`Unlock` kind 'fruits'); the UI labels these with the source.
+ */
+export type FruitReward = {
+  fruits: Fruit[];
+  kind: 'energy' | 'lure' | 'rod' | 'fishbucks';
+  /** The game's item name (English), e.g. "Frog Lure". */
+  title: string;
+  /** Energy or fishbucks. */
+  amount?: number;
+};
+
 export type Fish = {
   /** Stable progress key, never changes. */
   id: string;

@@ -1,0 +1,370 @@
+{
+  "source": "fishaofunwiki",
+  "source_url": "https://fishaowiki.com/category/fruit-combos",
+  "bundle": "/assets/v2-fruit-combos-C6vYt9vx.js",
+  "fetched_at": "2026-12-25T13:05:14.563Z",
+  "fruits": [
+    {
+      "name": "Banana",
+      "image": "images/fruits/banana.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/banana.webp"
+    },
+    {
+      "name": "Coconut",
+      "image": "images/fruits/coconut.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/coconut.webp"
+    },
+    {
+      "name": "Kiwi",
+      "image": "images/fruits/kiwi.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/kiwi.webp"
+    },
+    {
+      "name": "Lemon",
+      "image": "images/fruits/lemon.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/lemon.webp"
+    },
+    {
+      "name": "Mango",
+      "image": "images/fruits/mango.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/mango.webp"
+    },
+    {
+      "name": "Orange",
+      "image": "images/fruits/orange.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/orange.webp"
+    },
+    {
+      "name": "Papaya",
+      "image": "images/fruits/papaya.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/papaya.webp"
+    },
+    {
+      "name": "Pineapple",
+      "image": "images/fruits/pineapple.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/pineapple.webp"
+    },
+    {
+      "name": "Pitaya",
+      "image": "images/fruits/pitaya.webp",
+      "source_image": "https://fishaowiki.com/fruit-combos/pitaya.webp"
+    }
+  ],
+  "combos": [
+    {
+      "id": 1,
+      "fruits": [
+        "Coconut",
+        "Coconut",
+        "Coconut"
+      ],
+      "result": {
+        "type": "energy",
+        "title": "5 Energy",
+        "amount": 5
+      }
+    },
+    {
+      "id": 2,
+      "fruits": [
+        "Lemon",
+        "Orange",
+        "Lemon"
+      ],
+      "result": {
+        "type": "energy",
+        "title": "10 Energy",
+        "amount": 10
+      }
+    },
+    {
+      "id": 3,
+      "fruits": [
+        "Papaya",
+        "Papaya",
+        "Mango"
+      ],
+      "result": {
+        "type": "lure",
+        "title": "Frog Lure"
+      }
+    },
+    {
+      "id": 4,
+      "fruits": [
+        "Coconut",
+        "Banana",
+        "Banana"
+      ],
+      "result": {
+        "type": "rod",
+        "title": "Brown Simple Rod"
+      }
+    },
+    {
+      "id": 5,
+      "fruits": [
+        "Kiwi",
+        "Kiwi",
+        "Kiwi"
+      ],
+      "result": {
+        "type": "currency",
+        "title": "500 Fishbucks",
+        "amount": 500
+      }
+    },
+    {
+      "id": 6,
+      "fruits": [
+        "Pitaya",
+        "Banana",
+        "Banana"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Trumpetfish",
+        "fish_en": "Trumpetfish",
+        "fishdex_id": "trumpetfish"
+      }
+    },
+    {
+      "id": 7,
+      "fruits": [
+        "Papaya",
+        "Orange",
+        "Pitaya"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Queen Parrotfish",
+        "fish_en": "Queen Parrotfish",
+        "fishdex_id": "queen-parrotfish"
+      }
+    },
+    {
+      "id": 8,
+      "fruits": [
+        "Banana",
+        "Lemon",
+        "Lemon"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Spanish Hogfish",
+        "fish_en": "Spanish Hogfish",
+        "fishdex_id": "spanish-hogfish"
+      }
+    },
+    {
+      "id": 9,
+      "fruits": [
+        "Lemon",
+        "Lemon",
+        "Lemon"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Yellow Tang",
+        "fish_en": "Yellow Tang",
+        "fishdex_id": "yellow-tang"
+      }
+    },
+    {
+      "id": 10,
+      "fruits": [
+        "Pitaya",
+        "Papaya",
+        "Pitaya"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Fantail Filefish",
+        "fish_en": "Fantail Filefish",
+        "fishdex_id": "fantail-filefish"
+      }
+    },
+    {
+      "id": 11,
+      "fruits": [
+        "Coconut",
+        "Coconut",
+        "Orange"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Hogfish",
+        "fish_en": "Hogfish",
+        "fishdex_id": "hogfish"
+      }
+    },
+    {
+      "id": 12,
+      "fruits": [
+        "Orange",
+        "Pineapple",
+        "Orange"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Blackbar Soldierfish",
+        "fish_en": "Blackbar Soldierfish",
+        "fishdex_id": "blackbar-soldierfish"
+      }
+    },
+    {
+      "id": 13,
+      "fruits": [
+        "Mango",
+        "Papaya",
+        "Pineapple"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Yellowhead Wrasse",
+        "fish_en": "Yellowhead Wrasse",
+        "fishdex_id": "yellowhead-wrasse"
+      }
+    },
+    {
+      "id": 14,
+      "fruits": [
+        "Kiwi",
+        "Pitaya",
+        "Kiwi"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Bluespotted Grouper",
+        "fish_en": "Bluespotted Grouper",
+        "fishdex_id": "blue-spotted-grouper"
+      }
+    },
+    {
+      "id": 15,
+      "fruits": [
+        "Pitaya",
+        "Mango",
+        "Papaya"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Blue Parrotfish",
+        "fish_en": "Blue Parrotfish",
+        "fishdex_id": "blue-parrotfish"
+      }
+    },
+    {
+      "id": 16,
+      "fruits": [
+        "Orange",
+        "Pitaya",
+        "Banana"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Picasso Triggerfish",
+        "fish_en": "Picasso Triggerfish",
+        "fishdex_id": "picasso-triggerfish"
+      }
+    },
+    {
+      "id": 17,
+      "fruits": [
+        "Lemon",
+        "Coconut",
+        "Coconut"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Yellowtail Wrasse",
+        "fish_en": "Yellowtail Wrasse",
+        "fishdex_id": "yellowtail-wrasse"
+      }
+    },
+    {
+      "id": 18,
+      "fruits": [
+        "Orange",
+        "Orange",
+        "Pitaya"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Pinktail Triggerfish",
+        "fish_en": "Pinktail Triggerfish",
+        "fishdex_id": "pinktail-triggerfish"
+      }
+    },
+    {
+      "id": 19,
+      "fruits": [
+        "Pitaya",
+        "Pineapple",
+        "Pineapple"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Peacock Flounder",
+        "fish_en": "Peacock Flounder",
+        "fishdex_id": "peacock-flounder"
+      }
+    },
+    {
+      "id": 20,
+      "fruits": [
+        "Pitaya",
+        "Coconut",
+        "Coconut"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Midnight Parrotfish",
+        "fish_en": "Midnight Parrotfish",
+        "fishdex_id": "midnight-parrotfish"
+      }
+    },
+    {
+      "id": 21,
+      "fruits": [
+        "Pineapple",
+        "Banana",
+        "Papaya"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Titan Triggerfish",
+        "fish_en": "Titan Triggerfish",
+        "fishdex_id": "titan-triggerfish"
+      }
+    },
+    {
+      "id": 22,
+      "fruits": [
+        "Banana",
+        "Pineapple",
+        "Banana"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Bluestripe Snapper",
+        "fish_en": "Bluestripe Snapper",
+        "fishdex_id": "bluestripe-snapper"
+      }
+    },
+    {
+      "id": 23,
+      "fruits": [
+        "Orange",
+        "Orange",
+        "Banana"
+      ],
+      "result": {
+        "type": "fish",
+        "title": "Orange-banded Pipefish",
+        "fish_en": "Orange-banded Pipefish",
+        "fishdex_id": "orange-banded-pipefish"
+      }
+    }
+  ]
+}

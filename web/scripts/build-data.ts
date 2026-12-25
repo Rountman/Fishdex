@@ -3,6 +3,7 @@
  *   src/data/fish.json, src/data/areas.json  – only the fields the UI needs
  *   public/fish/<id>.webp                      – same pixel size, never upscaled
  *   src/data/furniture.json, furnitureCollections.json, public/furniture/[sets/]<id>.webp
+ *   src/data/fruitRewards.json, public/fruits/<fruit>.webp   – fruit combos without a fish (fishaofunwiki)
  * data/ is never modified. Unknown locations, places, baits, fruits or broken records fail the build.
  *
  * Run: npm run data   (also runs before dev and build)
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { FRUITS, SPOTS, type Bait, type Fruit, type Spot } from '../src/i18n/dictionaries.ts';
 import {
-  FURNITURE_RARITIES, type Area, type AreaKind, type Availability, type Fish, type FurnitureCollection, type FurnitureItem,
+  FURNITURE_RARITIES, type Area, type AreaKind, type Availability, type Fish, type FruitReward, type FurnitureCollection, type FurnitureItem,
   type FurnitureRarity, type FurnitureType, type MonthRange, type Schedule, type Unlock, type Zone, ZONES, isZonedArea,
 } from '../src/data/types.ts';
 import { basePrice, marketRange, priceMultipliers, type NetLocation } from '../src/market/estimate.ts';
@@ -24,6 +25,7 @@ const OUT_DATA = join(WEB, 'src', 'data');
 const OUT_IMG = join(WEB, 'public', 'fish');
 const OUT_FURN = join(WEB, 'public', 'furniture');
 const OUT_MAPS = join(WEB, 'public', 'maps');
+const OUT_FRUITS = join(WEB, 'public', 'fruits');
 
 // --- source shapes (only what we read) -------------------------------------
 /** The archive scrape (data/fish.json) gives the id list, names, world record and image. */
@@ -359,6 +361,41 @@ async function buildFurniture(): Promise<{ items: FurnitureItem[]; collections: 
   return { items, collections, bytes };
 }
 
+// --- fruit combos (data/fruit_combos.json, fishaofunwiki) --------------------
+// Fish combos come from fishao.net (Fish.unlock); from the community wiki only the combos with another reward
+// and the fruit pictures (user decision 2026-12-25). Differences in fish combos are in data/fruit-combos-report.md.
+type SrcFruitCombos = {
+  fruits: { name: string; image: string }[];
+  combos: { fruits: string[]; result: { type: string; title: string; amount?: number; fish_en?: string } }[];
+};
+const REWARD_KIND: Record<string, FruitReward['kind']> = { energy: 'energy', lure: 'lure', rod: 'rod', currency: 'fishbucks' };
+export const fruitSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+async function buildFruits(fish: Fish[]): Promise<FruitReward[]> {
+  const src: SrcFruitCombos = JSON.parse(await readFile(join(REPO, 'data', 'fruit_combos.json'), 'utf8'));
+  await rm(OUT_FRUITS, { recursive: true, force: true });
+  await mkdir(OUT_FRUITS, { recursive: true });
+  for (const f of Object.keys(FRUITS)) {
+    const pic = src.fruits.find(x => x.name === f);
+    if (!pic) { fail(`fruit ${f}: no picture in data/fruit_combos.json`); continue; }
+    await copyFile(join(REPO, pic.image), join(OUT_FRUITS, `${fruitSlug(f)}.webp`));
+  }
+  const rewards: FruitReward[] = [];
+  for (const c of src.combos) {
+    for (const f of c.fruits) if (!isFruit(f)) fail(`fruit combo ${c.fruits.join(', ')}: fruit "${f}" missing in src/i18n/dictionaries.ts`);
+    if (c.fruits.length !== 3) fail(`fruit combo ${c.fruits.join(', ')}: not three fruits`);
+    if (c.result.type === 'fish') continue;
+    const kind = REWARD_KIND[c.result.type];
+    if (!kind) { fail(`fruit combo ${c.fruits.join(', ')}: reward type "${c.result.type}" not mapped`); continue; }
+    rewards.push({ fruits: c.fruits.filter(isFruit), kind, title: c.result.title, ...(typeof c.result.amount === 'number' && { amount: c.result.amount }) });
+  }
+  // a combo giving both a fish (fishao.net) and another reward (funwiki) would be a contradiction
+  const key = (fr: readonly string[]) => fr.join(',');
+  const fishCombos = new Set(fish.flatMap(f => (f.unlock ?? []).flatMap(u => (u.kind === 'fruits' ? [key(u.fruits)] : []))));
+  for (const r of rewards) if (fishCombos.has(key(r.fruits))) fail(`fruit combo ${key(r.fruits)}: a fish on fishao.net, "${r.title}" on funwiki`);
+  return rewards;
+}
+
 // --- main ------------------------------------------------------------------
 async function main() {
   const srcFish: SrcFish[] = JSON.parse(await readFile(join(REPO, 'data', 'fish.json'), 'utf8'));
@@ -463,6 +500,7 @@ async function main() {
   };
 
   const furniture = await buildFurniture();
+  const fruitRewards = await buildFruits(fish);
 
   if (errors.length) {
     console.error(`build-data: ${errors.length} problem(s)\n  ` + errors.join('\n  '));
@@ -489,6 +527,7 @@ async function main() {
   await copyFile(join(REPO, 'images', 'maps', 'palm-island.webp'), join(OUT_MAPS, 'palm-island.webp'));
   await writeFile(join(OUT_DATA, 'furniture.json'), JSON.stringify(furniture.items));
   await writeFile(join(OUT_DATA, 'furnitureCollections.json'), JSON.stringify(furniture.collections));
+  await writeFile(join(OUT_DATA, 'fruitRewards.json'), JSON.stringify(fruitRewards));
 
   const kb = (n: number) => `${(n / 1024).toFixed(1)} kB`;
   console.log(`build-data: ${fish.length} fish, ${areas.length} areas`);
