@@ -19,7 +19,7 @@ type Props = {
   areaName: (id: string) => string;
   onToggle: (id: string, field: ProgressField) => void;
   onOpen: (id: string) => void;
-  /** Bait with the best chance (several on a tie), in the picked area or anywhere: the only one named, the rest is "+n" (all in the detail). */
+  /** Bait with the best chance (several on a tie), in the picked area or anywhere: listed first and marked, all the others follow. */
   best?: BestBait;
   /** Above the fold: load eagerly (the first image is the LCP element). */
   priority?: 'high' | 'eager';
@@ -75,8 +75,7 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, best, priority 
     if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); onToggle(fish.id, 'caughtGlowing'); }
   };
 
-  const baits = best?.baits ?? fish.bait;
-  const others = fish.bait.filter(b => !baits.includes(b)).map(b => baitLabel(b, lang).text).join(', ');
+  const baits = best ? [...best.baits, ...fish.bait.filter(b => !best.baits.includes(b))] : fish.bait;
   const yard = isBackyard(fish);
   const unl = unlockArea(fish);
   const cls = pressing ? `${styles.card} ${styles.pressing}` : styles.card;
@@ -104,19 +103,16 @@ function FishCardImpl({ fish, state, areaName, onToggle, onOpen, best, priority 
           <span className="visually-hidden">{t.bait}: </span>
           {baits.map(b => {
             const l = baitLabel(b, lang);
+            // nothing to mark when every bait is as good
+            const top = !!best && best.baits.length < fish.bait.length && best.baits.includes(b);
             return (
-              <span key={b} className={styles.best}>
+              <span key={b} className={styles.baitItem} data-best={top || undefined}>
                 <BaitIcon bait={b} className={styles.baitIcon} />
                 <span className={l.untranslated ? 'untranslated' : undefined}>{l.text}</span>
-                {others && <span className="visually-hidden"> ({t.odds.best})</span>}
+                {top && <span className="visually-hidden"> ({t.odds.best})</span>}
               </span>
             );
           })}
-          {others && (
-            <span>
-              <span aria-hidden="true">+{fish.bait.length - baits.length}</span><span className="visually-hidden">{t.alsoBaits(others)}</span>
-            </span>
-          )}
         </p>
         <p className={styles.meta}>
           <span><Stars r={fish.rarity} /> <Rarer fish={fish} /></span>

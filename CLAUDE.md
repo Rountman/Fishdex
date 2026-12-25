@@ -161,8 +161,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - **Nejlepší návnada** (`web/src/bait/odds.ts`, schváleno 2026-12-25): šance jako **„Catch chance“ na stránce ryby
   fishao.net/wiki** (v listopadové kopii ještě nebyla). Scraper na wiki nemůže (403), proto je web **dopočítává stejným vzorcem** (`chances`):
   6 ryb všech hvězd podle snímků uživatele z 2026-12-25 (18 čísel) sedí na zobrazené číslice, hlídá to `odds.test.ts`. Neověřeno: ryby
-  z víc míst, Club a zóny. Váhy hvězd `STAR_WEIGHT` (`market/profit.ts`): 58 / 24 / 6,7 / 1,68 / 0,096 %. Karta v Rybách: **jen nejlepší návnada** s ikonkou (při shodě všechny nejlepší), ostatní jen jako „+1“
-  (přání uživatele 2026-12-25), podle vybrané oblasti / místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
+  z víc míst, Club a zóny. Váhy hvězd `STAR_WEIGHT` (`market/profit.ts`): 58 / 24 / 6,7 / 1,68 / 0,096 %. Karta v Rybách: **vždy všechny návnady** s ikonkou a názvem
+  (priorita uživatele, neschovávat za „+1“), nejlepší první, tučně a podtržená (při shodě všechny nejlepší), podle vybrané oblasti / místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
   nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, jak se počítá.
   Jako na wiki se počítají **všechny ryby místa po celý rok**, i mimo sezónu, zamčené a nechované (Trh dál jen ryby v sezóně). Hodina, prut ani lektvary ne.
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
