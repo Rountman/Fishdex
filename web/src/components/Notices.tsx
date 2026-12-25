@@ -1,3 +1,5 @@
+import { useId, useState } from 'react';
+import { BRIDGE_DOWNLOAD, BRIDGE_RELEASES } from '../game/bridge';
 import { useI18n } from '../i18n/context';
 import styles from './Notices.module.css';
 
@@ -10,6 +12,25 @@ export function BackupHint({ onExport, onLater, onDismiss }: { onExport: () => v
         <button type="button" className="btn" onClick={onExport}>{t.exportNow}</button>
         <button type="button" className="link" onClick={onLater}>{t.later}</button>
         <button type="button" className="link" onClick={onDismiss}>{t.dontShow}</button>
+      </div>
+    </div>
+  );
+}
+
+/** "Propojit s hrou" is on but no bridge answers: where to get it and how to run it. */
+export function BridgeNotice({ onUnlink }: { onUnlink: () => void }) {
+  const { t } = useI18n();
+  const g = t.game;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className={styles.notice} role="status">
+      {g.downNotice} <a href={BRIDGE_DOWNLOAD} className="link" download>{g.download}</a> {g.downHow}{' '}
+      <button type="button" className="link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{g.howTo}</button>
+      {' · '}<button type="button" className="link" onClick={onUnlink}>{g.unlink}</button>
+      <div id={id} hidden={!open} className={styles.how}>
+        <ol>{g.steps.map(s => <li key={s}>{s}</li>)}</ol>
+        <p>{g.safe} <a href={BRIDGE_RELEASES} className="link" target="_blank" rel="noreferrer">{g.notes}</a></p>
       </div>
     </div>
   );

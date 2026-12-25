@@ -18,5 +18,9 @@
   border-radius: var(--radius-round); background: var(--color-ink-soft); color: var(--color-paper); font-weight: 700; font-size: 12px; vertical-align: 1px;
 }
 .notice :global(.link) { padding: 0; font-size: var(--fs-sm); }
+.how { max-width: 72ch; margin-top: var(--space-2); }
+.how[hidden] { display: none; }
+.how ol { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
+.how p { margin: var(--space-2) 0 0; }
 
 @media (max-width: 760px) { .notice { margin-top: calc(-1 * var(--space-2)); } }

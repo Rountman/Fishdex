@@ -20,7 +20,7 @@ import { GuidesIndex } from './components/GuidesIndex';
 import { GuidesView } from './components/GuidesView';
 import { Masthead } from './components/Masthead';
 import { MarketView } from './components/MarketView';
-import { BackupHint, StorageNotice } from './components/Notices';
+import { BackupHint, BridgeNotice, StorageNotice } from './components/Notices';
 import { Overview } from './components/Overview';
 import { TimersView } from './components/TimersView';
 import { Toast, type ToastData } from './components/Toast';
@@ -398,7 +398,8 @@ export default function App() {
               window.scrollTo({ top: 0 });
             }}
           />
-          {notice && <StorageNotice kind={notice} onBackup={() => setBackupOpen(true)} />}
+          {notice ? <StorageNotice kind={notice} onBackup={() => setBackupOpen(true)} />
+            : game.status === 'down' && <BridgeNotice onUnlink={toggleGame} />}
 
           {/* phone: no column for the index; the filters above the cards pick the collection */}
           {tab === 'furniture' && !mobile && (

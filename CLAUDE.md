@@ -312,7 +312,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `node --test bridge/parse.test.mjs`.
 - **`fishdex-bridge.exe` bez instalace**: `cd bridge && npm install && npm run build:exe` → `bridge/dist/` (v .gitignore,
   ~94 MB, Node SEA: esbuild bundle do CJS + jména ryb z `data/` → blob → postject do kopie `node.exe`). Bez podpisu
-  (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`. Chyba v exe
+  (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`.
+  Build staví v `dist/.build` a starý exe přepíše až na konci (běžící most Windows zamyká, build to pak řekne).
+- **Pro hráče: GitHub Release** (`.github/workflows/bridge-release.yml`, Windows runner: testy parseru, build exe, release
+  s návodem a SHA-256). Spouští ho tag `bridge-v1.2.3` (nebo ručně z Actions s verzí). Web odkazuje na
+  `releases/latest/download/fishdex-bridge.exe` (`BRIDGE_DOWNLOAD` v `src/game/bridge.ts`): hláška „Most do hry neběží“
+  pod hlavičkou (jen se zapnutým propojením, s „Jak na to“ a „Vypnout propojení“, `BridgeNotice`) a řádek v patičce.
+  Exe není podepsané (SmartScreen „Přesto spustit“, návod to říká). Chyba v exe
   (obsazený port = most už běží) nechá okno otevřené do Enteru. Log se začne číst až po získání portu.
 - **Úlovek** = záběr `protocol.sr.FishingResp` (`fishId` = fishao.net id = `Fish.netId`, `fishLength`, `isShiny`,
   `timestamp`) a hned potom ta ryba v inventáři (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,

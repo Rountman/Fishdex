@@ -4,6 +4,10 @@ import type { GameCatch } from '../progress/progress';
 /** Where the bridge listens; fixed, the bridge only answers on this machine (VITE_BRIDGE_URL only for local tests). */
 export const BRIDGE_URL: string = import.meta.env.VITE_BRIDGE_URL || 'http://127.0.0.1:47613';
 
+/** The newest bridge for players (GitHub Release, built by .github/workflows/bridge-release.yml). */
+export const BRIDGE_DOWNLOAD = 'https://github.com/Rountman/Fishdex/releases/latest/download/fishdex-bridge.exe';
+export const BRIDGE_RELEASES = 'https://github.com/Rountman/Fishdex/releases/latest';
+
 export type BridgeCatch = {
   seq: number;
   /** fishao.net id = `Fish.netId`. */
