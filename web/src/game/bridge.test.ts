@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addGameCatches, addGameSync } from '../progress/progress';
 import { SCHEMA_VERSION, type Progress } from '../progress/schema';
-import { parseCatch, parseInventory, parseLocation, toAlbum, toGameCatches, toInventory, toPond } from './bridge';
+import { bridgeDownload, bridgeOsOf, parseCatch, parseInventory, parseLocation, toAlbum, toGameCatches, toInventory, toPond } from './bridge';
 import { newFromGame, NO_APPLIED, parseSnapshot, withApplied } from './inventoryStore';
 
 const T0 = new Date('2026-12-25T10:00:00Z');
@@ -124,5 +124,19 @@ describe('addGameSync', () => {
   it('returns the same document when the journal already has it all', () => {
     const start = doc({ a: { caught: true, caughtGlowing: true, bred: true } });
     expect(addGameSync(start, { caught: ['a'], glowing: ['a'], bred: ['a'] }, T0)).toBe(start);
+  });
+});
+
+describe('bridge download', () => {
+  it('offers the Mac bridge on a Mac and the Windows one elsewhere', () => {
+    expect(bridgeOsOf({ userAgentData: { platform: 'macOS' } })).toBe('mac');
+    expect(bridgeOsOf({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' })).toBe('mac');
+    expect(bridgeOsOf({ userAgentData: { platform: 'Windows' }, platform: 'Win32' })).toBe('win');
+    expect(bridgeOsOf({ platform: 'Linux x86_64' })).toBe('win');
+    expect(bridgeOsOf(undefined)).toBe('win');
+  });
+  it('links the newest release asset', () => {
+    expect(bridgeDownload('win')).toBe('https://github.com/Rountman/Fishdex/releases/latest/download/fishdex-bridge.exe');
+    expect(bridgeDownload('mac')).toBe('https://github.com/Rountman/Fishdex/releases/latest/download/fishdex-bridge-macos.zip');
   });
 });

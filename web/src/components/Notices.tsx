@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { BRIDGE_DOWNLOAD, BRIDGE_RELEASES } from '../game/bridge';
+import { BRIDGE_OS, BRIDGE_OSES, BRIDGE_RELEASES, bridgeDownload } from '../game/bridge';
 import { useI18n } from '../i18n/context';
 import styles from './Notices.module.css';
 
@@ -22,14 +22,23 @@ export function BridgeNotice({ onUnlink }: { onUnlink: () => void }) {
   const { t } = useI18n();
   const g = t.game;
   const [open, setOpen] = useState(false);
+  // the system is guessed from the browser; the player can switch to the other one
+  const [os, setOs] = useState(BRIDGE_OS);
+  const mine = g.os[os];
   const id = useId();
   return (
     <div className={styles.notice} role="status">
-      {g.downNotice} <a href={BRIDGE_DOWNLOAD} className="link" download>{g.download}</a> {g.downHow}{' '}
+      {g.downNotice} <a href={bridgeDownload(os)} className="link" download>{mine.download}</a> {mine.downHow}{' '}
       <button type="button" className="link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{g.howTo}</button>
       {' · '}<button type="button" className="link" onClick={onUnlink}>{g.unlink}</button>
       <div id={id} hidden={!open} className={styles.how}>
-        <ol>{g.steps.map(s => <li key={s}>{s}</li>)}</ol>
+        <ol>{mine.steps.map(s => <li key={s}>{s}</li>)}</ol>
+        <p>
+          {g.otherOs}{' '}
+          {BRIDGE_OSES.filter(o => o !== os).map(o => (
+            <button key={o} type="button" className="link" onClick={() => setOs(o)}>{g.os[o].name}</button>
+          ))}
+        </p>
         <p>{g.safe} <a href={BRIDGE_RELEASES} className="link" target="_blank" rel="noreferrer">{g.notes}</a></p>
       </div>
     </div>

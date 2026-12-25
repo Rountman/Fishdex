@@ -5,8 +5,19 @@ import type { GameCatch } from '../progress/progress';
 export const BRIDGE_URL: string = import.meta.env.VITE_BRIDGE_URL || 'http://127.0.0.1:47613';
 
 /** The newest bridge for players (GitHub Release, built by .github/workflows/bridge-release.yml). */
-export const BRIDGE_DOWNLOAD = 'https://github.com/Rountman/Fishdex/releases/latest/download/fishdex-bridge.exe';
 export const BRIDGE_RELEASES = 'https://github.com/Rountman/Fishdex/releases/latest';
+export type BridgeOs = 'win' | 'mac';
+export const BRIDGE_OSES: readonly BridgeOs[] = ['win', 'mac'];
+const BRIDGE_FILES: Record<BridgeOs, string> = { win: 'fishdex-bridge.exe', mac: 'fishdex-bridge-macos.zip' };
+export const bridgeDownload = (os: BridgeOs) => `${BRIDGE_RELEASES}/download/${BRIDGE_FILES[os]}`;
+
+type Nav = { platform?: string; userAgent?: string; userAgentData?: { platform?: string } };
+/** Which bridge to offer first: the Mac one on a Mac, otherwise the Windows one (the game runs only on these two). */
+export function bridgeOsOf(nav: Nav | undefined): BridgeOs {
+  const p = nav?.userAgentData?.platform || nav?.platform || nav?.userAgent || '';
+  return /mac/i.test(p) ? 'mac' : 'win';
+}
+export const BRIDGE_OS: BridgeOs = bridgeOsOf(typeof navigator === 'undefined' ? undefined : (navigator as Nav));
 
 export type BridgeCatch = {
   seq: number;

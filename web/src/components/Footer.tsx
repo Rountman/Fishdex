@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { BRIDGE_DOWNLOAD } from '../game/bridge';
+import { BRIDGE_OSES, bridgeDownload } from '../game/bridge';
 import { useI18n } from '../i18n/context';
 import styles from './Footer.module.css';
 
@@ -13,7 +13,12 @@ export function Footer() {
       <p>
         <button type="button" className="link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{t.privacyLink}</button>
       </p>
-      <p>{t.game.foot} <a href={BRIDGE_DOWNLOAD} className="link" download>{t.game.download}</a></p>
+      <p>
+        {t.game.foot}{' '}
+        {BRIDGE_OSES.map((os, i) => (
+          <span key={os}>{i > 0 && ' · '}<a href={bridgeDownload(os)} className="link" download>{t.game.os[os].name}</a></span>
+        ))}
+      </p>
       <div id={id} className={styles.privacy} hidden={!open}>
         <p>{t.privacyServer}</p>
         <p>{t.privacyLocal}</p>
