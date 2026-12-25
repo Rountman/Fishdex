@@ -1,14 +1,16 @@
 import { useMemo } from 'react';
-import { COLLECTIONS, fishImage, fruitImage, furnitureImage } from '../data';
+import { AREAS, COLLECTIONS, fishImage, fruitImage, furnitureImage } from '../data';
 import { FOSSIL_PIECES, type Fish, type FossilPiece, type FruitReward, type FurnitureItem } from '../data/types';
 import {
   FOSSIL_STATES, fossilCounts, fossilFish, fossilState, fruitCounts, fruitFish, fruitRows, piecesFound, PIECES_PER_FISH,
   SECTIONS, setFish, byRarity, type GuidesFilters, type GuidesTotals,
 } from '../guides/guides';
+import { estimate, MINUTES, MORAY_SPECIES, MORAY_STEPS, PLAN, tournamentFish, TOURNAMENTS, type Tournament } from '../guides/tournaments';
 import { useI18n } from '../i18n/context';
-import { FRUITS, type Fruit } from '../i18n/dictionaries';
-import { fishName, fruitLabel, itemName } from '../i18n/format';
+import { FRUITS, type Bait, type Fruit } from '../i18n/dictionaries';
+import { baitLabel, fishName, fmtNum, fruitLabel, itemName } from '../i18n/format';
 import type { Progress, ProgressField } from '../progress/schema';
+import { BaitIcon } from './BaitIcon';
 import { UnlockIcon } from './icons';
 import { Stars } from './Stars';
 import styles from './GuidesView.module.css';
@@ -264,7 +266,99 @@ function Sets({ fish, furniture, progress, onOpen, onOpenSet }: Props) {
   );
 }
 
-/** Záložka Guides: fruit combos, fossils (pieces A–E ticked here) and the fish for a whole factory furniture set. */
+function BaitName({ bait }: { bait: Bait }) {
+  const { lang } = useI18n();
+  const l = baitLabel(bait, lang);
+  return <span className={styles.bait}><BaitIcon bait={bait} /><span className={l.untranslated ? 'untranslated' : undefined}>{l.text}</span></span>;
+}
+
+/** What the best plan brings, and the same without the potion that matters: [with, without]. */
+function useEstimate(fish: readonly Fish[]) {
+  const { lang, t } = useI18n();
+  return useMemo(() => {
+    const round = (n: number) => fmtNum(Math.round(n / 50) * 50, lang);
+    const min = (n: number) => n.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return (id: Tournament): [string, string] => {
+      const e = t.gd.cup.est;
+      const area = AREAS.find(a => a.id === id)!;
+      const [bait] = PLAN[id].baits;
+      if (id === 'moray-tournament') return [e.species(MORAY_SPECIES.luck, tournamentFish(fish).filter(f => f.areas.includes(id)).length), e.noLuck(String(MORAY_SPECIES.plain))];
+      if (id === 'race-magic-15-tournament') return [e.race(min(estimate(fish, area, bait, false, 'fast'))), e.noWatch(min(estimate(fish, area, bait, false, 'plain')))];
+      const unit = id === 'lake-run-tournament' ? e.cm : e.exp;
+      return [unit(round(estimate(fish, area, bait, true, 'fast'))), e.noLuck(round(estimate(fish, area, bait, false, 'fast')))];
+    };
+  }, [fish, lang, t]);
+}
+
+function Tournaments({ fish, progress, onOpen }: Props) {
+  const { lang, t } = useI18n();
+  const g = t.gd.cup;
+  const all = useMemo(() => tournamentFish(fish), [fish]);
+  const est = useEstimate(fish);
+  const caught = (f: Fish) => !!progress.fish[f.id]?.caught;
+  return (
+    <>
+      <Slip kicker={g.kicker} title={g.title} note={g.note(MINUTES)}><Tally done={all.filter(caught).length} total={all.length} label={g.fishCaught} /></Slip>
+      {/* explicit roles: on mobile the rows become blocks, which would drop the table semantics */}
+      <table className={styles.cup} role="table" aria-label={g.title}>
+        <thead role="rowgroup">
+          <tr role="row">{g.cols.map(c => <th key={c} scope="col" role="columnheader">{c}</th>)}</tr>
+        </thead>
+        <tbody role="rowgroup">
+          {TOURNAMENTS.map(id => {
+            const [best, plain] = est(id);
+            const mine = all.filter(f => f.areas.includes(id));
+            return (
+              <tr key={id} role="row">
+                <th scope="row" role="rowheader">
+                  <span className={styles.cupName}>{g.names[id]}</span>
+                  <span className={styles.cupGoal}>{g.goal[id]}</span>
+                  <span className={styles.cupSub}>{g.caughtOf(mine.filter(caught).length, mine.length)}</span>
+                </th>
+                <td role="cell" data-label={g.cols[1]}>
+                  <span className={styles.baits}>{PLAN[id].baits.map(b => <BaitName key={b} bait={b} />)}</span>
+                  <span className={styles.cupSub}>{g.baitNote[id]}</span>
+                </td>
+                <td role="cell" data-label={g.cols[2]}>
+                  <ul className={styles.potions}>{PLAN[id].potions.map(p => <li key={p}>{g.potions[p]}</li>)}</ul>
+                </td>
+                <td role="cell" data-label={g.cols[3]}><span className={styles.cupEst}>{best}</span><span className={styles.cupSub}>{plain}</span></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <section aria-labelledby="g-moray">
+        <h3 className={styles.group} id="g-moray">{g.morayTitle}</h3>
+        <ol className={styles.steps}>
+          {MORAY_STEPS.map((s, i) => (
+            <li key={i}>
+              <span className={styles.stepNo} aria-hidden="true">{i + 1}</span>
+              <span className={styles.stepZone}>{t.zoneName(s.zone)} <small>{g.zones[s.zone]}</small></span>
+              <BaitName bait={s.bait} />
+              <span className={styles.stepFish}>
+                {s.fish.map(id => {
+                  const f = fish.find(x => x.id === id)!;
+                  return <button key={id} type="button" className="link" onClick={() => onOpen(id)}>{fishName(f, lang)}</button>;
+                })}
+                <span className={styles.cupSub}>{s.max ? g.stepMax(s.max) : i === MORAY_STEPS.length - 1 ? g.stepLast : g.stepAll}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="g-cup-notes">
+        <h3 className={styles.group} id="g-cup-notes">{g.notesTitle}</h3>
+        <ul className={styles.notes}>{g.notes.map(n => <li key={n}>{n}</li>)}</ul>
+      </section>
+      <p className={styles.src}>{g.source}</p>
+    </>
+  );
+}
+
+/** Záložka Guides: fruit combos, fossils (pieces A–E ticked here), the fish for a whole factory furniture set, tournaments. */
 export function GuidesView(props: Props) {
   const { t } = useI18n();
   const { filters, totals, mobile, onFilters } = props;
@@ -279,7 +373,7 @@ export function GuidesView(props: Props) {
           ))}
         </div>
       )}
-      {filters.sec === 'fruits' ? <Fruits {...props} /> : filters.sec === 'fossils' ? <Fossils {...props} /> : <Sets {...props} />}
+      {filters.sec === 'fruits' ? <Fruits {...props} /> : filters.sec === 'fossils' ? <Fossils {...props} /> : filters.sec === 'sets' ? <Sets {...props} /> : <Tournaments {...props} />}
     </div>
   );
 }

@@ -184,7 +184,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 
 ## Záložka Guides
 
-- Tři části (`gsec=fruits|fossils|sets`), vlevo rejstřík jako v Trhu (`GuidesIndex`, hotovo / celkem), na mobilu přepínač
+- Čtyři části (`gsec=fruits|fossils|sets|tournaments`), vlevo rejstřík jako v Trhu (`GuidesIndex`, hotovo / celkem), na mobilu přepínač
   nad obsahem. Logika `web/src/guides/guides.ts`, vzhled `GuidesView`. Mockup: `prototypes/f-guides/`.
 - **Ovocné kombinace**: řádek „ovoce + ovoce + ovoce → ryba“ (pořadí ovoce platí), razítko ULOVENO, zámek = týž stav
   `unlocked` jako v detailu ryby. Filtr „Obsahuje“ (jedno ovoce, `gfruit=`) s počty, „Skrýt odemčené“ (`ghide=1`).
@@ -193,6 +193,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Kompletní sada = razítko ODEMČENO, jinak šedý obrázek. Kde se fosilie hledají, neuvádí žádná wiki: UI to tak řekne.
   Klik na kousek = toast s undo. Na mobilu jedna karta na řádek, A–E po 44 px.
 - **Sety z továrny**: 5 řádků set → ryba, kusy z `progress.furniture` (nic se tu neodškrtává), odkaz otevře set v Nábytku.
+- **Turnaje** (`guides/tournaments.ts`, od 2026-12-26): tabulka turnaj × návnada, lektvary, odhad za 15 min; pod ní kroky pro Moray
+  a vysvětlení. Podmínky výhry z funwiki (`v2-collections-*.js`): Boat on Sea nejvíc EXP, Lake Run nejvíc cm dohromady, Race prvních
+  15 ryb, Moray nejvíc druhů. Šance = `chances` jako u Nejlepší návnady, odhady se počítají z dat, `tournaments.test.ts` hlídá, že doporučené
+  návnady jsou opravdu nejlepší, a opakuje simulaci Moray. Změřeno ve hře mimo turnaje: EXP
+  12 / 25 / 50 / 200 za 1–4★, za 5★ **náš odhad 1 000** (rozhodnutí uživatele, na webu je to napsané) (ryba aspoň průměrné délky, kratší méně, zářivá 2×), délka úlovku 1,2× průměr, časy náhozu, 1 energie i za
+  prázdný nához. **Neznáme:** délku turnajů, skutečné EXP za 5★, jestli se počítá Experience booster, a skutečný účinek Luck Potion I
+  (bereme popis „average / rare“ = 3★ a 4★).
 - Řazení jako v Rybách (hvězdy, „× vzácnější“, jméno). URL `tab=guides`.
 - Na mobilu se 7 záložek hlavičky nevejde: pruh záložek se posouvá do strany, aktivní se posune doprostřed, okraje se rozmazávají.
 

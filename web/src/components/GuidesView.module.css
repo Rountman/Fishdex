@@ -137,6 +137,34 @@ button.res:hover .rname { text-decoration: underline; text-underline-offset: 3px
 .setFish .art { cursor: inherit; }
 .setFish .meta { margin-bottom: 0; }
 
+/* ---------- tournaments ---------- */
+.cup { width: 100%; border-collapse: collapse; }
+.cup th, .cup td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px dotted var(--color-ink-faint); text-align: left; vertical-align: top; font-weight: var(--fw-regular); }
+.cup thead th { padding-block: 0 var(--space-2); border-bottom: 1.5px solid var(--color-ink); color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); letter-spacing: 0.08em; text-transform: uppercase; }
+.cup tbody th { width: 25%; }
+.cup td:last-child { width: 24%; padding-right: 0; }
+.cupName { display: block; font: var(--fw-name) var(--fs-h3)/1.1 var(--font-display); }
+.cupGoal { display: block; margin-top: 2px; font-size: var(--fs-ui); }
+.cupSub { display: block; margin-top: var(--space-1); color: var(--color-ink-soft); font-size: var(--fs-sm); line-height: 1.35; }
+.cupEst { display: block; font: var(--fw-name) 22px/1.1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
+.baits { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.bait { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-ui); white-space: nowrap; }
+.bait img { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.baits .bait:first-child { font-weight: var(--fw-strong); }
+.potions { margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; white-space: nowrap; }
+.steps, .notes { margin: 0; padding: 0; list-style: none; }
+.steps li {
+  display: grid; grid-template-columns: 28px 170px 130px minmax(0, 1fr); align-items: baseline; gap: var(--space-3);
+  padding: var(--space-3) 0; border-bottom: 1px dotted var(--color-ink-faint);
+}
+.steps .bait { align-self: start; }
+.stepNo { font: var(--fw-name) 22px/1 var(--font-display); color: var(--color-ink-soft); font-variant-numeric: lining-nums; }
+.stepZone { font: var(--fw-name) 18px/1.12 var(--font-display); }
+.stepZone small { display: block; margin-top: 2px; color: var(--color-ink-soft); font: var(--fw-regular) var(--fs-sm)/1.3 var(--font-text); }
+.stepFish { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); min-width: 0; }
+.stepFish .cupSub { flex-basis: 100%; margin-top: 0; }
+.notes { display: grid; gap: var(--space-2); max-width: 76ch; padding-top: var(--space-3); font-size: var(--fs-ui); line-height: 1.45; }
+
 /* "pick me", as on the other cards */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card, .setFish { transition: translate var(--dur-lift) var(--ease-out), scale var(--dur-lift) var(--ease-out), box-shadow var(--dur-lift) var(--ease-out); }
@@ -149,11 +177,18 @@ button.res:hover .rname { text-decoration: underline; text-underline-offset: 3px
   .row .arrow { display: none; }
   .row .combo { grid-column: 1 / -1; }
   .other { grid-template-columns: minmax(0, 1fr); }
+  .steps li { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .stepFish { grid-column: 2 / -1; }
+  .potions { white-space: normal; }
+  .potions li + li { margin-top: var(--space-1); }
+  .potions li { line-height: 1.25; }
 }
 
 @media (max-width: 760px) {
-  .segSections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
-  .segSections button { display: grid; gap: 2px; padding: var(--space-2) var(--space-1); font-size: var(--fs-sm); line-height: 1.15; }
+  .segSections { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .segSections button { display: grid; gap: 2px; padding: var(--space-2) var(--space-1); font-size: var(--fs-sm); line-height: 1.15; border-bottom: 1.5px solid var(--color-ink); }
+  .segSections button:nth-child(2n) { border-right: 0; }
+  .segSections button:nth-child(n+3) { border-bottom: 0; }
   .slip { padding: var(--space-4); rotate: 0deg; }
   .combo .fruit { padding: 2px 8px 2px 3px; font-size: var(--fs-sm); }
   .combo .fruit img { width: 20px; height: 20px; }
@@ -174,6 +209,15 @@ button.res:hover .rname { text-decoration: underline; text-underline-offset: 3px
   .setRow .arrow { display: none; }
   .setFish { max-width: 240px; }
   .items li { width: 40px; height: 40px; }
+  /* tournaments: every row a block, the column names move in front of the cells */
+  .cup thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cup tbody, .cup tr, .cup tbody th, .cup td, .cup td:last-child { display: block; width: auto; }
+  .cup tr { padding: var(--space-4) 0; border-bottom: 1.5px solid var(--color-ink); }
+  .cup tr:first-child { padding-top: 0; }
+  .cup tbody th, .cup td { padding: 0; border: 0; }
+  .cup td { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 0 var(--space-3); margin-top: var(--space-3); }
+  .cup td:last-child { display: grid; }
+  .cup td::before { content: attr(data-label); grid-row: 1 / 3; padding-top: 3px; color: var(--color-ink-faint); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
 }
 
 @media (pointer: coarse) {

@@ -1,6 +1,7 @@
 // UI copy for both languages. Fish names, baits and spots come from data + dictionaries.
 
-import type { FossilPiece, FruitReward, UnlockArea, ZonedArea } from '../data/types';
+import type { FossilPiece, FruitReward, UnlockArea, Zone, ZonedArea } from '../data/types';
+import type { Potion, Tournament } from '../guides/tournaments';
 import type { TimerId } from '../timers/timers';
 
 export type Lang = 'cs' | 'en';
@@ -256,8 +257,8 @@ const cs = {
   skipGuides: 'Přeskočit na průvodce',
   gd: {
     indexTitle: 'Guides',
-    sections: { fruits: 'Ovocné kombinace', fossils: 'Fosilie', sets: 'Sety z továrny' },
-    sectionsDone: { fruits: 'odemčeno', fossils: 'kompletních', sets: 'kompletních setů' },
+    sections: { fruits: 'Ovocné kombinace', fossils: 'Fosilie', sets: 'Sety z továrny', tournaments: 'Turnaje' },
+    sectionsDone: { fruits: 'odemčeno', fossils: 'kompletních', sets: 'kompletních setů', tournaments: 'uloveno' },
     sectionAria: 'Část průvodce',
     fruitsKicker: 'Ovocné kombinace · Palm Island',
     fruitsTitle: 'Tři ovoce, v tomhle pořadí',
@@ -299,6 +300,45 @@ const cs = {
     openSet: 'Otevřít set v Nábytku →',
     bites: 'bere', locked: 'zamčeno',
     setsSource: 'Ryby a sety: fishao.net, kusy setů: záložka Nábytek (fishaofunwiki.com).',
+    cup: {
+      kicker: 'Turnaje',
+      title: 'Co si vzít na turnaj',
+      note: (min: number) => `Každý turnaj počítá něco jiného, proto se na každý hodí jiná návnada. Odhady jsou za ${min} minut rybaření; jak dlouho turnaj trvá, nevíme.`,
+      fishCaught: 'turnajových ryb uloveno',
+      cols: ['Turnaj', 'Návnada', 'Lektvary', 'Odhad'],
+      names: { 'boat-on-sea-tournament': 'Boat on Sea', 'lake-run-tournament': 'Lake Run', 'race-magic-15-tournament': 'Race (Magic 15)', 'moray-tournament': 'Moray' } as Record<Tournament, string>,
+      goal: {
+        'boat-on-sea-tournament': 'Vyhrává nejvíc EXP', 'lake-run-tournament': 'Vyhrává nejvíc cm dohromady',
+        'race-magic-15-tournament': 'Vyhrává nejrychlejších 15 ryb', 'moray-tournament': 'Vyhrává nejvíc různých druhů',
+      } as Record<Tournament, string>,
+      caughtOf: (n: number, total: number) => `uloveno ${n} z ${total} ryb`,
+      baitNote: {
+        'boat-on-sea-tournament': 'Obě dávají stejně EXP. Nástraha je levnější a berou na ni menší ryby.',
+        'lake-run-tournament': 'Berou na ni i sumci přes metr, proto chce silný prut a vlasec. Levnější nástraha dá asi o 8 % méně.',
+        'race-magic-15-tournament': 'Všechny tři zaberou stejně často. Na hmyz neberou ryby nad metr.',
+        'moray-tournament': 'Návnady se střídají podle zóny, postup je pod tabulkou.',
+      } as Record<Tournament, string>,
+      potions: { luck: '2× Luck Potion I', watch: 'Magic Watch', radar: 'Blue fish radar', shiny: 'Shiny potion x4' } as Record<Potion, string>,
+      est: {
+        exp: (n: string) => `${n} EXP`, cm: (n: string) => `${n} cm`,
+        race: (n: string) => `${n} minuty`, species: (n: number, total: number) => `${n} druhů z ${total}`,
+        noLuck: (n: string) => `bez Luck Potion: ${n}`, noWatch: (n: string) => `bez hodinek a radaru: ${n}`,
+      },
+      morayTitle: 'Moray krok za krokem',
+      zones: { A: 'vnější oblast', B: 'vlevo nahoře', C: 'vpravo nahoře', D: 'pod lodí', E: 'vnitřní oblast', F: 'vpravo od mostu', G: 'dolní rohy', H: 'malé ostrovy' } as Record<Zone, string>,
+      stepAll: 'Dál jdi, až budeš mít obě.',
+      stepMax: (n: number) => `Dál jdi, až budeš mít hotovo, nejpozději po ${n} náhozech.`,
+      stepLast: 'Tady zůstaň do konce.',
+      notesTitle: 'Proč zrovna takhle',
+      notes: [
+        'Luck Potion I zdvojuje šanci na 3★ a 4★ (v popisu „average / rare“), Luck Potion II na 4★ a 5★. Pětihvězdy berou tak zřídka, že víc získáš zdvojením 3★. Jednička vydrží 7 minut a stojí 2 FC, dvojka 15 minut a 5 FC.',
+        'Magic Watch s modrým radarem zkrátí čekání: na záběr asi z 5 na 3 sekundy, u prázdného náhozu asi z 9 na 4.',
+        'Shiny potion se hodí jen na Boat on Sea: zářivá ryba dává dvojnásobek EXP.',
+        'Experience booster by Boat on Sea rozhodl, pokud se do výsledku počítá. To ověřené nemáme.',
+        'I prázdný nához stojí 1 energii. Na Moray jdi s plnou, za 15 minut je to asi 110 náhozů.',
+      ],
+      source: 'Podmínky výhry: fishaofunwiki.com. Ryby, návnady a popisy lektvarů: fishao.net, zóny Moray: fishao-tracker.cz. EXP a časy jsou změřené ve hře mimo turnaje, jen EXP za 5★ rybu je náš odhad (asi 1 000). Účinek Luck Potion I je podle popisu, změřený není.',
+    },
   },
   breederLabel: 'Chovatel', breederAny: 'Kdokoli',
   breederNo: (no: number) => `zápis č. ${no}`,
@@ -791,8 +831,8 @@ const en: Strings = {
   skipGuides: 'Skip to the guides',
   gd: {
     indexTitle: 'Guides',
-    sections: { fruits: 'Fruit combos', fossils: 'Fossils', sets: 'Factory sets' },
-    sectionsDone: { fruits: 'unlocked', fossils: 'complete', sets: 'sets complete' },
+    sections: { fruits: 'Fruit combos', fossils: 'Fossils', sets: 'Factory sets', tournaments: 'Tournaments' },
+    sectionsDone: { fruits: 'unlocked', fossils: 'complete', sets: 'sets complete', tournaments: 'caught' },
     sectionAria: 'Guide section',
     fruitsKicker: 'Fruit combos · Palm Island',
     fruitsTitle: 'Three fruits, in this order',
@@ -834,6 +874,45 @@ const en: Strings = {
     openSet: 'Open the set in Furniture →',
     bites: 'bites', locked: 'locked',
     setsSource: 'Fish and sets: fishao.net, set pieces: the Furniture tab (fishaofunwiki.com).',
+    cup: {
+      kicker: 'Tournaments',
+      title: 'What to bring to a tournament',
+      note: min => `Each tournament counts something else, so each wants a different bait. The estimates are for ${min} minutes of fishing; how long a tournament takes we do not know.`,
+      fishCaught: 'tournament fish caught',
+      cols: ['Tournament', 'Bait', 'Potions', 'Estimate'],
+      names: { 'boat-on-sea-tournament': 'Boat on Sea', 'lake-run-tournament': 'Lake Run', 'race-magic-15-tournament': 'Race (Magic 15)', 'moray-tournament': 'Moray' },
+      goal: {
+        'boat-on-sea-tournament': 'Most EXP wins', 'lake-run-tournament': 'Most cm in total wins',
+        'race-magic-15-tournament': 'Fastest 15 fish win', 'moray-tournament': 'Most different species win',
+      },
+      caughtOf: (n, total) => `${n} of ${total} fish caught`,
+      baitNote: {
+        'boat-on-sea-tournament': 'Both bring the same EXP. Lures are cheaper and smaller fish take them.',
+        'lake-run-tournament': 'Catfish over a metre long take it, so bring a strong rod and line. Cheaper lures bring about 8% less.',
+        'race-magic-15-tournament': 'All three get a bite equally often. No fish over a metre takes insects.',
+        'moray-tournament': 'Baits change with the zone, see the steps below the table.',
+      },
+      potions: { luck: '2× Luck Potion I', watch: 'Magic Watch', radar: 'Blue fish radar', shiny: 'Shiny potion x4' },
+      est: {
+        exp: n => `${n} EXP`, cm: n => `${n} cm`,
+        race: n => `${n} minutes`, species: (n, total) => `${n} species of ${total}`,
+        noLuck: n => `without Luck Potion: ${n}`, noWatch: n => `without the watch and radar: ${n}`,
+      },
+      morayTitle: 'Moray step by step',
+      zones: { A: 'outside', B: 'upper left', C: 'upper right', D: 'under the boat', E: 'inside', F: 'right of the bridge', G: 'lower corners', H: 'small islands' },
+      stepAll: 'Move on once you have both.',
+      stepMax: n => `Move on when done, after ${n} casts at the latest.`,
+      stepLast: 'Stay here until the end.',
+      notesTitle: 'Why this way',
+      notes: [
+        'Luck Potion I doubles the chance of 3★ and 4★ fish (“average / rare” in its description), Luck Potion II of 4★ and 5★. Five-star fish bite so rarely that doubling 3★ brings more. The first lasts 7 minutes for 2 FC, the second 15 minutes for 5 FC.',
+        'Magic Watch with the blue radar shortens the wait: for a bite from about 5 to 3 seconds, for an empty cast from about 9 to 4.',
+        'Shiny potion only helps at Boat on Sea: a glowing fish gives twice the EXP.',
+        'An Experience booster would decide Boat on Sea if it counts towards the result. We have not verified that.',
+        'An empty cast costs 1 energy too. Go to Moray with full energy, 15 minutes take about 110 casts.',
+      ],
+      source: 'Winning conditions: fishaofunwiki.com. Fish, baits and potion descriptions: fishao.net, Moray zones: fishao-tracker.cz. EXP and times were measured in the game outside tournaments, only the EXP of a 5★ fish is our estimate (about 1,000). The effect of Luck Potion I is from its description, not measured.',
+    },
   },
   breederLabel: 'Breeder', breederAny: 'Anyone',
   breederNo: no => `entry no. ${no}`,

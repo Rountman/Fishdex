@@ -1,11 +1,12 @@
-// Záložka Guides: ovocné kombinace, fosilie a ryby za sety z továrny. Pure logic, no React.
+// Záložka Guides: ovocné kombinace, fosilie, ryby za sety z továrny a turnaje (tournaments.ts). Pure logic, no React.
 import { FOSSIL_PIECES, type Fish, type FruitReward, type FurnitureItem } from '../data/types';
 import { FRUITS, type Fruit } from '../i18n/dictionaries';
 import { fossilsComplete } from '../progress/progress';
 import type { Progress } from '../progress/schema';
 import { setComplete } from '../state/catchable';
+import { tournamentFish } from './tournaments';
 
-export const SECTIONS = ['fruits', 'fossils', 'sets'] as const;
+export const SECTIONS = ['fruits', 'fossils', 'sets', 'tournaments'] as const;
 export type Section = typeof SECTIONS[number];
 export const FOSSIL_STATES = ['all', 'none', 'started', 'done'] as const;
 export type FossilState = typeof FOSSIL_STATES[number];
@@ -109,9 +110,11 @@ export function guidesTotals(fish: readonly Fish[], furniture: readonly Furnitur
   const fruits = [...new Set(fruitFish(fish).map(r => r.fish))];
   const fossils = fossilFish(fish);
   const sets = setFish(fish, furniture, progress, 'en');
+  const cup = tournamentFish(fish);
   return {
     fruits: { done: fruits.filter(f => progress.fish[f.id]?.unlocked).length, total: fruits.length },
     fossils: { done: fossils.filter(f => fossilState(f, progress) === 'done').length, total: fossils.length },
     sets: { done: sets.filter(s => s.done).length, total: sets.length },
+    tournaments: { done: cup.filter(f => progress.fish[f.id]?.caught).length, total: cup.length },
   };
 }

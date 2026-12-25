@@ -89,7 +89,7 @@ describe('factory sets', () => {
 describe('totals for the index', () => {
   it('counts unlocked fruit fish, complete fossil sets and complete furniture sets', () => {
     expect(guidesTotals(FISH, FURNITURE, progress())).toEqual({
-      fruits: { done: 0, total: 18 }, fossils: { done: 0, total: 45 }, sets: { done: 0, total: 5 },
+      fruits: { done: 0, total: 18 }, fossils: { done: 0, total: 45 }, sets: { done: 0, total: 5 }, tournaments: { done: 0, total: 77 },
     });
     const fossil = fossilFish(FISH)[0];
     const fruit = fruitFish(FISH)[0].fish;
