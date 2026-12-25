@@ -5,7 +5,7 @@
   "description": "Reads the Fishao client's own packets.log and hands catches to Fishdex on 127.0.0.1.",
   "scripts": {
     "start": "node fishdex-bridge.mjs",
-    "test": "node --test parse.test.mjs",
+    "test": "node --test parse.test.mjs paths.test.mjs",
     "build:exe": "node build-exe.mjs"
   },
   "devDependencies": {

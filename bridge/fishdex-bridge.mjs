@@ -4,14 +4,17 @@
 //   node bridge/fishdex-bridge.mjs [--dir "<folder with packets.log>"] [--port 47613] [--from-start]
 //
 // Read-only: never talks to the game or its server, never touches the game files, reads only
-// %APPDATA%\net.fishao.game\Local Store\packets.log (+ packets.old.log after the game rotates it).
+// packets.log (+ packets.old.log after the game rotates it) in the game's own folder: on Windows
+// %APPDATA%\net.fishao.game\Local Store, on macOS ~/Library/... (see paths.mjs).
 // Fishdex (https://rountman.github.io or a localhost dev server) connects to http://127.0.0.1:<port>/events.
 import { createServer } from 'node:http';
 import { open, writeFile, mkdir, stat } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { applyAlbum, applyInventory, inventoryKey, createParser } from './parse.mjs';
+import { logDirs, pickLogDir, stateFile } from './paths.mjs';
 
 // Built as fishdex-bridge.exe (Node SEA, see build-exe.mjs) the build injects the fish names and
 // a double-clicked window must not vanish before the error can be read.
@@ -32,13 +35,31 @@ const arg = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const APPDATA = process.env.APPDATA ?? join(process.env.HOME ?? '.', '.config');
-const LOG_DIR = arg('--dir') ?? join(APPDATA, 'net.fishao.game', 'Local Store');
+const HOME = homedir();
+const listDir = (dir) => {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+const DIR_ARG = arg('--dir');
+// without --dir the folder is looked up again until the game has written its log (macOS has several candidates)
+const findLogDir = () => DIR_ARG ?? pickLogDir(process.platform, logDirs(process.platform, process.env, HOME, listDir), existsSync);
+let LOG_DIR = findLogDir();
 const PORT = Number(arg('--port') ?? 47613);
 const FROM_START = args.includes('--from-start');
-const STATE_FILE = join(APPDATA, 'fishdex-bridge', 'state.json');
-const CURRENT = join(LOG_DIR, 'packets.log');
-const OLD = join(LOG_DIR, 'packets.old.log');
+const STATE_FILE = stateFile(process.platform, process.env, HOME);
+let CURRENT = join(LOG_DIR, 'packets.log');
+let OLD = join(LOG_DIR, 'packets.old.log');
+function relocate() {
+  const dir = findLogDir();
+  if (dir === LOG_DIR) return false;
+  LOG_DIR = dir;
+  CURRENT = join(dir, 'packets.log');
+  OLD = join(dir, 'packets.old.log');
+  return true;
+}
 const HEAD_BYTES = 64; // identifies a log file: its first line starts with a timestamp
 const QUEUE_MAX = 1000;
 const ORIGINS = new Set(['https://rountman.github.io']);
@@ -226,7 +247,10 @@ async function tick() {
   if (busy) return;
   busy = true;
   try {
-    if (!existsSync(CURRENT)) return;
+    if (!existsSync(CURRENT)) {
+      if (!relocate() || !existsSync(CURRENT)) return;
+      console.log(`Čtu ${CURRENT}`);
+    }
     const head = await headOf(CURRENT);
     if (!head) return;
     if (state.head === null) {
@@ -323,7 +347,14 @@ server.on('error', (e) => {
 // the log is read only once the port is ours: a second copy must not write the same state file
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Fishdex most běží na http://127.0.0.1:${PORT}`);
-  console.log(existsSync(CURRENT) ? `Čtu ${CURRENT}` : `Log zatím neexistuje: ${CURRENT} (spusť hru)`);
+  if (existsSync(CURRENT)) console.log(`Čtu ${CURRENT}`);
+  else if (DIR_ARG || process.platform !== 'darwin') console.log(`Log zatím neexistuje: ${CURRENT} (spusť hru)`);
+  else {
+    // macOS: the folder is not verified yet, so say where we look
+    console.log('Log hry zatím nevidím (spusť hru). Hledám packets.log v:');
+    for (const d of logDirs(process.platform, process.env, HOME, listDir)) console.log(`  ${d}`);
+    console.log('Je jinde? Spusť most s --dir "<složka s packets.log>".');
+  }
   if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
   console.log('Most jen čte log, který hra sama ukládá. Do hry nesahá a nic neposílá ven.');
   console.log('Nech okno otevřené. Ukončení: Ctrl+C nebo zavřít okno.\n');
