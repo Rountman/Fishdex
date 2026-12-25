@@ -18,6 +18,7 @@ export function Footer() {
         {BRIDGE_OSES.map((os, i) => (
           <span key={os}>{i > 0 && ' · '}<a href={bridgeDownload(os)} className="link" download>{t.game.os[os].name}</a></span>
         ))}
+        {' '}({t.game.footRisk})
       </p>
       <div id={id} className={styles.privacy} hidden={!open}>
         <p>{t.privacyServer}</p>

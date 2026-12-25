@@ -9,6 +9,10 @@
 Fishdex most je malý program pro Windows a Mac, který propojí hru **Fishao** s rybářským deníkem
 **[Fishdex](https://rountman.github.io/Fishdex/)**.
 
+> **Na vlastní riziko.** Provozovatel Fishaa most zatím neschválil. Hra hledá cizí programy a nevíme, jestli jí most
+> nebude vadit. Ban proto nemůžeme vyloučit. Kdo nechce riskovat, ať most nepoužívá: Fishdex funguje i bez něj,
+> ryby jen odškrtáváš ručně.
+
 ### Co umí
 
 - **Úlovky se zapíšou samy.** Chytíš rybu ve hře a v deníku se zaškrtne jako ulovená. Zářivá ryba se zapíše
@@ -56,6 +60,9 @@ Okno nad hrou otevřeš v **Trh › Můj inventář › Otevřít nad hrou**.
 
 ### Je to bezpečné? Není to cheat?
 
+Most jsme napsali tak, aby do hry nezasahoval. O tom, co je ve hře povolené, ale rozhoduje její provozovatel,
+a ten se k mostu zatím nevyjádřil (viz varování nahoře).
+
 Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
 (na Windows `%APPDATA%\net.fishao.game\Local Store\packets.log`, na Macu ve složce hry v `~/Library`). Z něj si vezme jen úlovky, inventář, album, rybník za domem, odemčené ryby na Lucky Raftu a lokaci.
 
@@ -95,6 +102,10 @@ Most ukončíš zavřením jeho okna. Odinstalace: smaž `fishdex-bridge.exe` a 
 
 The Fishdex bridge is a small program for Windows and Mac that links the game **Fishao** with the fishing journal
 **[Fishdex](https://rountman.github.io/Fishdex/)**.
+
+> **Use at your own risk.** The people who run Fishao have not approved the bridge so far. The game looks for third-party
+> programs, and we do not know whether it will object to this one, so we cannot rule out a ban. If you do not want
+> to take the risk, do not use the bridge: Fishdex works without it, you just tick your fish by hand.
 
 ### What it does
 
@@ -142,6 +153,9 @@ Done. The Fishdex header shows **Game: linked**, and the bridge window prints a 
 Open the window over the game from **Market › My inventory › Open over the game**.
 
 ### Is it safe? Is it a cheat?
+
+We wrote the bridge so that it does not interfere with the game. What is allowed is up to the people who run the
+game, though, and they have not commented on the bridge yet (see the warning at the top).
 
 The bridge **only reads a file the game itself saves** on your disk
 (on Windows `%APPDATA%\net.fishao.game\Local Store\packets.log`, on a Mac in the game's folder under `~/Library`). It takes only catches, the inventory, the album, your backyard pond, your Lucky Raft unlocks and your location from it.

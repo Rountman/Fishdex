@@ -31,6 +31,7 @@ export function BridgeNotice({ onUnlink }: { onUnlink: () => void }) {
       {g.downNotice} <a href={bridgeDownload(os)} className="link" download>{mine.download}</a> {mine.downHow}{' '}
       <button type="button" className="link" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{g.howTo}</button>
       {' · '}<button type="button" className="link" onClick={onUnlink}>{g.unlink}</button>
+      <p className={styles.risk}>{g.risk}</p>
       <div id={id} hidden={!open} className={styles.how}>
         <ol>{mine.steps.map(s => <li key={s}>{s}</li>)}</ol>
         <p>

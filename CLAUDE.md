@@ -382,6 +382,9 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
   login (`sid`) ani `FishingRsltReq` (`protect_key`) se nikdy nečtou ani neposílají. Nikdy neodchytávat síťový
   provoz, neupravovat SWF, nečíst paměť hry, nic neautomatizovat, nic neposílat hře ani jejímu serveru.
+- **Riziko pro hráče** (2026-12-25): hra má vlastní detekci cizích programů a provozovatel most neschválil. Proto je varování
+  u odkazu ke stažení (`game.risk`, `game.footRisk`) a v `bridge/README.md` (= text releasu); bez jeho souhlasu ho neodstraňovat.
+  Most před hrou nikdy neschovávat (přejmenování procesu apod.).
 - **Web** (`src/game/`): přepínač „Propojit s hrou“ v hlavičce vedle Zálohy (`fishdex:prefs:v1` → `game`, výchozí
   vypnuto; stav textem: propojeno / most neběží / v jiné kartě, tečka jen opakuje). `useGameBridge` = EventSource
   na most, úlovky po dávkách (250 ms) → `addGameCatches` (jen zaškrtává `caught`, u zářivé jen `caughtGlowing`,

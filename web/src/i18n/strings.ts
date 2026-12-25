@@ -33,6 +33,8 @@ const cs = {
     toastOn: 'Propojeno s hrou: úlovky, album a ryby za domem se zapíšou samy.',
     toastDown: 'Most do hry neběží. Odkaz ke stažení a návod je nahoře na stránce.',
     downNotice: 'Most do hry neběží.',
+    risk: 'Provozovatel Fishaa most zatím neschválil. Hra hledá cizí programy a nevíme, jestli jí most nebude vadit. Používáš ho na vlastní riziko, včetně možného banu.',
+    footRisk: 'zatím neschválený provozovatelem hry, na vlastní riziko',
     howTo: 'Jak na to',
     os: {
       win: {
@@ -573,6 +575,8 @@ const en: Strings = {
     toastOn: 'Linked with the game: catches, the album and backyard fish log themselves.',
     toastDown: 'The game bridge is not running. The download link and how-to are at the top of the page.',
     downNotice: 'The game bridge is not running.',
+    risk: 'The people who run Fishao have not approved the bridge so far. The game looks for third-party programs, and we do not know whether it will object to this one. You use it at your own risk, including a possible ban.',
+    footRisk: 'so far not approved by the people who run the game, use at your own risk',
     howTo: 'How to',
     os: {
       win: {
