@@ -318,6 +318,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `timestamp`) a hned potom ta ryba v kbelíku (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,
   `worth` = prodejní cena). Utečená ryba do kbelíku nepřijde, další nához (`StartFishingReq`) záběr zruší.
   Lokace: `EnterLocation.locationId` (fishao.net id lokace), `EnterSublocationReq.id`.
+- **Kbelík** (co hráč má a za kolik to hra dnes vykoupí): `UpdateResp` s `inventory` A `charView` (vstup do světa)
+  nebo `usersAtLoc` (vstup do lokace) = celý inventář (snímek); ostatní `inventory` = změny s novým počtem
+  (`qualityLeft`, 0 = prodáno). Ryby = `resourceType` 5 / 22, `worth` = cena za kus ze hry. `inventory` může být
+  `"null"`. Čas řádku logu je UTC. Most drží kbelík ve stavu (`bucket: { at, items }`), při prvním spuštění ho
+  i s lokací dohledá v obou logech, posílá SSE `bucket` (i v `hello`), API verze 2.
 - Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`), `POST /ack {upTo}`,
   `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
   a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).

@@ -9,6 +9,11 @@
 //   <-- protocol.sr.UpdateResp    d.data.inventory      the same fish lands in the bucket
 //                                 resourceType 5 = fish, 22 = glowing fish, `worth` = sale price now
 // A fish that got away never reaches the bucket; the next cast (StartFishingReq) drops the bite.
+//
+// The bucket (what the player holds, and what the game pays for it today):
+//   UpdateResp with `charView` (entering the world) or `usersAtLoc` (entering a location) carries the WHOLE
+//   inventory = snapshot; any other inventory update lists changed items with their new count (`qualityLeft`,
+//   0 = sold). Fish items: resourceType 5 / 22, `worth` = price per piece.
 
 export const FISH = 5;
 export const GLOWING_FISH = 22;
@@ -30,9 +35,37 @@ function body(line) {
   }
 }
 
+/** Bucket key: a glowing fish is its own item. */
+export const bucketKey = (it) => `${it.glowing ? GLOWING_FISH : FISH}:${it.netId}`;
+
 /**
+ * Applies a `bucket` event: a snapshot replaces everything, a change sets the listed counts (0 = gone).
+ * @param {Map<string, import('./parse.mjs').BucketItem>} bucket
+ * @returns {Map<string, any>} a new map
+ */
+export function applyBucket(bucket, ev) {
+  const next = ev.snapshot ? new Map() : new Map(bucket);
+  for (const it of ev.items) {
+    if (it.count > 0) next.set(bucketKey(it), it);
+    else next.delete(bucketKey(it));
+  }
+  return next;
+}
+
+/** Epoch ms of a log line ("2026-12-25 10:38:50.199 ...", game time = UTC), or null. */
+export function lineTime(line) {
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?)/.exec(line);
+  const t = m ? Date.parse(`${m[1]}T${m[2]}Z`) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
+const isFish = (it) => it && Number.isInteger(it.resourceId) && (it.resourceType === FISH || it.resourceType === GLOWING_FISH);
+
+/**
+ * @typedef {{ netId: number, glowing: boolean, count: number, worth: number | null }} BucketItem
  * @returns {{ push(line: string): Array<
  *   | { type: 'catch', netId: number, glowing: boolean, length: number, worth: number | null, at: number }
+ *   | { type: 'bucket', snapshot: boolean, items: BucketItem[] }
  *   | { type: 'location', locationId: number }
  *   | { type: 'sublocation', sublocationId: number | null }
  * > }}
@@ -55,31 +88,45 @@ export function createParser() {
             : null;
         return [];
       }
-      if (bite && line.includes(T_UPDATE) && line.includes('"inventory"')) {
-        const raw = body(line)?.d?.data?.inventory;
+      if (line.includes(T_UPDATE) && line.includes('"inventory"')) {
+        const data = body(line)?.d?.data;
         let items;
         try {
-          items = typeof raw === 'string' ? JSON.parse(raw) : raw;
+          items = typeof data?.inventory === 'string' ? JSON.parse(data.inventory) : data?.inventory;
         } catch {
           return [];
         }
         if (!Array.isArray(items)) return [];
-        const hit = items.find(
-          (it) => it && it.resourceId === bite.netId && (it.resourceType === FISH || it.resourceType === GLOWING_FISH),
-        );
-        if (!hit) return [];
-        const c = bite;
-        bite = null;
-        return [
-          {
+        const fish = items.filter(isFish);
+        const out = [];
+        const hit = bite && fish.find((it) => it.resourceId === bite.netId);
+        if (hit) {
+          const c = bite;
+          bite = null;
+          out.push({
             type: 'catch',
             netId: c.netId,
             glowing: c.glowing || hit.resourceType === GLOWING_FISH,
             length: c.length,
             worth: typeof hit.worth === 'number' ? hit.worth : null,
             at: Number.isFinite(c.at) && c.at > 0 ? c.at : Date.now(),
-          },
-        ];
+          });
+        }
+        const snapshot = 'charView' in data || 'usersAtLoc' in data;
+        if (snapshot || fish.length) {
+          out.push({
+            type: 'bucket',
+            snapshot,
+            at: lineTime(line),
+            items: fish.map((it) => ({
+              netId: it.resourceId,
+              glowing: it.resourceType === GLOWING_FISH,
+              count: Number.isInteger(it.qualityLeft) && it.qualityLeft > 0 ? it.qualityLeft : 0,
+              worth: typeof it.worth === 'number' ? it.worth : null,
+            })),
+          });
+        }
+        return out;
       }
       if (line.includes(T_ENTER)) {
         const d = body(line)?.d;
