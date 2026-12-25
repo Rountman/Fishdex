@@ -310,6 +310,10 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `%APPDATA%\net.fishao.game\Local Store\packets.log` (při ~16 MB přesune do `packets.old.log`).
   Chrome výběr souboru z AppData blokuje („contains system files“, ověřeno 2026-12-25), proto Node most.
 - `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `node --test bridge/parse.test.mjs`.
+- **`fishdex-bridge.exe` bez instalace**: `cd bridge && npm install && npm run build:exe` → `bridge/dist/` (v .gitignore,
+  ~94 MB, Node SEA: esbuild bundle do CJS + jména ryb z `data/` → blob → postject do kopie `node.exe`). Bez podpisu
+  (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`. Chyba v exe
+  (obsazený port = most už běží) nechá okno otevřené do Enteru. Log se začne číst až po získání portu.
 - **Úlovek** = záběr `protocol.sr.FishingResp` (`fishId` = fishao.net id = `Fish.netId`, `fishLength`, `isShiny`,
   `timestamp`) a hned potom ta ryba v kbelíku (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,
   `worth` = prodejní cena). Utečená ryba do kbelíku nepřijde, další nához (`StartFishingReq`) záběr zruší.

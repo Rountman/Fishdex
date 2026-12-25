@@ -7,11 +7,24 @@
 // %APPDATA%\net.fishao.game\Local Store\packets.log (+ packets.old.log after the game rotates it).
 // Fishdex (https://rountman.github.io or a localhost dev server) connects to http://127.0.0.1:<port>/events.
 import { createServer } from 'node:http';
-import { open, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { open, writeFile, mkdir, stat } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createParser } from './parse.mjs';
+
+// Built as fishdex-bridge.exe (Node SEA, see build-exe.mjs) the build injects the fish names and
+// a double-clicked window must not vanish before the error can be read.
+const IN_EXE = typeof globalThis.__FISHDEX_NAMES__ === 'object';
+process.title = 'Fishdex most';
+function fatal(msg) {
+  console.error(msg);
+  // only a double-clicked exe has its own console window to keep open
+  if (!IN_EXE || !process.stdin.isTTY) process.exit(1);
+  console.error('\nZavři okno, nebo stiskni Enter.');
+  process.stdin.resume();
+  process.stdin.once('data', () => process.exit(1));
+}
 
 const VERSION = 1;
 const args = process.argv.slice(2);
@@ -32,10 +45,11 @@ const ORIGINS = new Set(['https://rountman.github.io']);
 const isAllowedOrigin = (o) => !!o && (ORIGINS.has(o) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o));
 
 // Optional names for the console; the bridge works without them.
-const names = await (async () => {
+const names = (() => {
+  if (IN_EXE) return globalThis.__FISHDEX_NAMES__;
   try {
     const here = dirname(fileURLToPath(import.meta.url));
-    const net = JSON.parse(await readFile(join(here, '..', 'data', 'fishao_net.json'), 'utf8'));
+    const net = JSON.parse(readFileSync(join(here, '..', 'data', 'fishao_net.json'), 'utf8'));
     return Object.fromEntries(net.fish.map((f) => [f.id, f.name]));
   } catch {
     return {};
@@ -46,7 +60,7 @@ const names = await (async () => {
 /** @type {{ head: string | null, offset: number, seq: number, queue: any[] }} */
 let state = { head: null, offset: 0, seq: 0, queue: [] };
 try {
-  state = { ...state, ...JSON.parse(await readFile(STATE_FILE, 'utf8')) };
+  state = { ...state, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
 } catch {}
 let saveTimer = null;
 const save = () => {
@@ -225,15 +239,14 @@ const server = createServer(async (req, res) => {
 });
 
 server.on('error', (e) => {
-  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} je obsazený (běží most už jednou?). Zkus --port.` : e.message);
-  process.exit(1);
+  fatal(e.code === 'EADDRINUSE' ? `Port ${PORT} je obsazený: most už nejspíš běží v jiném okně.` : e.message);
 });
+// the log is read only once the port is ours: a second copy must not write the same state file
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Fishdex most běží na http://127.0.0.1:${PORT}`);
   console.log(existsSync(CURRENT) ? `Čtu ${CURRENT}` : `Log zatím neexistuje: ${CURRENT} (spusť hru)`);
   if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
-  console.log('Nech okno otevřené. Ukončení: Ctrl+C.\n');
+  console.log('Most jen čte log, který hra sama ukládá. Do hry nesahá a nic neposílá ven.');
+  console.log('Nech okno otevřené. Ukončení: Ctrl+C nebo zavřít okno.\n');
+  tick().then(() => setInterval(tick, 1000));
 });
-
-await tick();
-setInterval(tick, 1000);

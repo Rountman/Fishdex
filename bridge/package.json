@@ -1,0 +1,15 @@
+{
+  "name": "fishdex-bridge",
+  "private": true,
+  "type": "module",
+  "description": "Reads the Fishao client's own packets.log and hands catches to Fishdex on 127.0.0.1.",
+  "scripts": {
+    "start": "node fishdex-bridge.mjs",
+    "test": "node --test parse.test.mjs",
+    "build:exe": "node build-exe.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6"
+  }
+}

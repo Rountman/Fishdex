@@ -3,3 +3,5 @@ scraper/.venv/
 __pycache__/
 .DS_Store
 .playwright-mcp/
+bridge/node_modules/
+bridge/dist/
