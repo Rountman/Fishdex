@@ -34,7 +34,7 @@ import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type M
 import { mmdd } from './current/current';
 import { useNow } from './hooks/useNow';
 import { toGameCatches, type BridgeCatch } from './game/bridge';
-import { useGameBridge } from './game/useGameBridge';
+import { useGameBridge, type GameSync } from './game/useGameBridge';
 import { useOverlay } from './game/useOverlay';
 import { inventoryView } from './game/view';
 import { GameOverlay } from './components/GameOverlay';
@@ -221,12 +221,15 @@ export default function App() {
     () => [...BACKYARD_FISH].sort((a, b) => fishName(a, lang).localeCompare(fishName(b, lang), lang)), [lang]);
 
   // ---- Most do hry: catches from the Fishao client's log, only ever checked, never unchecked
+  // set by the switch: the next status says whether linking worked, unless news from the game (with its undo) came first
+  const gameJustOn = useRef(false);
   const { addGameCatches } = p;
   const onGameCatches = useCallback((list: BridgeCatch[]) => {
     const { catches, unknown } = toGameCatches(list, ID_BY_NET);
     if (unknown.length) console.warn('Fishdex: fish from the game not in the data', unknown);
     const changed = addGameCatches(catches);
     if (!changed.length) return;
+    gameJustOn.current = false;
     const s = STRINGS[lang];
     const undo = () => { for (const c of changed) restore(c.id, c.prev); };
     if (changed.length > 1) return showToast(s.game.toastMany(changed.length), undo);
@@ -235,9 +238,17 @@ export default function App() {
     const text = `${s.toast(fishName(FISH_BY_ID.get(c.id)!, lang), field, true)} · ${s.toastTally(field, sumRef.current[field] + 1, FISH.length)}`;
     showToast(s.game.toastFrom(text), undo);
   }, [addGameCatches, restore, showToast, lang]);
-  const game = useGameBridge(prefs.game, onGameCatches);
+  // the game's album (normal and glowing) and the backyard pond: checks only what the game added since last time
+  const { addGameSync } = p;
+  const onGameSync = useCallback((sync: GameSync) => {
+    const ids = (list: number[]) => list.flatMap(n => { const id = ID_BY_NET.get(n); return id ? [id] : []; });
+    const changed = addGameSync({ caught: ids(sync.caught), glowing: ids(sync.glowing), bred: ids(sync.pond).filter(id => BACKYARD_IDS.has(id)) });
+    if (!changed.length) return;
+    gameJustOn.current = false;
+    showToast(STRINGS[lang].game.toastMany(changed.length), () => { for (const c of changed) restore(c.id, c.prev); });
+  }, [addGameSync, restore, showToast, lang]);
+  const game = useGameBridge(prefs.game, onGameCatches, onGameSync);
   // right after switching it on: say whether it worked
-  const gameJustOn = useRef(false);
   useEffect(() => {
     if (!gameJustOn.current || game.status === 'off' || game.status === 'connecting') return;
     gameJustOn.current = false;

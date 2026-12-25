@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FossilPiece } from '../data/types';
-import { addCatches, addGameCatches, fishState, type GameCatch, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
+import { addCatches, addGameCatches, addGameSync, fishState, type GameCatch, type GameSyncIds, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
 import type { FishProgress, FurnitureProgress, Progress, ProgressField } from './schema';
 import { createProgressStore, type LoadResult, type ProgressStore } from './storage';
 
@@ -25,6 +25,8 @@ export type ProgressApi = {
   addCatches: (caught: readonly string[], glowing: readonly string[]) => void;
   /** Most do hry: checks the reported catches; returns what changed with the state before (for undo). */
   addGameCatches: (catches: readonly GameCatch[]) => Array<{ id: string; glowing: boolean; prev: FishProgress }>;
+  /** The game's album and pond: checks only; returns the fish that changed with their state before (for undo). */
+  addGameSync: (sync: GameSyncIds) => Array<{ id: string; prev: FishProgress }>;
 };
 
 export function useProgress(store?: ProgressStore): ProgressApi {
@@ -73,6 +75,15 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     return [...changed.values()];
   }, []);
 
+  const syncFromGame = useCallback((sync: GameSyncIds) => {
+    const before = latest.current;
+    const after = addGameSync(before, sync);
+    if (after === before) return [];
+    latest.current = after;
+    setProgress(p => addGameSync(p, sync));
+    return Object.keys(after.fish).filter(id => after.fish[id] !== before.fish[id]).map(id => ({ id, prev: fishState(before, id) }));
+  }, []);
+
   return useMemo(() => ({
     progress,
     persistent: backend.available,
@@ -88,5 +99,6 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     setBred: (ids: readonly string[], scope: readonly string[]) => setProgress(p => setBred(p, ids, scope)),
     addCatches: (caught: readonly string[], glowing: readonly string[]) => setProgress(p => addCatches(p, caught, glowing)),
     addGameCatches: addFromGame,
-  }), [progress, toggleFish, toggleFossilPiece, toggleItem, addFromGame, initial, backend]);
+    addGameSync: syncFromGame,
+  }), [progress, toggleFish, toggleFossilPiece, toggleItem, addFromGame, syncFromGame, initial, backend]);
 }

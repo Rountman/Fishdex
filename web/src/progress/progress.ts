@@ -94,6 +94,24 @@ export function addGameCatches(p: Progress, catches: Iterable<GameCatch>, now = 
   return fish ? { ...p, updatedAt: now.toISOString(), fish } : p;
 }
 
+/** What the game's album and backyard pond say (fish ids); `bred` only for backyard fish (the caller knows which). */
+export type GameSyncIds = { caught: readonly string[]; glowing: readonly string[]; bred: readonly string[] };
+
+/** Most do hry: checks the album and the pond, never unchecks anything. Returns `p` itself when nothing changes. */
+export function addGameSync(p: Progress, sync: GameSyncIds, now = new Date()): Progress {
+  let fish: Progress['fish'] | null = null;
+  const set = (id: string, field: 'caught' | 'caughtGlowing' | 'bred') => {
+    const cur = (fish ?? p.fish)[id] ?? NONE;
+    if (cur[field]) return;
+    fish ??= { ...p.fish };
+    fish[id] = { ...cur, [field]: true };
+  };
+  for (const id of sync.caught) set(id, 'caught');
+  for (const id of sync.glowing) set(id, 'caughtGlowing');
+  for (const id of sync.bred) set(id, 'bred');
+  return fish ? { ...p, updatedAt: now.toISOString(), fish } : p;
+}
+
 function withItem(p: Progress, id: string, next: FurnitureProgress, now: Date): Progress {
   const furniture = { ...p.furniture };
   if (next.owned) furniture[id] = next;

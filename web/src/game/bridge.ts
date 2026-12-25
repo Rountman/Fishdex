@@ -58,6 +58,41 @@ export function parseLocation(data: string): BridgeLocation | null {
   }
 }
 
+/** The game's album: every fish ever caught and every glowing one caught (fishao.net ids). */
+export type Album = { at: number; caught: number[]; glowing: number[] };
+/** The fish in the backyard pond (fishao.net ids). */
+export type Pond = { at: number; fish: number[] };
+
+const netIds = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => isInt(x) && x > 0) : null);
+const stamped = (v: unknown) => {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  return typeof o.at === 'number' && Number.isFinite(o.at) ? o : null;
+};
+
+export function toAlbum(v: unknown): Album | null {
+  const o = stamped(v);
+  const caught = netIds(o?.caught);
+  const glowing = netIds(o?.glowing);
+  return o && caught && glowing ? { at: o.at as number, caught, glowing } : null;
+}
+
+export function toPond(v: unknown): Pond | null {
+  const o = stamped(v);
+  const fish = netIds(o?.fish);
+  return o && fish ? { at: o.at as number, fish } : null;
+}
+
+/** A message's data as JSON, or undefined. */
+export function parseData(data: string): Record<string, unknown> | undefined {
+  try {
+    const v = JSON.parse(data);
+    return v && typeof v === 'object' ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** An inventory as the bridge sends it (an `inventory` event, `hello.inventory`, or what we saved), or null. */
 export function toInventory(v: unknown): Inventory | null {
   if (!v || typeof v !== 'object') return null;

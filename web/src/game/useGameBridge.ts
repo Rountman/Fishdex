@@ -1,8 +1,10 @@
 // Most do hry: listens to the local bridge while "Propojit s hrou" is on.
 // Only one Fishdex tab listens at a time (Web Locks), so two tabs never write the same catches over each other.
 import { useEffect, useRef, useState } from 'react';
-import { BRIDGE_URL, parseCatch, parseInventory, parseLocation, type BridgeCatch, type BridgeLocation } from './bridge';
-import { INVENTORY_KEY, loadSnapshot, parseSnapshot, saveSnapshot, type GameSnapshot } from './inventoryStore';
+import { BRIDGE_URL, parseCatch, parseData, parseInventory, parseLocation, toAlbum, toPond, type BridgeCatch, type BridgeLocation } from './bridge';
+import {
+  INVENTORY_KEY, loadSnapshot, newFromGame, NO_APPLIED, parseSnapshot, saveSnapshot, withApplied, type Applied, type GameSnapshot,
+} from './inventoryStore';
 
 /** off = switched off; other = another Fishdex tab is connected; down = bridge not running (keeps retrying). */
 export type BridgeStatus = 'off' | 'other' | 'connecting' | 'connected' | 'down';
@@ -12,14 +14,18 @@ const RETRY_MS = 5000;
 /** Catches queued while Fishdex was closed arrive in a burst: one toast for the lot. */
 const BATCH_MS = 250;
 
-export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[]) => void) {
+/** Album and pond fish the game has that were not written yet (fishao.net ids); `pond` = bred behind the house. */
+export type GameSync = Applied;
+
+export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[]) => void, onSync: (sync: GameSync) => void) {
   // the live state while switched on; switched off, the hook says 'off' whatever was last seen
   const [status, setStatus] = useState<Exclude<BridgeStatus, 'off'>>('connecting');
   const [location, setLocation] = useState<BridgeLocation | null>(null);
   // the inventory and the last catch outlive the connection (saved), so Trh shows them while the bridge is down
   const [snap, setSnap] = useState<GameSnapshot>(loadSnapshot);
   const handler = useRef(onCatches);
-  useEffect(() => { handler.current = onCatches; });
+  const syncHandler = useRef(onSync);
+  useEffect(() => { handler.current = onCatches; syncHandler.current = onSync; });
 
   // the connected tab saves; the others (and this one, switched off) follow through the storage event
   useEffect(() => {
@@ -36,6 +42,15 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
     let flushTimer = 0;
     let lastSeq = 0;
     let batch: BridgeCatch[] = [];
+    // read fresh: another tab may have written since this one loaded
+    let applied = loadSnapshot().applied;
+    let pendingSync: Applied = NO_APPLIED;
+    let syncTimer = 0;
+    const flushSync = () => {
+      const add = pendingSync;
+      pendingSync = NO_APPLIED;
+      if (add.caught.length || add.glowing.length || add.pond.length) syncHandler.current(add);
+    };
     let release: () => void = () => {};
 
     const flush = () => {
@@ -61,6 +76,17 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
         saveSnapshot(next);
         return next;
       });
+      // the album and the pond: only what was not written before (so an undo or an uncheck sticks until the game adds more)
+      const sync = (album: { caught: number[]; glowing: number[] } | null, pond: number[] | null) => {
+        const add = newFromGame(applied, album, pond);
+        if (!add.caught.length && !add.glowing.length && !add.pond.length) return;
+        applied = withApplied(applied, add);
+        keep({ applied });
+        // the album and the pond come as separate messages: one toast (and one undo) for what arrives together
+        pendingSync = withApplied(pendingSync, add);
+        clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(flushSync, BATCH_MS);
+      };
       src.addEventListener('hello', e => {
         const data = (e as MessageEvent<string>).data;
         const l = parseLocation(data);
@@ -68,7 +94,11 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
         // an older bridge (no inventory in hello) leaves what we have
         const inv = parseInventory(data, true);
         if (inv) keep({ inventory: inv });
+        const v = parseData(data);
+        sync(toAlbum(v?.album), toPond(v?.pond)?.fish ?? null);
       });
+      src.addEventListener('album', e => sync(toAlbum(parseData((e as MessageEvent<string>).data)), null));
+      src.addEventListener('pond', e => sync(null, toPond(parseData((e as MessageEvent<string>).data))?.fish ?? null));
       src.addEventListener('inventory', e => {
         const inv = parseInventory((e as MessageEvent<string>).data);
         if (inv) keep({ inventory: inv });
@@ -122,6 +152,8 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
       clearTimeout(retry);
       clearTimeout(flushTimer);
       flush();
+      clearTimeout(syncTimer);
+      flushSync();
       es?.close();
       release();
       // the next switch-on starts from scratch

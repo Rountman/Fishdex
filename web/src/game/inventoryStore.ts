@@ -8,7 +8,18 @@ export const INVENTORY_KEY = 'fishdex:inventory:v1';
 /** The fish caught last, as the game logged it (worth = today's price per piece). */
 export type LastCatch = { netId: number; glowing: boolean; worth: number | null; at: number };
 
-export type GameSnapshot = { inventory: Inventory | null; last: LastCatch | null };
+/** Album and pond fish (fishao.net ids) already written into the journal: only what the game adds later is written again. */
+export type Applied = { caught: number[]; glowing: number[]; pond: number[] };
+export const NO_APPLIED: Applied = { caught: [], glowing: [], pond: [] };
+
+export type GameSnapshot = { inventory: Inventory | null; last: LastCatch | null; applied: Applied };
+const EMPTY: GameSnapshot = { inventory: null, last: null, applied: NO_APPLIED };
+
+const ints = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x > 0) : []);
+const toApplied = (v: unknown): Applied => {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return { caught: ints(o.caught), glowing: ints(o.glowing), pond: ints(o.pond) };
+};
 
 const toLast = (v: unknown): LastCatch | null => {
   if (!v || typeof v !== 'object') return null;
@@ -18,13 +29,13 @@ const toLast = (v: unknown): LastCatch | null => {
 };
 
 export function parseSnapshot(raw: string | null | undefined): GameSnapshot {
-  if (!raw) return { inventory: null, last: null };
+  if (!raw) return EMPTY;
   try {
-    const v = JSON.parse(raw) as { version?: unknown; inventory?: unknown; last?: unknown };
-    if (v.version !== 1) return { inventory: null, last: null };
-    return { inventory: toInventory(v.inventory), last: toLast(v.last) };
+    const v = JSON.parse(raw) as { version?: unknown; inventory?: unknown; last?: unknown; applied?: unknown };
+    if (v.version !== 1) return EMPTY;
+    return { inventory: toInventory(v.inventory), last: toLast(v.last), applied: toApplied(v.applied) };
   } catch {
-    return { inventory: null, last: null };
+    return EMPTY;
   }
 }
 
@@ -32,9 +43,22 @@ export function loadSnapshot(): GameSnapshot {
   try {
     return parseSnapshot(browserStorage()?.getItem(INVENTORY_KEY));
   } catch {
-    return { inventory: null, last: null };
+    return EMPTY;
   }
 }
+
+/** What the game's album and pond add to what was already written (fishao.net ids). */
+export function newFromGame(applied: Applied, album: { caught: number[]; glowing: number[] } | null, pond: number[] | null) {
+  const fresh = (have: number[], now: number[] | undefined) => {
+    const seen = new Set(have);
+    return (now ?? []).filter(id => !seen.has(id));
+  };
+  return { caught: fresh(applied.caught, album?.caught), glowing: fresh(applied.glowing, album?.glowing), pond: fresh(applied.pond, pond ?? undefined) };
+}
+
+export const withApplied = (applied: Applied, add: Applied): Applied => ({
+  caught: [...applied.caught, ...add.caught], glowing: [...applied.glowing, ...add.glowing], pond: [...applied.pond, ...add.pond],
+});
 
 export function saveSnapshot(s: GameSnapshot) {
   try {
