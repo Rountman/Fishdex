@@ -329,7 +329,17 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (`qualityLeft`, 0 = prodáno). Ryby = `resourceType` 5 / 22, `worth` = cena za kus ze hry. `inventory` může být
   `"null"`. Čas řádku logu je UTC. Most drží inventář ve stavu (`inventory: { at, items }`), při prvním spuštění ho
   i s lokací dohledá v obou logech, posílá SSE `inventory` (i v `hello`), API verze 2.
-- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`), `POST /ack {upTo}`,
+- **Album a chov** (API verze 3): `protocol.api.collections.init.ResponseCollectionsInit` (při přihlášení, `d.list` =
+  JSON text všech sbírek) a `…collections.update.ResponseCollectionsUpdate` (jedna sbírka, která narostla, `d.data`).
+  Typ 1 = sbírka za každou lokaci, `collected_items_ids` = ulovené ryby (fishao.net id), typ 4 = pět sbírek podle hvězd
+  přes všech 615 ryb = **zářivé**. Ověřeno na logu uživatele (2026-12-25): každý úlovek před snímkem je v typu 1, každý
+  zářivý v typu 4. Ostatní typy (2 klubové monstra, 3, 6, 7, 8) nejsou alba ryb a přeskakují se. Typ 1 nemá 12 ryb
+  (Pirate Cave 7, Mystic Desert 5), ty album nedoplní. **Za domem** = `pondFishes` v `UpdateResp` při vstupu za dům
+  (30 z 30 jsou ryby z Backyardu). Most drží `album` a `pond` ve stavu a posílá SSE `album` / `pond` (i v `hello`).
+  **Club** odemyká klub, ne hráč (`club_fishes_unlocked` je počet celého klubu) a **Palm Island** v logu nic nemá:
+  nesynchronizuje se. **Lucky Raft** posílá `fishes_available` (u uživatele [75, 804] z 21 ryb), význam nejistý
+  (odemčené? jen teď dostupné?), proto se zatím nepoužívá.
+- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`, `album`, `pond`), `POST /ack {upTo}`,
   `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
   a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
@@ -341,6 +351,12 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   nikdy neodškrtne, `caughtAt` = čas úlovku ve hře) → `POST /ack`. Toast „Ze hry · …“ s Vrátit, víc najednou
   „Ze hry: N nových zápisů“. Připojená je vždy jen jedna karta (Web Locks `fishdex:game-bridge`). Ryba, kterou
   už mám, nic nezmění a toast neukáže. Z Pages (https) na `127.0.0.1` se Chrome jednou zeptá na přístup k zařízení.
+  Album a rybník (`GameSync`, `addGameSync`): jen zaškrtávají `caught` / `caughtGlowing` / `bred` (bred jen u ryb
+  z Backyardu), nic neodškrtnou, `caughtAt` se nevyplní (čas neznáme). Zapíše se jen to, co hra přidala od minula:
+  už zapsaná fishao.net id drží `fishdex:inventory:v1` → `applied` (`{ caught, glowing, pond }`), takže Vrátit nebo ruční
+  odškrtnutí platí, dokud hra nepřidá další. Album a rybník, které přijdou spolu, mají jeden toast „Ze hry: N nových
+  zápisů“ s Vrátit (dávka 250 ms) a ten má přednost před toastem „Propojeno s hrou“. Změny `bred` jdou dál do registru
+  hráčů jako každá jiná.
   `VITE_BRIDGE_URL` jen pro lokální testy (most s `--port`), produkce vždy `127.0.0.1:47613`.
 - **Můj inventář v Trhu** (mockup `prototypes/g-inventar/`, schváleno 2026-12-25; jen s propojením): sbalitelná lišta
   pod Kam dnes na ryby (`fishdex:prefs:v1` → `invOpen`), sbalená = počet ryb, součet FB, „prodej se vyplatí u X z Y“

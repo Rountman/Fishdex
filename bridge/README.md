@@ -13,6 +13,9 @@ Fishdex most je malý program pro Windows, který propojí hru **Fishao** s ryb�
 
 - **Úlovky se zapíšou samy.** Chytíš rybu ve hře a v deníku se zaškrtne jako ulovená. Zářivá ryba se zapíše
   zvlášť jako zářivá. Nic se nikdy samo neodškrtne a každý zápis jde v deníku vrátit.
+- **Album ze hry.** Po přihlášení do hry se do deníku doplní všechny ryby, které máš ve hře v albu, ulovené
+  i zářivé, i ty, co jsi chytil dřív, než jsi most měl.
+- **Ryby za domem.** Když ve hře vejdeš za dům, ryby z tvého rybníka se v deníku označí „mám za domem“.
 - **Můj inventář s cenami.** V záložce Trh uvidíš ryby, které máš u sebe, a přesně za kolik je hra dnes vykoupí.
   Zelená cena = prodej na trhu se vyplatí, červená = víc dostaneš od hráče.
 - **Okno nad hrou.** Malé okno, které zůstane nad Fishaem: poslední úlovek s cenou a celý inventář.
@@ -38,7 +41,7 @@ Okno nad hrou otevřeš v **Trh › Můj inventář › Otevřít nad hrou**.
 ### Je to bezpečné? Není to cheat?
 
 Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). Z něj si vezme jen úlovky, inventář a lokaci.
+(`%APPDATA%\net.fishao.game\Local Store\packets.log`). Z něj si vezme jen úlovky, inventář, album, rybník za domem a lokaci.
 
 - Do hry nesahá a nic jí neposílá.
 - Nečte heslo ani přihlášení.
@@ -47,7 +50,9 @@ Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
 
 ### Dobré vědět
 
-- Při úplně prvním spuštění začne most číst od teď. Starší úlovky do deníku nedoplní.
+- Při úplně prvním spuštění začne most číst úlovky od teď. Starší ryby doplní album, jakmile se přihlásíš do hry.
+- Když nějakou rybu z alba v deníku odškrtneš nebo zápis vrátíš, most ji znovu nezaškrtne (jen ryby, které ve hře přibudou).
+- Ryby z klubu a Jahniho ryby na Palm Islandu se odemčené samy nezapíšou: hra v logu neříká, které máš odemčené.
 - Když je Fishdex zavřený, úlovky na most počkají a zapíšou se, až deník zase otevřeš.
 - Když most neběží, po dalším spuštění dočte log od místa, kde skončil.
 - Inventář se ukáže, jakmile ve hře vstoupíš do světa nebo do jiné lokace.
@@ -78,6 +83,10 @@ The Fishdex bridge is a small Windows program that links the game **Fishao** wit
 
 - **Catches log themselves.** Catch a fish in the game and the journal ticks it as caught. A shiny fish is logged
   separately as shiny. Nothing is ever unticked by itself, and every entry can be undone in the journal.
+- **Your album from the game.** When you log in to the game, the journal fills in every fish in your in-game album,
+  normal and shiny, including the ones you caught before you had the bridge.
+- **Your backyard fish.** When you enter your backyard in the game, the fish in your pond are marked as bred
+  ("I have it behind the house").
 - **My inventory with prices.** The Market tab shows the fish you hold and exactly what the game pays for them today.
   A green price means selling on the market pays; red means a player pays more.
 - **A window over the game.** A small window that stays above Fishao: your last catch with its price, and your
@@ -102,7 +111,7 @@ Open the window over the game from **Market › My inventory › Open over the g
 ### Is it safe? Is it a cheat?
 
 The bridge **only reads a file the game itself saves** on your disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). It takes only catches, the inventory and your location from it.
+(`%APPDATA%\net.fishao.game\Local Store\packets.log`). It takes only catches, the inventory, the album, your backyard pond and your location from it.
 
 - It does not touch the game and sends it nothing.
 - It never reads your password or login.
@@ -111,7 +120,9 @@ The bridge **only reads a file the game itself saves** on your disk
 
 ### Good to know
 
-- On the very first run the bridge starts reading from now. It does not add older catches to the journal.
+- On the very first run the bridge reads catches from now on. Older fish come in with the album once you log in to the game.
+- If you untick an album fish in the journal or undo the entry, the bridge does not tick it again (only fish the game adds later).
+- Club fish and Jahni's fish on Palm Island are not marked unlocked by themselves: the game's log does not say which you have.
 - While Fishdex is closed, catches wait in the bridge and are logged when you open the journal again.
 - If the bridge was not running, it reads on from where it stopped the next time you start it.
 - The inventory shows up as soon as you enter the world or another location in the game.
