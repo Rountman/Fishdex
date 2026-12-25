@@ -5,10 +5,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# npm packages run in these jobs: each job gets only the rights it needs, and no job that installs or tests
+# with package install scripts ever sees a secret
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -17,11 +17,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -51,17 +56,15 @@ jobs:
         with:
           path: web/dist
 
-  # Chovatelé API (Cloudflare Worker + D1). Skipped until the Cloudflare secrets exist.
-  worker:
+  worker-test:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: worker
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -74,17 +77,49 @@ jobs:
       - name: Tests and types
         run: npm test && npm run typecheck
 
+  # Chovatelé API (Cloudflare Worker + D1). Skipped until the Cloudflare secrets exist.
+  # The token is only in the two wrangler steps, and packages are installed without their install scripts.
+  worker:
+    needs: worker-test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      HAS_CLOUDFLARE: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - run: npm ci --ignore-scripts
+
       - name: Database migrations
-        if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npx wrangler d1 migrations apply fishdex --remote
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: npx --no-install wrangler d1 migrations apply fishdex --remote
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Deploy worker
-        if: env.CLOUDFLARE_API_TOKEN != ''
-        run: npx wrangler deploy
+        if: env.HAS_CLOUDFLARE == 'true'
+        run: npx --no-install wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
