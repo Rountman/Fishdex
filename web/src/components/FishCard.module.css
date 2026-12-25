@@ -51,16 +51,19 @@
 
 .text { min-width: 0; }
 .name { margin: 0; font: var(--fw-name) 18px/1.12 var(--font-display); text-wrap: balance; overflow-wrap: anywhere; }
-.bait { margin: 2px 0 var(--space-2); font-size: var(--fs-sm); color: var(--color-ink-soft); overflow-wrap: anywhere; }
+.bait {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2);
+  margin: 2px 0 var(--space-2); font-size: var(--fs-sm); color: var(--color-ink-soft);
+}
 .meta { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .len { color: var(--color-ink-soft); white-space: nowrap; }
 .time {
   display: flex; align-items: center; gap: 5px; margin: 3px 0 0;
   font-size: var(--fs-sm); color: var(--color-ink);
 }
-/* the bait with the best chance: its icon stays with the first word */
-.best { color: var(--color-ink); }
-.baitIcon { display: inline-block; width: 20px; height: 20px; margin: -4px 3px -4px 0; vertical-align: middle; object-fit: contain; }
+/* the bait with the best chance: icon and name never split, a second one (a tie) wraps as a whole */
+.best { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-ink); }
+.baitIcon { flex: none; width: 20px; height: 20px; object-fit: contain; }
 /* clock times line up; dates keep proportional dots and dashes ("1. 7.–31. 8.") */
 .clock { font-variant-numeric: tabular-nums; }
 .price {

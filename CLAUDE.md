@@ -161,8 +161,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   chybí zářivá; při vybrané oblasti Backyard i „za domem: mám / nemám“ a „Chovatel“ (hráč z registru).
 - **Nejlepší návnada** (`web/src/bait/odds.ts`, schváleno 2026-12-25): fishao.net šance podle návnady neuvádí (jen seznam, pořadí nic
   neznamená), proto **odhad vzorcem fishao-tracker.cz**, stejným jako „Kam dnes na ryby“ (`chances`). Pořadí návnad u ryby na vahách
-  hvězd nezávisí, jen procenta. Karta v Rybách: nejlepší návnada první, s ikonkou (při shodě všechny nejlepší), podle vybrané oblasti /
-  místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
+  hvězd nezávisí, jen procenta. Karta v Rybách: **jen nejlepší návnada** s ikonkou (při shodě všechny nejlepší), ostatní jen jako „+1“
+  (přání uživatele 2026-12-25), podle vybrané oblasti / místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
   nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, že jde o odhad.
   Počítají se všechny ryby v sezóně (UTC den), i zamčené a nechované; ryba mimo sezónu k prvnímu dni své příští sezóny. Hodina ani prut ne.
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
