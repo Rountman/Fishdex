@@ -14,7 +14,7 @@ const RETRY_MS = 5000;
 /** Catches queued while Fishdex was closed arrive in a burst: one toast for the lot. */
 const BATCH_MS = 250;
 
-/** Album and pond fish the game has that were not written yet (fishao.net ids); `pond` = bred behind the house. */
+/** Album, pond and raft fish the game has that were not written yet (fishao.net ids); `pond` = bred, `raft` = Lucky Raft unlocked. */
 export type GameSync = Applied;
 
 export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[]) => void, onSync: (sync: GameSync) => void) {
@@ -49,7 +49,7 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
     const flushSync = () => {
       const add = pendingSync;
       pendingSync = NO_APPLIED;
-      if (add.caught.length || add.glowing.length || add.pond.length) syncHandler.current(add);
+      if (add.caught.length || add.glowing.length || add.pond.length || add.raft.length) syncHandler.current(add);
     };
     let release: () => void = () => {};
 
@@ -77,9 +77,9 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
         return next;
       });
       // the album and the pond: only what was not written before (so an undo or an uncheck sticks until the game adds more)
-      const sync = (album: { caught: number[]; glowing: number[] } | null, pond: number[] | null) => {
-        const add = newFromGame(applied, album, pond);
-        if (!add.caught.length && !add.glowing.length && !add.pond.length) return;
+      const sync = (album: { caught: number[]; glowing: number[] } | null, pond: number[] | null, raft: number[] | null = null) => {
+        const add = newFromGame(applied, album, pond, raft);
+        if (!add.caught.length && !add.glowing.length && !add.pond.length && !add.raft.length) return;
         applied = withApplied(applied, add);
         keep({ applied });
         // the album and the pond come as separate messages: one toast (and one undo) for what arrives together
@@ -95,10 +95,12 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
         const inv = parseInventory(data, true);
         if (inv) keep({ inventory: inv });
         const v = parseData(data);
-        sync(toAlbum(v?.album), toPond(v?.pond)?.fish ?? null);
+        sync(toAlbum(v?.album), toPond(v?.pond)?.fish ?? null, toPond(v?.raft)?.fish ?? null);
       });
       src.addEventListener('album', e => sync(toAlbum(parseData((e as MessageEvent<string>).data)), null));
       src.addEventListener('pond', e => sync(null, toPond(parseData((e as MessageEvent<string>).data))?.fish ?? null));
+      // Lucky Raft unlocks have the pond's shape: { at, fish }
+      src.addEventListener('raft', e => sync(null, null, toPond(parseData((e as MessageEvent<string>).data))?.fish ?? null));
       src.addEventListener('inventory', e => {
         const inv = parseInventory((e as MessageEvent<string>).data);
         if (inv) keep({ inventory: inv });

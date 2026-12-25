@@ -337,9 +337,10 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (Pirate Cave 7, Mystic Desert 5), ty album nedoplní. **Za domem** = `pondFishes` v `UpdateResp` při vstupu za dům
   (30 z 30 jsou ryby z Backyardu). Most drží `album` a `pond` ve stavu a posílá SSE `album` / `pond` (i v `hello`).
   **Club** odemyká klub, ne hráč (`club_fishes_unlocked` je počet celého klubu) a **Palm Island** v logu nic nemá:
-  nesynchronizuje se. **Lucky Raft** posílá `fishes_available` (u uživatele [75, 804] z 21 ryb), význam nejistý
-  (odemčené? jen teď dostupné?), proto se zatím nepoužívá.
-- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`, `album`, `pond`), `POST /ack {upTo}`,
+  nesynchronizuje se. **Lucky Raft** (API verze 4): `fishes_available` v `UpdateResp` při vstupu na raft = odemčené
+  ryby raftu (u uživatele [75, 804] z 21, potvrdil 2026-12-25, že má odemčené právě ty dvě). SSE `raft` (i v `hello`),
+  web zaškrtne `unlocked` jen u ryb, jejichž `unlockArea` je `lucky-raft`.
+- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`, `album`, `pond`, `raft`), `POST /ack {upTo}`,
   `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
   a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
@@ -353,7 +354,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   už mám, nic nezmění a toast neukáže. Z Pages (https) na `127.0.0.1` se Chrome jednou zeptá na přístup k zařízení.
   Album a rybník (`GameSync`, `addGameSync`): jen zaškrtávají `caught` / `caughtGlowing` / `bred` (bred jen u ryb
   z Backyardu), nic neodškrtnou, `caughtAt` se nevyplní (čas neznáme). Zapíše se jen to, co hra přidala od minula:
-  už zapsaná fishao.net id drží `fishdex:inventory:v1` → `applied` (`{ caught, glowing, pond }`), takže Vrátit nebo ruční
+  už zapsaná fishao.net id drží `fishdex:inventory:v1` → `applied` (`{ caught, glowing, pond, raft }`), takže Vrátit nebo ruční
   odškrtnutí platí, dokud hra nepřidá další. Album a rybník, které přijdou spolu, mají jeden toast „Ze hry: N nových
   zápisů“ s Vrátit (dávka 250 ms) a ten má přednost před toastem „Propojeno s hrou“. Změny `bred` jdou dál do registru
   hráčů jako každá jiná.

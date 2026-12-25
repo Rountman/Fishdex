@@ -8,9 +8,12 @@ export const INVENTORY_KEY = 'fishdex:inventory:v1';
 /** The fish caught last, as the game logged it (worth = today's price per piece). */
 export type LastCatch = { netId: number; glowing: boolean; worth: number | null; at: number };
 
-/** Album and pond fish (fishao.net ids) already written into the journal: only what the game adds later is written again. */
-export type Applied = { caught: number[]; glowing: number[]; pond: number[] };
-export const NO_APPLIED: Applied = { caught: [], glowing: [], pond: [] };
+/**
+ * Album, pond and Lucky Raft fish (fishao.net ids) already written into the journal: only what the game adds later is
+ * written again. `raft` = Lucky Raft fish unlocked.
+ */
+export type Applied = { caught: number[]; glowing: number[]; pond: number[]; raft: number[] };
+export const NO_APPLIED: Applied = { caught: [], glowing: [], pond: [], raft: [] };
 
 export type GameSnapshot = { inventory: Inventory | null; last: LastCatch | null; applied: Applied };
 const EMPTY: GameSnapshot = { inventory: null, last: null, applied: NO_APPLIED };
@@ -18,7 +21,7 @@ const EMPTY: GameSnapshot = { inventory: null, last: null, applied: NO_APPLIED }
 const ints = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x > 0) : []);
 const toApplied = (v: unknown): Applied => {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  return { caught: ints(o.caught), glowing: ints(o.glowing), pond: ints(o.pond) };
+  return { caught: ints(o.caught), glowing: ints(o.glowing), pond: ints(o.pond), raft: ints(o.raft) };
 };
 
 const toLast = (v: unknown): LastCatch | null => {
@@ -47,17 +50,23 @@ export function loadSnapshot(): GameSnapshot {
   }
 }
 
-/** What the game's album and pond add to what was already written (fishao.net ids). */
-export function newFromGame(applied: Applied, album: { caught: number[]; glowing: number[] } | null, pond: number[] | null) {
-  const fresh = (have: number[], now: number[] | undefined) => {
+/** What the game's album, pond and Lucky Raft add to what was already written (fishao.net ids). */
+export function newFromGame(
+  applied: Applied, album: { caught: number[]; glowing: number[] } | null, pond: number[] | null, raft: number[] | null = null,
+): Applied {
+  const fresh = (have: number[], now: number[] | null | undefined) => {
     const seen = new Set(have);
     return (now ?? []).filter(id => !seen.has(id));
   };
-  return { caught: fresh(applied.caught, album?.caught), glowing: fresh(applied.glowing, album?.glowing), pond: fresh(applied.pond, pond ?? undefined) };
+  return {
+    caught: fresh(applied.caught, album?.caught), glowing: fresh(applied.glowing, album?.glowing),
+    pond: fresh(applied.pond, pond), raft: fresh(applied.raft, raft),
+  };
 }
 
 export const withApplied = (applied: Applied, add: Applied): Applied => ({
   caught: [...applied.caught, ...add.caught], glowing: [...applied.glowing, ...add.glowing], pond: [...applied.pond, ...add.pond],
+  raft: [...applied.raft, ...add.raft],
 });
 
 export function saveSnapshot(s: GameSnapshot) {

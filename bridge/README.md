@@ -16,6 +16,7 @@ Fishdex most je malý program pro Windows, který propojí hru **Fishao** s ryb�
 - **Album ze hry.** Po přihlášení do hry se do deníku doplní všechny ryby, které máš ve hře v albu, ulovené
   i zářivé, i ty, co jsi chytil dřív, než jsi most měl.
 - **Ryby za domem.** Když ve hře vejdeš za dům, ryby z tvého rybníka se v deníku označí „mám za domem“.
+- **Lucky Raft.** Když ve hře vstoupíš na Lucky Raft, ryby, které tam máš odemčené, se v deníku označí „odemčeno“.
 - **Můj inventář s cenami.** V záložce Trh uvidíš ryby, které máš u sebe, a přesně za kolik je hra dnes vykoupí.
   Zelená cena = prodej na trhu se vyplatí, červená = víc dostaneš od hráče.
 - **Okno nad hrou.** Malé okno, které zůstane nad Fishaem: poslední úlovek s cenou a celý inventář.
@@ -41,7 +42,7 @@ Okno nad hrou otevřeš v **Trh › Můj inventář › Otevřít nad hrou**.
 ### Je to bezpečné? Není to cheat?
 
 Most **jen čte soubor, který si hra sama ukládá** na tvůj disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). Z něj si vezme jen úlovky, inventář, album, rybník za domem a lokaci.
+(`%APPDATA%\net.fishao.game\Local Store\packets.log`). Z něj si vezme jen úlovky, inventář, album, rybník za domem, odemčené ryby na Lucky Raftu a lokaci.
 
 - Do hry nesahá a nic jí neposílá.
 - Nečte heslo ani přihlášení.
@@ -87,6 +88,7 @@ The Fishdex bridge is a small Windows program that links the game **Fishao** wit
   normal and shiny, including the ones you caught before you had the bridge.
 - **Your backyard fish.** When you enter your backyard in the game, the fish in your pond are marked as bred
   ("I have it behind the house").
+- **Lucky Raft.** When you step onto Lucky Raft in the game, the raft fish you have unlocked are marked as unlocked.
 - **My inventory with prices.** The Market tab shows the fish you hold and exactly what the game pays for them today.
   A green price means selling on the market pays; red means a player pays more.
 - **A window over the game.** A small window that stays above Fishao: your last catch with its price, and your
@@ -111,7 +113,7 @@ Open the window over the game from **Market › My inventory › Open over the g
 ### Is it safe? Is it a cheat?
 
 The bridge **only reads a file the game itself saves** on your disk
-(`%APPDATA%\net.fishao.game\Local Store\packets.log`). It takes only catches, the inventory, the album, your backyard pond and your location from it.
+(`%APPDATA%\net.fishao.game\Local Store\packets.log`). It takes only catches, the inventory, the album, your backyard pond, your Lucky Raft unlocks and your location from it.
 
 - It does not touch the game and sends it nothing.
 - It never reads your password or login.

@@ -40,7 +40,7 @@ import { inventoryView } from './game/view';
 import { GameOverlay } from './components/GameOverlay';
 import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
-import { isZonedArea } from './data/types';
+import { isZonedArea, unlockArea } from './data/types';
 import { MOBILE, useMediaQuery } from './hooks/useMediaQuery';
 import { fishName, itemName } from './i18n/format';
 import { I18nProvider } from './i18n/I18n';
@@ -242,7 +242,10 @@ export default function App() {
   const { addGameSync } = p;
   const onGameSync = useCallback((sync: GameSync) => {
     const ids = (list: number[]) => list.flatMap(n => { const id = ID_BY_NET.get(n); return id ? [id] : []; });
-    const changed = addGameSync({ caught: ids(sync.caught), glowing: ids(sync.glowing), bred: ids(sync.pond).filter(id => BACKYARD_IDS.has(id)) });
+    const changed = addGameSync({
+      caught: ids(sync.caught), glowing: ids(sync.glowing), bred: ids(sync.pond).filter(id => BACKYARD_IDS.has(id)),
+      unlocked: ids(sync.raft).filter(id => unlockArea(FISH_BY_ID.get(id)!) === 'lucky-raft'),
+    });
     if (!changed.length) return;
     gameJustOn.current = false;
     showToast(STRINGS[lang].game.toastMany(changed.length), () => { for (const c of changed) restore(c.id, c.prev); });

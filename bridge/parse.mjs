@@ -24,6 +24,9 @@
 //
 // The backyard pond (what the player breeds behind the house): `pondFishes` (JSON text of fishao.net ids) in the
 // UpdateResp that enters the backyard.
+//
+// Lucky Raft: `fishes_available` (JSON text of fishao.net ids) in the UpdateResp that enters the raft = the raft fish
+// the player has unlocked (confirmed by the user 2026-12-25: [75, 804] = exactly the two unlocked).
 
 export const FISH = 5;
 export const GLOWING_FISH = 22;
@@ -122,6 +125,7 @@ const isFish = (it) => it && Number.isInteger(it.resourceId) && (it.resourceType
  *   | { type: 'sublocation', sublocationId: number | null }
  *   | { type: 'album', snapshot: boolean, at: number | null, caught: number[], glowing: number[] }
  *   | { type: 'pond', at: number | null, fish: number[] }
+ *   | { type: 'raft', at: number | null, fish: number[] }
  * > }}
  */
 export function createParser() {
@@ -142,13 +146,17 @@ export function createParser() {
             : null;
         return [];
       }
-      if (line.includes(T_UPDATE) && (line.includes('"inventory"') || line.includes('"pondFishes"'))) {
+      if (line.includes(T_UPDATE) && (line.includes('"inventory"') || line.includes('"pondFishes"') || line.includes('"fishes_available"'))) {
         const data = body(line)?.d?.data;
         if (!data || typeof data !== 'object') return [];
         const out = [];
         if ('pondFishes' in data) {
           const pond = json(data.pondFishes);
           if (Array.isArray(pond)) out.push({ type: 'pond', at: lineTime(line), fish: ids(pond) });
+        }
+        if ('fishes_available' in data) {
+          const raft = json(data.fishes_available);
+          if (Array.isArray(raft)) out.push({ type: 'raft', at: lineTime(line), fish: ids(raft) });
         }
         if (!('inventory' in data)) return out;
         const items = json(data.inventory);

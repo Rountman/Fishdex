@@ -84,12 +84,12 @@ describe('inventory', () => {
   });
   it('reads back what was saved, and nothing from another version', () => {
     const last = { netId: 528, glowing: false, worth: 45, at: AT };
-    expect(parseSnapshot(JSON.stringify({ version: 1, inventory: { at: AT, items }, last }))).toEqual({ inventory: { at: AT, items }, last, applied: { caught: [], glowing: [], pond: [] } });
-    const applied = { caught: [1, 2], glowing: [3], pond: [190] };
+    expect(parseSnapshot(JSON.stringify({ version: 1, inventory: { at: AT, items }, last }))).toEqual({ inventory: { at: AT, items }, last, applied: { caught: [], glowing: [], pond: [], raft: [] } });
+    const applied = { caught: [1, 2], glowing: [3], pond: [190], raft: [75] };
     expect(parseSnapshot(JSON.stringify({ version: 1, inventory: null, last: null, applied })).applied).toEqual(applied);
-    expect(parseSnapshot(JSON.stringify({ version: 2, inventory: { at: AT, items } }))).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [] } });
-    expect(parseSnapshot('{')).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [] } });
-    expect(parseSnapshot(null)).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [] } });
+    expect(parseSnapshot(JSON.stringify({ version: 2, inventory: { at: AT, items } }))).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [], raft: [] } });
+    expect(parseSnapshot('{')).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [], raft: [] } });
+    expect(parseSnapshot(null)).toEqual({ inventory: null, last: null, applied: { caught: [], glowing: [], pond: [], raft: [] } });
   });
 });
 
@@ -103,17 +103,20 @@ describe('album and pond', () => {
   });
   it('writes only what the game added since last time', () => {
     const first = newFromGame(NO_APPLIED, { caught: [16, 17], glowing: [18] }, [190]);
-    expect(first).toEqual({ caught: [16, 17], glowing: [18], pond: [190] });
+    expect(first).toEqual({ caught: [16, 17], glowing: [18], pond: [190], raft: [] });
     const applied = withApplied(NO_APPLIED, first);
-    expect(newFromGame(applied, { caught: [16, 17, 400], glowing: [18] }, null)).toEqual({ caught: [400], glowing: [], pond: [] });
-    expect(newFromGame(applied, null, [190, 198])).toEqual({ caught: [], glowing: [], pond: [198] });
+    expect(newFromGame(applied, { caught: [16, 17, 400], glowing: [18] }, null)).toEqual({ caught: [400], glowing: [], pond: [], raft: [] });
+    expect(newFromGame(applied, null, [190, 198])).toEqual({ caught: [], glowing: [], pond: [198], raft: [] });
+    const raft = withApplied(applied, newFromGame(applied, null, null, [75, 804]));
+    expect(newFromGame(raft, null, null, [75, 804, 800])).toEqual({ caught: [], glowing: [], pond: [], raft: [800] });
   });
 });
 
 describe('addGameSync', () => {
   it('checks caught, glowing and bred, never unchecks, keeps the rest', () => {
     const start = doc({ a: { caught: true, caughtGlowing: false, caughtAt: '2026-01-01T00:00:00.000Z' }, c: { caught: false, caughtGlowing: true } });
-    const p = addGameSync(start, { caught: ['a', 'b'], glowing: ['a'], bred: ['c'] }, T0);
+    const p = addGameSync(start, { caught: ['a', 'b'], glowing: ['a'], bred: ['c'], unlocked: ['d'] }, T0);
+    expect(p.fish.d).toEqual({ caught: false, caughtGlowing: false, unlocked: true });
     expect(p.fish.a).toEqual({ caught: true, caughtGlowing: true, caughtAt: '2026-01-01T00:00:00.000Z' });
     expect(p.fish.b).toEqual({ caught: true, caughtGlowing: false });
     expect(p.fish.c).toEqual({ caught: false, caughtGlowing: true, bred: true });

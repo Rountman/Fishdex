@@ -26,7 +26,7 @@ function fatal(msg) {
   process.stdin.once('data', () => process.exit(1));
 }
 
-const VERSION = 3; // 2: inventory, 3: album + pond
+const VERSION = 4; // 2: inventory, 3: album + pond, 4: Lucky Raft unlocks
 const args = process.argv.slice(2);
 const arg = (name) => {
   const i = args.indexOf(name);
@@ -59,9 +59,10 @@ const names = (() => {
 // ---- persisted state: where we stopped in which file, and catches Fishdex has not confirmed yet ----
 /**
  * @type {{ head: string | null, offset: number, seq: number, queue: any[], inventory: { at: number, items: any[] } | null,
- *   album: { at: number, caught: number[], glowing: number[] } | null, pond: { at: number, fish: number[] } | null }}
+ *   album: { at: number, caught: number[], glowing: number[] } | null, pond: { at: number, fish: number[] } | null,
+ *   raft: { at: number, fish: number[] } | null }}
  */
-let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null, album: null, pond: null };
+let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null, album: null, pond: null, raft: null };
 try {
   state = { ...state, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
 } catch {}
@@ -111,6 +112,11 @@ function setPond(ev) {
   save();
   broadcast('pond', state.pond);
 }
+function setRaft(ev) {
+  state.raft = { at: ev.at ?? Date.now(), fish: ev.fish };
+  save();
+  broadcast('raft', state.raft);
+}
 const albumSummary = () => `${fmt(state.album?.caught.length ?? 0)} ulovených, ${fmt(state.album?.glowing.length ?? 0)} zářivých`;
 
 /**
@@ -118,7 +124,7 @@ const albumSummary = () => `${fmt(state.album?.caught.length ?? 0)} ulovených, 
  * and the location, from the logs on disk.
  */
 function initFromLogs() {
-  const want = { inventory: !state.inventory, album: !state.album, pond: !state.pond };
+  const want = { inventory: !state.inventory, album: !state.album, pond: !state.pond, raft: !state.raft };
   const p = createParser();
   for (const file of [OLD, CURRENT]) {
     if (!existsSync(file)) continue;
@@ -127,6 +133,7 @@ function initFromLogs() {
         if (ev.type === 'inventory') { if (want.inventory) setInventory(ev); }
         else if (ev.type === 'album') { if (want.album) setAlbum(ev); }
         else if (ev.type === 'pond') { if (want.pond) setPond(ev); }
+        else if (ev.type === 'raft') { if (want.raft) setRaft(ev); }
         else if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
         else if (ev.type === 'sublocation') location = { ...location, sublocationId: ev.sublocationId };
       }
@@ -135,6 +142,7 @@ function initFromLogs() {
   if (want.inventory && state.inventory) console.log(`Inventář podle logu: ${inventorySummary()}`);
   if (want.album && state.album) console.log(`Album podle logu: ${albumSummary()}`);
   if (want.pond && state.pond) console.log(`Za domem podle logu: ${fmt(state.pond.fish.length)} ryb`);
+  if (want.raft && state.raft) console.log(`Lucky Raft podle logu: ${fmt(state.raft.fish.length)} odemčených ryb`);
 }
 
 async function headOf(file) {
@@ -203,6 +211,9 @@ function onEvent(ev) {
   } else if (ev.type === 'pond') {
     setPond(ev);
     console.log(`Za domem: ${fmt(ev.fish.length)} ryb`);
+  } else if (ev.type === 'raft') {
+    setRaft(ev);
+    console.log(`Lucky Raft: ${fmt(ev.fish.length)} odemčených ryb`);
   } else {
     if (ev.type === 'location') location = { locationId: ev.locationId, sublocationId: null };
     else location = { ...location, sublocationId: ev.sublocationId };
@@ -271,7 +282,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && url.pathname === '/events') {
     res.writeHead(200, { ...cors, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, inventory: state.inventory, album: state.album, pond: state.pond })}\n\n`);
+    res.write(`retry: 3000\nevent: hello\ndata: ${JSON.stringify({ version: VERSION, location, inventory: state.inventory, album: state.album, pond: state.pond, raft: state.raft })}\n\n`);
     for (const item of state.queue) res.write(`id: ${item.seq}\nevent: catch\ndata: ${JSON.stringify(item)}\n\n`);
     clients.add(res);
     const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
@@ -299,7 +310,8 @@ const server = createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/status') {
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
     return void res.end(JSON.stringify({ version: VERSION, logFound: existsSync(CURRENT), pending: state.queue.length, location, inventory: state.inventory ? state.inventory.items.length : null,
-      album: state.album ? { caught: state.album.caught.length, glowing: state.album.glowing.length } : null, pond: state.pond ? state.pond.fish.length : null }));
+      album: state.album ? { caught: state.album.caught.length, glowing: state.album.glowing.length } : null, pond: state.pond ? state.pond.fish.length : null,
+      raft: state.raft ? state.raft.fish.length : null }));
   }
 
   res.writeHead(404, cors).end();
@@ -315,6 +327,6 @@ server.listen(PORT, '127.0.0.1', () => {
   if (state.queue.length) console.log(`Ve frontě čeká ${state.queue.length} úlovků, pošlou se po připojení Fishdexu.`);
   console.log('Most jen čte log, který hra sama ukládá. Do hry nesahá a nic neposílá ven.');
   console.log('Nech okno otevřené. Ukončení: Ctrl+C nebo zavřít okno.\n');
-  if (!state.inventory || !state.album || !state.pond) initFromLogs();
+  if (!state.inventory || !state.album || !state.pond || !state.raft) initFromLogs();
   tick().then(() => setInterval(tick, 1000));
 });

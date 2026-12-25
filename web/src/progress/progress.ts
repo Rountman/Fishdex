@@ -94,13 +94,16 @@ export function addGameCatches(p: Progress, catches: Iterable<GameCatch>, now = 
   return fish ? { ...p, updatedAt: now.toISOString(), fish } : p;
 }
 
-/** What the game's album and backyard pond say (fish ids); `bred` only for backyard fish (the caller knows which). */
-export type GameSyncIds = { caught: readonly string[]; glowing: readonly string[]; bred: readonly string[] };
+/**
+ * What the game's album, backyard pond and Lucky Raft say (fish ids); `bred` only for backyard fish and `unlocked` only for
+ * fish with an "Odemčeno" state (the caller knows which).
+ */
+export type GameSyncIds = { caught: readonly string[]; glowing: readonly string[]; bred: readonly string[]; unlocked?: readonly string[] };
 
 /** Most do hry: checks the album and the pond, never unchecks anything. Returns `p` itself when nothing changes. */
 export function addGameSync(p: Progress, sync: GameSyncIds, now = new Date()): Progress {
   let fish: Progress['fish'] | null = null;
-  const set = (id: string, field: 'caught' | 'caughtGlowing' | 'bred') => {
+  const set = (id: string, field: 'caught' | 'caughtGlowing' | 'bred' | 'unlocked') => {
     const cur = (fish ?? p.fish)[id] ?? NONE;
     if (cur[field]) return;
     fish ??= { ...p.fish };
@@ -109,6 +112,7 @@ export function addGameSync(p: Progress, sync: GameSyncIds, now = new Date()): P
   for (const id of sync.caught) set(id, 'caught');
   for (const id of sync.glowing) set(id, 'caughtGlowing');
   for (const id of sync.bred) set(id, 'bred');
+  for (const id of sync.unlocked ?? []) set(id, 'unlocked');
   return fish ? { ...p, updatedAt: now.toISOString(), fish } : p;
 }
 

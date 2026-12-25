@@ -146,6 +146,13 @@ test('broken collections are ignored', () => {
   ]);
 });
 
+test('entering Lucky Raft tells the raft fish unlocked', () => {
+  const evs = all([inv([it(7, 2, 9, 1)], '"usersAtLoc":"{}","fishes_available":"[75,804]",')]);
+  assert.deepEqual(evs.find((e) => e.type === 'raft'), { type: 'raft', at: T_INV, fish: [75, 804] });
+  const line = `2026-12-25 11:03:21.000 <-- {"t":"protocol.sr.UpdateResp","reqId":-1,${M}"d":{"data":{"fishes_available":"[]"}}}`;
+  assert.deepEqual(all([line]), [{ type: 'raft', at: T_INV, fish: [] }]);
+});
+
 test('entering the backyard tells the fish in the pond', () => {
   const evs = all([inv([it(7, 2, 9, 1)], '"usersAtLoc":"{}","pondFishes":"[190,198,191]",')]);
   assert.deepEqual(evs.find((e) => e.type === 'pond'), { type: 'pond', at: T_INV, fish: [190, 198, 191] });
