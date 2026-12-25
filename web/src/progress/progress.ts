@@ -1,5 +1,6 @@
 // Pure operations on a progress document. Every function returns a new object.
-import { hasAny, migrate, type FishProgress, type FurnitureProgress, type Progress, type ProgressField } from './schema';
+import { FOSSIL_PIECES, type FossilPiece } from '../data/types';
+import { cleanFossils, hasAny, migrate, type FishProgress, type FurnitureProgress, type Progress, type ProgressField } from './schema';
 
 const NONE: FishProgress = { caught: false, caughtGlowing: false };
 const NOT_OWNED: FurnitureProgress = { owned: false };
@@ -26,6 +27,22 @@ export function toggle(p: Progress, id: string, field: ProgressField, now = new 
   if (field === 'unlocked' && !next.unlocked) delete next.unlocked;
   return withFish(p, id, next, now);
 }
+
+/** Marks one fossil piece of one fish as found / not found. */
+export function toggleFossil(p: Progress, id: string, piece: FossilPiece, now = new Date()): Progress {
+  const cur = fishState(p, id);
+  const have = new Set(cur.fossils ?? []);
+  if (have.has(piece)) have.delete(piece);
+  else have.add(piece);
+  const next: FishProgress = { ...cur };
+  const fossils = cleanFossils([...have]);
+  if (fossils.length) next.fossils = fossils;
+  else delete next.fossils;
+  return withFish(p, id, next, now);
+}
+
+/** All five pieces found = the fish is unlocked. */
+export const fossilsComplete = (s: FishProgress | undefined) => s?.fossils?.length === FOSSIL_PIECES.length;
 
 /** Restores one fish to an earlier state (undo). */
 export const restore = (p: Progress, id: string, prev: FishProgress, now = new Date()): Progress =>
@@ -85,6 +102,8 @@ export function merge(current: Progress, incoming: Progress, now = new Date()): 
     const m: FishProgress = { caught: c.caught || s.caught, caughtGlowing: c.caughtGlowing || s.caughtGlowing };
     if (c.bred || s.bred) m.bred = true;
     if (c.unlocked || s.unlocked) m.unlocked = true;
+    const fossils = cleanFossils([...(c.fossils ?? []), ...(s.fossils ?? [])]);
+    if (fossils.length) m.fossils = fossils;
     if (m.caught) {
       const at = earliest(c.caught ? c.caughtAt : undefined, s.caught ? s.caughtAt : undefined);
       if (at) m.caughtAt = at;

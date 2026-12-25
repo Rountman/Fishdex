@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { addCatches, fishState, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleOwned } from './progress';
+import type { FossilPiece } from '../data/types';
+import { addCatches, fishState, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
 import type { FishProgress, FurnitureProgress, Progress, ProgressField } from './schema';
 import { createProgressStore, type LoadResult, type ProgressStore } from './storage';
 
@@ -11,6 +12,8 @@ export type ProgressApi = {
   state: (id: string) => FishProgress;
   toggle: (id: string, field: ProgressField) => FishProgress;
   restore: (id: string, prev: FishProgress) => void;
+  /** Guides › Fosilie: flips one piece, returns the fish state before (for undo with `restore`). */
+  toggleFossil: (id: string, piece: FossilPiece) => FishProgress;
   /** Furniture: flips "owned", returns the state before (for undo). */
   toggleItem: (id: string) => FurnitureProgress;
   restoreItem: (id: string, prev: FurnitureProgress) => void;
@@ -41,6 +44,12 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     return prev;
   }, []);
 
+  const toggleFossilPiece = useCallback((id: string, piece: FossilPiece) => {
+    const prev = fishState(latest.current, id);
+    setProgress(p => toggleFossil(p, id, piece));
+    return prev;
+  }, []);
+
   const toggleItem = useCallback((id: string) => {
     const prev = itemState(latest.current, id);
     setProgress(p => toggleOwned(p, id));
@@ -54,11 +63,12 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     state: (id: string) => fishState(progress, id),
     toggle: toggleFish,
     restore: (id: string, prev: FishProgress) => setProgress(p => restore(p, id, prev)),
+    toggleFossil: toggleFossilPiece,
     toggleItem,
     restoreItem: (id: string, prev: FurnitureProgress) => setProgress(p => restoreItem(p, id, prev)),
     importMerge: (incoming: Progress) => setProgress(p => merge(p, incoming)),
     importReplace: (incoming: Progress) => setProgress(() => replace(incoming)),
     setBred: (ids: readonly string[], scope: readonly string[]) => setProgress(p => setBred(p, ids, scope)),
     addCatches: (caught: readonly string[], glowing: readonly string[]) => setProgress(p => addCatches(p, caught, glowing)),
-  }), [progress, toggleFish, toggleItem, initial, backend]);
+  }), [progress, toggleFish, toggleFossilPiece, toggleItem, initial, backend]);
 }

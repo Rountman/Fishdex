@@ -1,9 +1,10 @@
 // Progress document stored in localStorage and in backup files.
-// CLAUDE.md: `fishdex:progress:v2` → { version, updatedAt, fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, caughtAt? } },
-//                                     furniture: { [id]: { owned, ownedAt? } } }
-// v1 had no `furniture`.
+// CLAUDE.md: `fishdex:progress:v3` → { version, updatedAt,
+//   fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, fossils?, caughtAt? } }, furniture: { [id]: { owned, ownedAt? } } }
+// v1 had no `furniture`, v2 no `fossils`.
+import { FOSSIL_PIECES, type FossilPiece } from '../data/types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const keyFor = (version: number) => `fishdex:progress:v${version}`;
 export const STORAGE_KEY = keyFor(SCHEMA_VERSION);
 
@@ -12,8 +13,10 @@ export type FishProgress = {
   caughtGlowing: boolean;
   /** "Mám za domem" – only for Backyard fish. */
   bred?: boolean;
-  /** "Odemčeno" – only for Club and Lucky Raft fish (UNLOCK_AREAS in data/types.ts). */
+  /** "Odemčeno" – only for Club, Lucky Raft and Jahni's Palm Island fish (UNLOCK_AREAS in data/types.ts). */
   unlocked?: boolean;
+  /** Fossil pieces found, in A–E order, never empty – only for fish unlocked by fossils (Lost Valley 2). */
+  fossils?: FossilPiece[];
   /** ISO date-time of the first time the fish was marked caught. */
   caughtAt?: string;
 };
@@ -50,6 +53,8 @@ export type Migration = (doc: Record<string, unknown>) => Record<string, unknown
 export const MIGRATIONS: Record<number, Migration> = {
   // v2 adds the furniture collection; fish entries are unchanged
   1: doc => ({ ...doc, furniture: {} }),
+  // v3 adds optional fossil pieces per fish; nothing to convert
+  2: doc => doc,
 };
 
 export type MigrateResult =
@@ -59,7 +64,12 @@ export type MigrateResult =
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-export const hasAny = (s: FishProgress) => s.caught || s.caughtGlowing || s.bred === true || s.unlocked === true;
+export const hasAny = (s: FishProgress) =>
+  s.caught || s.caughtGlowing || s.bred === true || s.unlocked === true || !!s.fossils?.length;
+
+/** Known pieces only, each once, in A–E order. */
+export const cleanFossils = (raw: unknown): FossilPiece[] =>
+  (Array.isArray(raw) ? FOSSIL_PIECES.filter(p => raw.includes(p)) : []);
 
 /** Keeps only well-formed entries with at least one `true`. */
 function normalizeFish(raw: Record<string, unknown>): Record<string, FishProgress> {
@@ -69,6 +79,8 @@ function normalizeFish(raw: Record<string, unknown>): Record<string, FishProgres
     const s: FishProgress = { caught: v.caught === true, caughtGlowing: v.caughtGlowing === true };
     if (v.bred === true) s.bred = true;
     if (v.unlocked === true) s.unlocked = true;
+    const fossils = cleanFossils(v.fossils);
+    if (fossils.length) s.fossils = fossils;
     if (s.caught && typeof v.caughtAt === 'string' && !Number.isNaN(Date.parse(v.caughtAt))) s.caughtAt = v.caughtAt;
     if (hasAny(s)) out[id] = s;
   }

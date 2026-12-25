@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FISH } from '../data';
+import { FISH, FURNITURE } from '../data';
 import { unlockArea } from '../data/types';
 import { emptyProgress, type Progress } from '../progress/schema';
 import { inAreas, parseAreaList, serializeAreaList } from './areaList';
-import { canCatch } from './catchable';
+import { canCatch, setComplete } from './catchable';
 
 const progress = (fish: Progress['fish']): Progress => ({ ...emptyProgress(), fish });
 const yard = FISH.find(f => f.areas.includes('backyard'))!;
 const club = FISH.find(f => f.areas.includes('club'))!;
-const open = FISH.find(f => !f.areas.includes('backyard') && !f.areas.includes('club'))!;
+const open = FISH.find(f => !f.areas.includes('backyard') && !f.areas.includes('club') && !f.unlock)!;
 
 describe('canCatch', () => {
   it('lets anyone catch fish outside the backyard and the club', () => {
@@ -38,6 +38,24 @@ describe('canCatch', () => {
     expect(canCatch(free, progress({}))).toBe(true);
     expect(unlockArea(fruit)).toBe('palm-island');
     expect(unlockArea(free)).toBeNull();
+  });
+  it('needs all five fossils for a Lost Valley 2 fossil fish', () => {
+    const fossil = FISH.find(f => f.unlock?.some(u => u.kind === 'fossils'))!;
+    expect(fossil.areas).toEqual(['lost-valley-2']);
+    expect(canCatch(fossil, progress({}))).toBe(false);
+    expect(canCatch(fossil, progress({ [fossil.id]: { caught: true, caughtGlowing: false, fossils: ['A', 'B', 'C', 'D'] } }))).toBe(false);
+    expect(canCatch(fossil, progress({ [fossil.id]: { caught: false, caughtGlowing: false, fossils: ['A', 'B', 'C', 'D', 'E'] } }))).toBe(true);
+  });
+  it('needs the whole furniture set for a factory fish', () => {
+    const factory = FISH.find(f => f.unlock?.some(u => u.kind === 'set'))!;
+    const set = factory.unlock!.find(u => u.kind === 'set')!;
+    const items = FURNITURE.filter(i => set.kind === 'set' && i.collection === set.set);
+    expect(items.length).toBeGreaterThan(0);
+    const owned = (ids: string[]) => ({ ...emptyProgress(), furniture: Object.fromEntries(ids.map(id => [id, { owned: true }])) });
+    expect(canCatch(factory, owned(items.slice(1).map(i => i.id)))).toBe(false);
+    expect(canCatch(factory, owned(items.map(i => i.id)))).toBe(true);
+    expect(setComplete(set.kind === 'set' ? set.set : '', owned([]))).toBe(false);
+    expect(setComplete('no-such-set', owned([]))).toBe(false);
   });
 });
 

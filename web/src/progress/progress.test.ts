@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportFileName, exportJson, fishState, itemState, merge, ownedCount, readImport, replace, restore, restoreItem, toggle, toggleOwned, totals } from './progress';
+import { exportFileName, exportJson, fishState, fossilsComplete, itemState, merge, ownedCount, readImport, replace, restore, restoreItem, toggle, toggleFossil, toggleOwned, totals } from './progress';
 import { emptyProgress, keyFor, migrate, MIGRATIONS, SCHEMA_VERSION, STORAGE_KEY, type Migration, type Progress } from './schema';
 import { createProgressStore, type KeyValueStore } from './storage';
 
@@ -122,11 +122,79 @@ describe('furniture', () => {
   });
 });
 
+describe('fossils', () => {
+  it('ticks and unticks pieces, kept in A–E order', () => {
+    let p = doc({});
+    p = toggleFossil(p, 'gyrodus', 'C', T1);
+    p = toggleFossil(p, 'gyrodus', 'A', T1);
+    expect(p.fish.gyrodus).toEqual({ caught: false, caughtGlowing: false, fossils: ['A', 'C'] });
+    expect(p.updatedAt).toBe(T1.toISOString());
+    p = toggleFossil(p, 'gyrodus', 'C', T2);
+    expect(p.fish.gyrodus.fossils).toEqual(['A']);
+  });
+
+  it('drops the fish entry when the last piece goes and nothing else is set', () => {
+    const p = toggleFossil(toggleFossil(doc({}), 'gyrodus', 'B'), 'gyrodus', 'B');
+    expect(p.fish).toEqual({});
+  });
+
+  it('keeps the other states of the fish', () => {
+    const p = toggleFossil(doc({ gyrodus: { caught: true, caughtGlowing: false, caughtAt: T0.toISOString() } }), 'gyrodus', 'E');
+    expect(p.fish.gyrodus).toEqual({ caught: true, caughtGlowing: false, caughtAt: T0.toISOString(), fossils: ['E'] });
+  });
+
+  it('is complete only with all five pieces', () => {
+    let p = doc({});
+    for (const x of ['A', 'B', 'C', 'D'] as const) p = toggleFossil(p, 'gyrodus', x);
+    expect(fossilsComplete(p.fish.gyrodus)).toBe(false);
+    p = toggleFossil(p, 'gyrodus', 'E');
+    expect(fossilsComplete(p.fish.gyrodus)).toBe(true);
+    expect(fossilsComplete(undefined)).toBe(false);
+  });
+
+  it('undo restores the pieces before', () => {
+    const p0 = toggleFossil(doc({}), 'gyrodus', 'A');
+    const prev = fishState(p0, 'gyrodus');
+    expect(restore(toggleFossil(p0, 'gyrodus', 'B'), 'gyrodus', prev).fish.gyrodus.fossils).toEqual(['A']);
+  });
+
+  it('merge joins the pieces of both sides', () => {
+    const cur = doc({ gyrodus: { caught: false, caughtGlowing: false, fossils: ['A', 'D'] } });
+    const inc = doc({ gyrodus: { caught: true, caughtGlowing: false, fossils: ['B', 'D'] }, pikaia: { caught: false, caughtGlowing: false, fossils: ['E'] } });
+    const m = merge(cur, inc, T2);
+    expect(m.fish.gyrodus.fossils).toEqual(['A', 'B', 'D']);
+    expect(m.fish.pikaia.fossils).toEqual(['E']);
+  });
+});
+
 describe('migrate', () => {
-  it('upgrades v1 (fish only) to v2 without touching the fish', () => {
+  it('upgrades v1 (fish only) to the current version without touching the fish', () => {
     const fish = { eel: { caught: true, caughtGlowing: false, caughtAt: T0.toISOString() } };
     expect(migrate({ version: 1, updatedAt: T0.toISOString(), fish })).toEqual({
-      ok: true, migratedFrom: 1, progress: { version: 2, updatedAt: T0.toISOString(), fish, furniture: {} },
+      ok: true, migratedFrom: 1, progress: { version: SCHEMA_VERSION, updatedAt: T0.toISOString(), fish, furniture: {} },
+    });
+  });
+
+  it('upgrades v2 to v3 keeping fish and furniture as they are', () => {
+    const fish = { eel: { caught: true, caughtGlowing: false, bred: true }, asp: { caught: false, caughtGlowing: false, unlocked: true } };
+    const furniture = { 'gold-tv': { owned: true } };
+    expect(migrate({ version: 2, updatedAt: T0.toISOString(), fish, furniture })).toEqual({
+      ok: true, migratedFrom: 2, progress: { version: 3, updatedAt: T0.toISOString(), fish, furniture },
+    });
+  });
+
+  it('keeps only known fossil pieces, once each, in A–E order', () => {
+    const res = migrate({
+      version: 3, updatedAt: T0.toISOString(), furniture: {},
+      fish: {
+        a: { caught: false, caughtGlowing: false, fossils: ['E', 'A', 'A', 'x', 3] },
+        b: { caught: false, caughtGlowing: false, fossils: [] },     // nothing true: dropped
+        c: { caught: true, caughtGlowing: false, fossils: 'ABC' },   // not a list: ignored
+      },
+    });
+    expect(res.ok && res.progress.fish).toEqual({
+      a: { caught: false, caughtGlowing: false, fossils: ['A', 'E'] },
+      c: { caught: true, caughtGlowing: false },
     });
   });
 
@@ -280,7 +348,21 @@ describe('storage', () => {
   });
 
   it('uses the namespaced, versioned key', () => {
-    expect(STORAGE_KEY).toBe('fishdex:progress:v2');
+    expect(STORAGE_KEY).toBe('fishdex:progress:v3');
+  });
+
+  it('upgrades progress stored under the v2 key and keeps the old key as a fallback', () => {
+    const backend = new MemoryStore();
+    const v2 = JSON.stringify({
+      version: 2, updatedAt: T0.toISOString(),
+      fish: { eel: { caught: true, caughtGlowing: false, bred: true } }, furniture: { 'gold-tv': { owned: true } },
+    });
+    backend.setItem(keyFor(2), v2);
+    const res = createProgressStore(backend).load(T1);
+    expect(res.migratedFrom).toBe(2);
+    expect(res.progress).toEqual(doc({ eel: { caught: true, caughtGlowing: false, bred: true } }, T0.toISOString(), { 'gold-tv': { owned: true } }));
+    expect(JSON.parse(backend.getItem(STORAGE_KEY)!)).toEqual(res.progress);
+    expect(backend.getItem(keyFor(2))).toBe(v2);
   });
 
   it('upgrades progress stored under the v1 key and keeps the old key as a fallback', () => {

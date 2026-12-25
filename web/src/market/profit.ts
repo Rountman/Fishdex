@@ -23,6 +23,7 @@
 import { locksIn, type Area, type Fish } from '../data/types';
 import type { Bait, Spot } from '../i18n/dictionaries';
 import type { Progress } from '../progress/schema';
+import { collectionDone } from '../state/catchable';
 import { inSeasonOn } from '../current/current';
 import type { MarketData } from './market';
 
@@ -55,10 +56,13 @@ export type Profit = Water & {
   yield: number;
 };
 
-/** A fish can be caught in this area: a backyard needs it bred, the club, Lucky Raft and Jahni's Palm Island fish unlocked. */
+/**
+ * A fish can be caught in this area: a backyard needs it bred, the club, Lucky Raft and Jahni's Palm Island fish unlocked,
+ * fossil and Furniture Factory fish their collection complete.
+ */
 const canCatchIn = (f: Fish, area: Area, progress: Progress) => {
   const s = progress.fish[f.id];
-  return area.kind === 'backyard' ? !!s?.bred : locksIn(f, area.id) ? !!s?.unlocked : true;
+  return collectionDone(f, progress) && (area.kind === 'backyard' ? !!s?.bred : locksIn(f, area.id) ? !!s?.unlocked : true);
 };
 
 /** The fish of one water: open water = fish of the area without a spot there. */
