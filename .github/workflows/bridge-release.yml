@@ -1,7 +1,8 @@
 name: Release the game bridge
 
-# fishdex-bridge.exe for players: built on Windows, attached to a GitHub Release.
-# The web links to releases/latest/download/fishdex-bridge.exe, so the newest release is what players get.
+# The bridge for players, attached to a GitHub Release: fishdex-bridge.exe (built on Windows) and
+# fishdex-bridge-macos.zip (built on an Apple Silicon Mac, like the official Fishao client needs).
+# The web links to releases/latest/download/<file>, so the newest release is what players get.
 # Start it by pushing a tag `bridge-v1.2.3`, or from the Actions tab with a version.
 on:
   push:
@@ -20,8 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            file: fishdex-bridge.exe
+          - os: macos-latest # arm64
+            file: fishdex-bridge-macos.zip
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
@@ -37,20 +45,48 @@ jobs:
 
       - run: npm ci
 
-      - name: Parser tests
+      - name: Bridge tests
         run: npm test
 
-      # bundles the bridge with the fish names from data/ and injects it into a copy of node.exe
-      - name: Build fishdex-bridge.exe
+      # bundles the bridge with the fish names from data/ and injects it into a copy of node (macOS: signed ad hoc)
+      - name: Build ${{ matrix.file }}
         run: npm run build:exe
+
+      - name: The built program starts
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --verbose dist/fishdex-bridge
+          (dist/fishdex-bridge --port 47699 --dir "$RUNNER_TEMP/nolog" > out.txt 2>&1 &) ; sleep 3
+          cat out.txt; grep -q 'most běží' out.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: bridge/dist/${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: assets
+          merge-multiple: true
 
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && format('bridge-v{0}', inputs.version) || github.ref_name }}
         run: |
-          SHA=$(sha256sum dist/fishdex-bridge.exe | cut -d' ' -f1)
-          # the notes are bridge/README.md (Czech + English for players) and the checksum of this build
-          { cat README.md; printf '\n---\n\n**SHA-256** `fishdex-bridge.exe`: `%s`\n' "$SHA"; } > notes.md
+          WIN=$(sha256sum assets/fishdex-bridge.exe | cut -d' ' -f1)
+          MAC=$(sha256sum assets/fishdex-bridge-macos.zip | cut -d' ' -f1)
+          # the notes are bridge/README.md (Czech + English for players) and the checksums of this build
+          { cat bridge/README.md
+            printf '\n---\n\n**SHA-256**\n\n- `fishdex-bridge.exe`: `%s`\n- `fishdex-bridge-macos.zip`: `%s`\n' "$WIN" "$MAC"
+          } > notes.md
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TARGET="--target $GITHUB_SHA"; else TARGET=""; fi
-          gh release create "$TAG" dist/fishdex-bridge.exe --title "Fishdex most ${TAG#bridge-}" --notes-file notes.md --latest $TARGET
+          gh release create "$TAG" assets/fishdex-bridge.exe assets/fishdex-bridge-macos.zip \
+            --title "Fishdex most ${TAG#bridge-}" --notes-file notes.md --latest $TARGET
