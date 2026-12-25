@@ -1,6 +1,5 @@
 .wrap { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid color-mix(in oklch, var(--color-ink) 20%, transparent); }
 .title { margin: 0; font: var(--fw-name) var(--fs-h4)/1.15 var(--font-display); }
-.from { margin: var(--space-1) 0 0; }
 
 .table { width: 100%; margin-top: var(--space-3); border-collapse: collapse; font-size: var(--fs-sm); }
 .table th, .table td { padding: var(--space-2) var(--space-1); text-align: right; vertical-align: middle; }

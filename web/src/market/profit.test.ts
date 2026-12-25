@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, FISH } from '../data';
 import type { Area, Fish } from '../data/types';
+import type { Spot } from '../i18n/dictionaries';
 import { emptyProgress, type Progress } from '../progress/schema';
 import api from './fixtures/market-api-2026-12-03.json';
 import table from './fixtures/profit-table-2026-12-03.json';
 import type { MarketData } from './market';
-import { castCost, chances, placeOf, PROFIT_BAITS, profits, SPOT_QUALITY, STAR_WEIGHT, type Profit } from './profit';
+import { castCost, chances, placeOf, PROFIT_BAITS, profits, SPOT_QUALITY, STAR_WEIGHT, waterFish, type Profit } from './profit';
 
 /** GET /market of 2026-12-03, the day of the user's table. */
 const today = api as unknown as MarketData;
@@ -70,8 +71,15 @@ describe('profits', () => {
   });
 
   it('matches the table where its prices agree with today’s, e.g. the Furniture Factory', () => {
-    const list = all(null, progress(), false, today);
-    const pct = (place: string, bait: Profit['bait']) => find(list, place, bait)!.yield * 100;
+    // the table has the star weights of fishao-tracker.cz, we have those of the official wiki
+    const weight = { ...STAR_WEIGHT, 4: 0.017, 5: 0.00048 };
+    const pct = (place: string, bait: Profit['bait']) => {
+      const [id, spot] = place.split(':') as [string, Spot | undefined];
+      const biting = waterFish(FISH, AREAS.find(a => a.id === id)!, spot ?? null).filter(f => f.bait.includes(bait));
+      const c = chances(biting);
+      const value = SPOT_QUALITY * biting.reduce((s, f, i) => s + c[i] / STAR_WEIGHT[f.rarity] * weight[f.rarity] * (today.prices[String(f.netId)]?.[0] ?? 0), 0);
+      return (value / castCost(bait) - 1) * 100;
+    };
     expect(pct('mystic-desert:Furniture Factory', 'Insects')).toBeCloseTo(-98.69, 1);
     expect(pct('mystic-desert:Furniture Factory', 'Dough')).toBeCloseTo(-96.99, 0);
     expect(pct('lucky-raft', 'Lures')).toBeCloseTo(-84.30, 0);

@@ -2,14 +2,15 @@
 // today's Fish Market prices. The model of the user's spreadsheet, worked out 2026-12-03:
 //
 //   chance of a fish = STAR_WEIGHT[stars] × factor / max(1, Σ factors of the fish with the same stars in that
-//                      water on that bait, itself included)                  (fishao-tracker.cz, its exact formula)
+//                      water on that bait, itself included)                  (fishao.net/wiki, "Catch chance")
 //   value of a cast  = SPOT_QUALITY × Σ chance × today's price
 //   cost of a cast   = bait price per piece + CAST_COST
 //   profit           = value − cost,   yield ("výnosnost" on the site) = profit / cost
 //
 // - STAR_WEIGHT = the chance that a fish of those stars bites at all; fish with the same stars share it (by
-//   "× rarer"), a star level nobody has there is lost. Read from the fishao-tracker.cz bundle
-//   (RATING_SPAWN_WEIGHTS, app.19baaa9769.min.js, 2026-12-03); its fish table shows these chances.
+//   "× rarer"), a star level nobody has there is lost. From the "Catch chance" of the official wiki (2026-12-25, six
+//   fish, see bait/odds.test.ts). Its numbers have two digits, which leaves 4★ 1.67–1.69 % and 5★ 0.0953–0.0961 %.
+//   The user's table and our first version had the weights of fishao-tracker.cz: 4★ 1.7 %, 5★ only 0.048 %.
 // - The table's 7 pairs of rows with the very same number come out the same here too (whatever the prices), and
 //   which water × bait has any fish matches all 160 cells. Its numbers themselves differ: it used other prices
 //   ("average", not today's fishao.net price: e.g. Golden Cave Catfish 631 FB against 4 227 FB) and counts fish
@@ -36,8 +37,8 @@ export const BAIT_PRICE: Record<ProfitBait, number> = { Dough: 0, Vegetal: 79 / 
 export const CAST_COST = 5.25;
 /** "Spot quality" of the table: 85 % of the full value. */
 export const SPOT_QUALITY = 0.85;
-/** Chance per cast that a fish of these stars bites, shared by the fish with the same stars (fishao-tracker.cz). */
-export const STAR_WEIGHT = { 1: 0.58, 2: 0.24, 3: 0.067, 4: 0.017, 5: 0.00048 } as const;
+/** Chance per cast that a fish of these stars bites, shared by the fish with the same stars (fishao.net/wiki). */
+export const STAR_WEIGHT = { 1: 0.58, 2: 0.24, 3: 0.067, 4: 0.0168, 5: 0.00096 } as const;
 /** Spots that are part of their area's open water: their fish come on top of the area's. */
 const OPEN_SPOTS: ReadonlySet<Spot> = new Set<Spot>(['Pier', 'Boat', 'Raft', 'Enclosure']);
 

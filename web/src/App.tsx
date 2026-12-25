@@ -283,7 +283,7 @@ export default function App() {
   useEffect(() => { sumRef.current = sum; });
   const visible = useMemo(() => sortFish(applyFilters(fish, filters, p.progress, INDEX, breederFish), sort, lang), [fish, filters, p.progress, sort, lang, breederFish]);
   // best bait on the cards: in the picked area / spot / zone, otherwise wherever the chance is highest
-  const odds = useMemo(() => baitOdds(FISH, AREAS, openedAt), [openedAt]);
+  const odds = useMemo(() => baitOdds(FISH, AREAS), []);
   const best = useMemo(
     () => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: filters.area, spot: filters.spot, zone: filters.zone })])),
     [odds, filters.area, filters.spot, filters.zone]);

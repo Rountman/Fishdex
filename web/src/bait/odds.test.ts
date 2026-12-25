@@ -3,10 +3,10 @@ import { AREAS, FISH } from '../data';
 import type { Area, Fish, Zone } from '../data/types';
 import { fmtChance } from '../i18n/format';
 import { STAR_WEIGHT } from '../market/profit';
-import { baitOdds, bestBait, oddsDay, rowZones } from './odds';
+import type { Bait, Spot } from '../i18n/dictionaries';
+import { baitOdds, bestBait, rowZones } from './odds';
 
-const DEC = Date.UTC(2026, 11, 25, 12);
-const odds = baitOdds(FISH, AREAS, DEC);
+const odds = baitOdds(FISH, AREAS);
 const at = (area = '', spot = '', zone: Zone | null = null) => ({ area, spot, zone });
 
 const area = (id: string, over: Partial<Area> = {}): Area => ({ id, name: id, kind: 'area', spots: [], count: 0, open: true, ...over });
@@ -15,25 +15,40 @@ const fish = (id: string, over: Partial<Fish> = {}): Fish =>
 
 describe('baitOdds', () => {
   it('the bait fewer fish of the same stars take is better, other stars do not matter', () => {
-    const o = baitOdds([fish('a'), fish('b', { bait: ['Fish'] }), fish('c', { rarity: 1, bait: ['Insects'] })], [area('x')], DEC).get('a')!;
+    const o = baitOdds([fish('a'), fish('b', { bait: ['Fish'] }), fish('c', { rarity: 1, bait: ['Insects'] })], [area('x')]).get('a')!;
     expect(o.places).toHaveLength(1);
     expect(o.places[0].odds).toEqual([{ bait: 'Insects', chance: STAR_WEIGHT[3] }, { bait: 'Fish', chance: STAR_WEIGHT[3] / 2 }]);
     expect(bestBait(o).baits).toEqual(['Insects']);
   });
 
   it('a tie keeps every bait, in the order of the source', () => {
-    const o = baitOdds([fish('a', { bait: ['Lures', 'Fish', 'Insects'] }), fish('b', { bait: ['Insects'] })], [area('x')], DEC).get('a')!;
+    const o = baitOdds([fish('a', { bait: ['Lures', 'Fish', 'Insects'] }), fish('b', { bait: ['Insects'] })], [area('x')]).get('a')!;
     expect(bestBait(o).baits).toEqual(['Lures', 'Fish']);
   });
 
-  it('fish out of season do not count; the fish itself is counted on the day it comes back', () => {
-    const summer = fish('s', { season: [{ from: '07-01', to: '08-31' }], bait: ['Fish'] });
-    const o = baitOdds([fish('a'), summer], [area('x')], DEC);
-    expect(o.get('a')!.from).toBeNull();
-    expect(bestBait(o.get('a')!).baits).toEqual(['Fish', 'Insects']);
-    expect(o.get('s')!.from).toBe('07-01');
+  it('fish out of season count too, as on the wiki', () => {
+    const o = baitOdds([fish('a'), fish('s', { season: [{ from: '07-01', to: '08-31' }], bait: ['Fish'] })], [area('x')]);
+    expect(bestBait(o.get('a')!).baits).toEqual(['Insects']);
     expect(o.get('s')!.places[0].odds[0].chance).toBeCloseTo(STAR_WEIGHT[3] / 2, 12);
-    expect(oddsDay(summer, Date.UTC(2026, 7, 1))).toBe('08-01');
+  });
+
+  // "Catch chance" on fishao.net/wiki/fish/<id>, read by the user on 2026-12-25; % with two significant digits, best first
+  it.each<[number, string, string, Spot | null, [Bait, string][]]>([
+    [121, 'Atlantic Herring', 'sibiri-city', null, [['Dough', '58'], ['Insects', '29']]],
+    [194, 'Bagrus Bajad', 'backyard', null, [['Meat', '12'], ['Fish', '4.0'], ['Vegetal', '3.9'], ['Dough', '3.9'], ['Insects', '1.5']]],
+    [265, 'Ballan Wrasse', 'seagull-harbor', 'Boat', [['Vegetal', '6.7'], ['Insects', '3.4'], ['Fish', '1.1']]],
+    [183, 'Dolphin Fish', 'pinheira-beach', 'Pier', [['Lures', '0.84'], ['Fish', '0.24']]],
+    [130, 'Atlantic Wolffish', 'seagull-harbor', 'Boat', [['Lures', '0.032'], ['Fish', '0.011']]],
+    [129, 'Alligator Gar', 'marshville', null, [['Lures', '0.091'], ['Meat', '0.048'], ['Fish', '0.047']]],
+  ])('agrees with the official wiki: #%i %s', (netId, _name, areaId, spot, wiki) => {
+    const o = odds.get(FISH.find(f => f.netId === netId)!.id)!;
+    const row = o.places.find(p => p.area === areaId && (spot === null ? p.spots === null : p.spots!.includes(spot)))!;
+    expect(row.odds).toHaveLength(wiki.length);
+    expect(row.odds[0].bait).toBe(wiki[0][0]);
+    for (const [bait, pct] of wiki) {
+      const half = 0.5 * 10 ** -(pct.split('.')[1]?.length ?? 0);
+      expect(Math.abs(row.odds.find(x => x.bait === bait)!.chance * 100 - Number(pct)), bait).toBeLessThanOrEqual(half * (1 + 1e-9));
+    }
   });
 
   it('every fish has a chance above zero on each of its baits, in every place where it bites', () => {

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { FishOdds } from '../bait/odds';
 import type { Fish } from '../data/types';
-import { baitLabel, fmtChance, fmtDay, fmtRowSpots } from '../i18n/format';
+import { baitLabel, fmtChance, fmtRowSpots } from '../i18n/format';
 import { useI18n } from '../i18n/context';
 import { BaitIcon } from './BaitIcon';
 import styles from './BaitOdds.module.css';
@@ -13,7 +13,6 @@ export function BaitOdds({ fish, odds, areaName }: { fish: Fish; odds: FishOdds;
   return (
     <section className={styles.wrap} aria-labelledby={titleId}>
       <h3 id={titleId} className={styles.title}>{t.odds.title}</h3>
-      {odds.from && <p className={`note ${styles.from}`}>{t.odds.from(fmtDay(odds.from, lang))}</p>}
       <table className={styles.table} aria-labelledby={titleId}>
         <thead>
           <tr>

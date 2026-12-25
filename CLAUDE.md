@@ -51,8 +51,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   A–H jako Palm Island (`EFPT_PALM_ISLAND_ZONE_*`; „Vnější oblast“ = A … „Malé ostrovy“ = H), zóny
   Palm Islandu z něj sedí s fishao.net. Bundle se čte jako text, nespouští se.
   Jeho odhad ceny (`estimated_prices`) web **nepoužívá** (vynechává „× vzácnější“). Ceny od hráčů z jejich
-  Firestore nebereme. **Váhy šancí podle hvězd** (`RATING_SPAWN_WEIGHTS`, bundle z 2026-12-03) používá
-  „Kam dnes na ryby“ v Trhu (`STAR_WEIGHT` v `web/src/market/profit.ts`, ruční opis s datem).
+  Firestore nebereme. Jeho váhy šancí podle hvězd se od 2026-12-25 nepoužívají, web má váhy z oficiální wiki.
 - **Ceny ryb** (vzorec ověřen 2026-12-03, rozpětí trhu 2026-12-14, viz `web/src/market/estimate.ts` a test proti všem 615 cenám z fishao.net):
   základ = `{1★: 3, 2★: 9, 3★: 24, 4★: 72, 5★: 240}[hvězdy] × násobek oblasti / factor`, násobek = `1 + L / 40`,
   L = úroveň odemčení lokace (bez zámku úrovní = 0, **Lucky Raft = 0**, i když se odemyká na 100), u ryby z víc lokací
@@ -159,12 +158,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   rarita, návnada (multi-výběr, NEBO), čas, velikost (od–do cm, ryba
   se ukáže, když se její rozsah úlovku překrývá se zadaným), chyceno / nechyceno /
   chybí zářivá; při vybrané oblasti Backyard i „za domem: mám / nemám“ a „Chovatel“ (hráč z registru).
-- **Nejlepší návnada** (`web/src/bait/odds.ts`, schváleno 2026-12-25): fishao.net šance podle návnady neuvádí (jen seznam, pořadí nic
-  neznamená), proto **odhad vzorcem fishao-tracker.cz**, stejným jako „Kam dnes na ryby“ (`chances`). Pořadí návnad u ryby na vahách
-  hvězd nezávisí, jen procenta. Karta v Rybách: **jen nejlepší návnada** s ikonkou (při shodě všechny nejlepší), ostatní jen jako „+1“
+- **Nejlepší návnada** (`web/src/bait/odds.ts`, schváleno 2026-12-25): šance jako **„Catch chance“ na stránce ryby
+  fishao.net/wiki** (v listopadové kopii ještě nebyla). Scraper na wiki nemůže (403), proto je web **dopočítává stejným vzorcem** (`chances`):
+  6 ryb všech hvězd podle snímků uživatele z 2026-12-25 (18 čísel) sedí na zobrazené číslice, hlídá to `odds.test.ts`. Neověřeno: ryby
+  z víc míst, Club a zóny. Váhy hvězd `STAR_WEIGHT` (`market/profit.ts`): 58 / 24 / 6,7 / 1,68 / 0,096 %. Karta v Rybách: **jen nejlepší návnada** s ikonkou (při shodě všechny nejlepší), ostatní jen jako „+1“
   (přání uživatele 2026-12-25), podle vybrané oblasti / místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
-  nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, že jde o odhad.
-  Počítají se všechny ryby v sezóně (UTC den), i zamčené a nechované; ryba mimo sezónu k prvnímu dni své příští sezóny. Hodina ani prut ne.
+  nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, jak se počítá.
+  Jako na wiki se počítají **všechny ryby místa po celý rok**, i mimo sezónu, zamčené a nechované (Trh dál jen ryby v sezóně). Hodina, prut ani lektvary ne.
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
 - Vyhledávání podle jména (fuzzy, bez diakritiky).
 - Undo posledního kliknutí (toast s „Vrátit", 5 s).
@@ -269,7 +269,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   rejstříku Lokace jen z ryb, ze kterých se počítá (ta návnada, dnes v sezóně, u mola/člunu/voru/za plotem i volná
   voda oblasti); řádek nad kartami s „Zrušit výběr dlaždice“, znovu klik na dlaždici taky zruší. „Zobrazit všechny“ otevře modal (`Modal`) s tabulkou
   jen s lokací, návnadou a výnosností. Model uživatelovy tabulky (ověřeno 2026-12-03, test proti `fixtures/profit-table-2026-12-03.json`):
-  šance ryby = váha hvězd (fishao-tracker.cz) × faktor / max(1, Σ faktorů ryb se stejnými hvězdami v té vodě na tu
+  šance ryby = váha hvězd (oficiální wiki, viz Nejlepší návnada; tabulka měla váhy fishao-tracker.cz) × faktor / max(1, Σ faktorů ryb se stejnými hvězdami v té vodě na tu
   návnadu), hodnota náhozu = 0,85 × Σ šance × dnešní cena, náklad = návnada za kus (rostlinná 79/40, nástraha 150/25,
   hmyz 150/20, těsto 0; od uživatele) + 5,25 FB (pevná částka z tabulky), výnosnost = (hodnota − náklad) / náklad.
   Molo, člun, vor a za plotem = volná voda oblasti + ryby místa (jako tracker i tabulka, jinak než filtry Ryb);
