@@ -7,6 +7,7 @@
 // packets.log (+ packets.old.log after the game rotates it) in the game's own folder: on Windows
 // %APPDATA%\net.fishao.game\Local Store, on macOS ~/Library/... (see paths.mjs).
 // Fishdex (https://rountman.github.io or a localhost dev server) connects to http://127.0.0.1:<port>/events.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { open, writeFile, mkdir, stat } from 'node:fs/promises';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -61,6 +62,9 @@ function relocate() {
   return true;
 }
 const HEAD_BYTES = 64; // identifies a log file: its first line starts with a timestamp
+// only a hash of it is kept: the first line may be the login, and its session id must not end up in state.json
+const HEAD_PREFIX = 'sha256:';
+const headId = (latin1) => HEAD_PREFIX + createHash('sha256').update(latin1, 'latin1').digest('hex');
 const QUEUE_MAX = 1000;
 const ORIGINS = new Set(['https://rountman.github.io']);
 const isAllowedOrigin = (o) => !!o && (ORIGINS.has(o) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(o));
@@ -87,6 +91,9 @@ let state = { head: null, offset: 0, seq: 0, queue: [], inventory: null, album: 
 try {
   state = { ...state, ...JSON.parse(readFileSync(STATE_FILE, 'utf8')) };
 } catch {}
+// a state from an older bridge holds the raw bytes: hash them, so reading goes on where it stopped
+const rawHead = typeof state.head === 'string' && !state.head.startsWith(HEAD_PREFIX);
+if (rawHead) state.head = headId(state.head);
 let saveTimer = null;
 const save = () => {
   clearTimeout(saveTimer);
@@ -172,7 +179,7 @@ async function headOf(file) {
   try {
     const buf = Buffer.alloc(HEAD_BYTES);
     const { bytesRead } = await fh.read(buf, 0, HEAD_BYTES, 0);
-    return bytesRead === HEAD_BYTES ? buf.toString('latin1') : null;
+    return bytesRead === HEAD_BYTES ? headId(buf.toString('latin1')) : null;
   } finally {
     await fh.close();
   }
@@ -287,7 +294,7 @@ function broadcast(event, data, id) {
   for (const res of clients) res.write(msg);
 }
 
-const server = createServer(async (req, res) => {
+async function handle(req, res) {
   const origin = req.headers.origin;
   const host = req.headers.host ?? '';
   // DNS rebinding guard: only answer requests addressed to this machine.
@@ -323,11 +330,13 @@ const server = createServer(async (req, res) => {
       raw += chunk;
       if (raw.length > 1000) return void res.writeHead(413, cors).end();
     }
-    const upTo = Number(JSON.parse(raw || '{}').upTo);
-    if (Number.isFinite(upTo)) {
-      state.queue = state.queue.filter((it) => it.seq > upTo);
-      save();
-    }
+    let upTo;
+    try {
+      upTo = JSON.parse(raw)?.upTo;
+    } catch {}
+    if (!Number.isFinite(upTo)) return void res.writeHead(400, cors).end();
+    state.queue = state.queue.filter((it) => it.seq > upTo);
+    save();
     return void res.writeHead(204, cors).end();
   }
 
@@ -339,6 +348,14 @@ const server = createServer(async (req, res) => {
   }
 
   res.writeHead(404, cors).end();
+}
+
+// a broken or aborted request (a tab closed mid-send) must never end the bridge
+const server = createServer((req, res) => {
+  handle(req, res).catch(() => {
+    if (res.headersSent) res.destroy();
+    else res.writeHead(400).end();
+  });
 });
 
 server.on('error', (e) => {
@@ -346,6 +363,7 @@ server.on('error', (e) => {
 });
 // the log is read only once the port is ours: a second copy must not write the same state file
 server.listen(PORT, '127.0.0.1', () => {
+  if (rawHead) save();
   console.log(`Fishdex most běží na http://127.0.0.1:${PORT}`);
   if (existsSync(CURRENT)) console.log(`Čtu ${CURRENT}`);
   else if (DIR_ARG || process.platform !== 'darwin') console.log(`Log zatím neexistuje: ${CURRENT} (spusť hru)`);
