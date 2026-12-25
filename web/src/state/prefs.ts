@@ -26,6 +26,8 @@ export type Prefs = {
   bestOpen: boolean;
   /** Ryby: "Za domem" and "Odemčeno: mám / nemám" stay picked across areas and visits ('' = all). */
   have: { bred: Bred; unlocked: Bred };
+  /** Most do hry: listen to the local bridge and check catches from the game (off by default). */
+  game: boolean;
 };
 
 const bredOf = (v: unknown): Bred => (v === 'yes' || v === 'no' ? v : '');
@@ -40,6 +42,7 @@ const defaults = (): Prefs => ({
   trade: { on: true, pct: TRADE_DEFAULT },
   bestOpen: false,
   have: { bred: '', unlocked: '' },
+  game: false,
 });
 
 export function loadPrefs(): Prefs {
@@ -57,6 +60,7 @@ export function loadPrefs(): Prefs {
       trade: { on: v.trade?.on !== false, pct: isTradePct(v.trade?.pct) ? v.trade.pct : TRADE_DEFAULT },
       bestOpen: v.bestOpen === true,
       have: { bred: bredOf(v.have?.bred), unlocked: bredOf(v.have?.unlocked) },
+      game: v.game === true,
     };
   } catch {
     return d;

@@ -75,6 +75,25 @@ export function addCatches(p: Progress, caught: Iterable<string>, glowing: Itera
   return { ...p, updatedAt: now.toISOString(), fish };
 }
 
+/** A catch reported by the game bridge: `glowing` checks the glowing state, otherwise "caught". */
+export type GameCatch = { id: string; glowing: boolean; at: number };
+
+/**
+ * Most do hry: checks what the game reports, never unchecks anything. `caughtAt` = when the game caught it.
+ * Returns `p` itself when nothing changes.
+ */
+export function addGameCatches(p: Progress, catches: Iterable<GameCatch>, now = new Date()): Progress {
+  let fish: Progress['fish'] | null = null;
+  for (const c of catches) {
+    const cur = (fish ?? p.fish)[c.id] ?? NONE;
+    if (c.glowing ? cur.caughtGlowing : cur.caught) continue;
+    fish ??= { ...p.fish };
+    const at = new Date(Number.isFinite(c.at) && c.at > 0 ? c.at : now.getTime()).toISOString();
+    fish[c.id] = c.glowing ? { ...cur, caughtGlowing: true } : { ...cur, caught: true, caughtAt: cur.caughtAt ?? at };
+  }
+  return fish ? { ...p, updatedAt: now.toISOString(), fish } : p;
+}
+
 function withItem(p: Progress, id: string, next: FurnitureProgress, now: Date): Progress {
   const furniture = { ...p.furniture };
   if (next.owned) furniture[id] = next;

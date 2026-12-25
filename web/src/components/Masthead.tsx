@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import type { BridgeStatus } from '../game/useGameBridge';
 import { useI18n } from '../i18n/context';
 import { pct } from '../i18n/format';
 import type { Lang } from '../i18n/strings';
@@ -32,9 +33,12 @@ type Props = {
   overview: boolean;
   /** Phone layout: language, zone, theme and backup fold into one "Nastavení" menu. */
   mobile: boolean;
+  /** Most do hry: link state; the button switches it on and off. */
+  game: BridgeStatus;
+  onGame: () => void;
 };
 
-export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile }: Props) {
+export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame }: Props) {
   const { lang, t } = useI18n();
   const cities = useMemo(() => citiesByOffset(lang, zoneAt), [lang, zoneAt]);
   const value = pickerValue(zone, zoneAt);
@@ -89,6 +93,13 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
         </select>
       </label>
       <button type="button" className="link" onClick={onTheme}>{dark ? t.themeToLight : t.themeToDark}</button>
+      <button
+        type="button" className={`link ${styles.game}`} data-status={game} aria-pressed={game !== 'off'}
+        title={t.game.title[game]} onClick={onGame}
+      >
+        {game !== 'off' && <span className={styles.gameDot} aria-hidden="true" />}
+        {t.game.status[game]}
+      </button>
       <button type="button" className="link" onClick={() => { if (menu.current) menu.current.open = false; onBackup(); }}>{t.backup}</button>
     </div>
   );

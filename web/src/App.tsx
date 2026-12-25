@@ -33,6 +33,8 @@ import { useBreeders } from './breeders/useBreeders';
 import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters } from './market/market';
 import { mmdd } from './current/current';
 import { useNow } from './hooks/useNow';
+import { toGameCatches, type BridgeCatch } from './game/bridge';
+import { useGameBridge } from './game/useGameBridge';
 import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
@@ -64,6 +66,8 @@ const INDEX = buildIndex(FISH);
 const AREA_IDS = new Set(AREAS.map(a => a.id));
 const AREA_NAMES = new Map(AREAS.map(a => [a.id, a.name]));
 const FISH_BY_ID = new Map(FISH.map(f => [f.id, f]));
+/** Most do hry: the game speaks fishao.net ids. */
+const ID_BY_NET = new Map(FISH.map(f => [f.netId, f.id]));
 const CURRENT_AREAS = AREAS.filter(a => a.count > 0);
 const areaName = (id: string) => AREA_NAMES.get(id) ?? id;
 const FINDEX = buildIndex(FURNITURE);
@@ -212,6 +216,35 @@ export default function App() {
   const backyardSorted = useMemo(
     () => [...BACKYARD_FISH].sort((a, b) => fishName(a, lang).localeCompare(fishName(b, lang), lang)), [lang]);
 
+  // ---- Most do hry: catches from the Fishao client's log, only ever checked, never unchecked
+  const { addGameCatches } = p;
+  const onGameCatches = useCallback((list: BridgeCatch[]) => {
+    const { catches, unknown } = toGameCatches(list, ID_BY_NET);
+    if (unknown.length) console.warn('Fishdex: fish from the game not in the data', unknown);
+    const changed = addGameCatches(catches);
+    if (!changed.length) return;
+    const s = STRINGS[lang];
+    const undo = () => { for (const c of changed) restore(c.id, c.prev); };
+    if (changed.length > 1) return showToast(s.game.toastMany(changed.length), undo);
+    const [c] = changed;
+    const field = c.glowing ? 'caughtGlowing' : 'caught';
+    const text = `${s.toast(fishName(FISH_BY_ID.get(c.id)!, lang), field, true)} · ${s.toastTally(field, sumRef.current[field] + 1, FISH.length)}`;
+    showToast(s.game.toastFrom(text), undo);
+  }, [addGameCatches, restore, showToast, lang]);
+  const game = useGameBridge(prefs.game, onGameCatches);
+  // right after switching it on: say whether it worked
+  const gameJustOn = useRef(false);
+  useEffect(() => {
+    if (!gameJustOn.current || game.status === 'off' || game.status === 'connecting') return;
+    gameJustOn.current = false;
+    if (game.status === 'connected') showToast(t.game.toastOn);
+    else if (game.status === 'down') showToast(t.game.toastDown);
+  }, [game.status, showToast, t]);
+  const toggleGame = () => {
+    gameJustOn.current = !prefs.game;
+    setPrefs({ game: !prefs.game });
+  };
+
   const timers = useTimers();
   const { set: setTimer } = timers;
   const changeTimer = useCallback((id: TimerId, at: number | null, text: (name: string) => string) => {
@@ -346,6 +379,7 @@ export default function App() {
             furniture={{ owned: ownedCount(p.progress, FURNITURE_IDS), total: FURNITURE.length, setsDone, sets: SET_COUNT }}
             zone={prefs.zone} onZone={z => setPrefs({ zone: z })} zoneAt={openedAt}
             overview={tab === 'fish' && view === 'progress'} mobile={mobile}
+            game={game.status} onGame={toggleGame}
             onOverview={() => {
               setView(v => (v === 'progress' ? 'grid' : 'progress'));
               setSheetOpen(false);

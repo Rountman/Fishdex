@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FossilPiece } from '../data/types';
-import { addCatches, fishState, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
+import { addCatches, addGameCatches, fishState, type GameCatch, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
 import type { FishProgress, FurnitureProgress, Progress, ProgressField } from './schema';
 import { createProgressStore, type LoadResult, type ProgressStore } from './storage';
 
@@ -23,6 +23,8 @@ export type ProgressApi = {
   setBred: (ids: readonly string[], scope: readonly string[]) => void;
   /** Adds published catches (another device); never unchecks anything. */
   addCatches: (caught: readonly string[], glowing: readonly string[]) => void;
+  /** Most do hry: checks the reported catches; returns what changed with the state before (for undo). */
+  addGameCatches: (catches: readonly GameCatch[]) => Array<{ id: string; glowing: boolean; prev: FishProgress }>;
 };
 
 export function useProgress(store?: ProgressStore): ProgressApi {
@@ -56,6 +58,21 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     return prev;
   }, []);
 
+  const addFromGame = useCallback((catches: readonly GameCatch[]) => {
+    const before = latest.current;
+    const after = addGameCatches(before, catches);
+    if (after === before) return [];
+    // the next batch may arrive before React renders: build on this one
+    latest.current = after;
+    setProgress(p => addGameCatches(p, catches));
+    const changed = new Map<string, { id: string; glowing: boolean; prev: FishProgress }>();
+    for (const c of catches) {
+      if (changed.has(c.id) || after.fish[c.id] === before.fish[c.id]) continue;
+      changed.set(c.id, { id: c.id, glowing: c.glowing, prev: fishState(before, c.id) });
+    }
+    return [...changed.values()];
+  }, []);
+
   return useMemo(() => ({
     progress,
     persistent: backend.available,
@@ -70,5 +87,6 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     importReplace: (incoming: Progress) => setProgress(() => replace(incoming)),
     setBred: (ids: readonly string[], scope: readonly string[]) => setProgress(p => setBred(p, ids, scope)),
     addCatches: (caught: readonly string[], glowing: readonly string[]) => setProgress(p => addCatches(p, caught, glowing)),
-  }), [progress, toggleFish, toggleFossilPiece, toggleItem, initial, backend]);
+    addGameCatches: addFromGame,
+  }), [progress, toggleFish, toggleFossilPiece, toggleItem, addFromGame, initial, backend]);
 }

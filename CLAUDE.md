@@ -320,7 +320,13 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
   login (`sid`) ani `FishingRsltReq` (`protect_key`) se nikdy nečtou ani neposílají. Nikdy neodchytávat síťový
   provoz, neupravovat SWF, nečíst paměť hry, nic neautomatizovat, nic neposílat hře ani jejímu serveru.
-- Web zatím úlovky nepřijímá (další krok: posluchač, toast „Z hry“ s Vrátit, overlay přes Document PiP).
+- **Web** (`src/game/`): přepínač „Propojit s hrou“ v hlavičce vedle Zálohy (`fishdex:prefs:v1` → `game`, výchozí
+  vypnuto; stav textem: propojeno / most neběží / v jiné kartě, tečka jen opakuje). `useGameBridge` = EventSource
+  na most, úlovky po dávkách (250 ms) → `addGameCatches` (jen zaškrtává `caught`, u zářivé jen `caughtGlowing`,
+  nikdy neodškrtne, `caughtAt` = čas úlovku ve hře) → `POST /ack`. Toast „Ze hry · …“ s Vrátit, víc najednou
+  „Ze hry: N nových zápisů“. Připojená je vždy jen jedna karta (Web Locks `fishdex:game-bridge`). Ryba, kterou
+  už mám, nic nezmění a toast neukáže. Z Pages (https) na `127.0.0.1` se Chrome jednou zeptá na přístup k zařízení.
+- Další krok: overlay nad hrou přes Document Picture-in-Picture (nejdřív mockup v `prototypes/`).
 
 ## Časové pásmo
 
