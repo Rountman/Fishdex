@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addCatches, setBred } from '../progress/progress';
 import { emptyProgress, SCHEMA_VERSION, type Progress } from '../progress/schema';
 import type { Catches, Entry, Me } from './api';
-import { bredIds, breederCounts, catchesIn, planCatches, planSync, readAuthFragment, sortEntries } from './local';
+import { authAnswer, bredIds, breederCounts, catchesIn, LOGIN_TTL, planCatches, planSync, readAuthFragment, sortEntries } from './local';
 
 const T0 = new Date('2026-11-19T10:00:00Z');
 const BACKYARD = new Set(['ayu', 'discus', 'fire-eel']);
@@ -120,6 +120,30 @@ describe('readAuthFragment', () => {
     expect(readAuthFragment('#auth_error=whatever')).toEqual({ error: 'failed' });
     expect(readAuthFragment('#session=<script>')).toBeNull();
     expect(readAuthFragment('')).toBeNull();
+  });
+});
+
+describe('authAnswer', () => {
+  const token = 'A'.repeat(43);
+  const NOW = 1_000_000_000;
+  const url = (query: string, hash = `#session=${token}`) => new URL(`https://rountman.github.io/Fishdex/?tab=breeders${query}${hash}`);
+  const pending = { nonce: 'n1', at: NOW - 1000 };
+
+  it('takes the session that answers the login started here', () => {
+    expect(authAnswer(url('&login=n1'), pending, NOW)).toEqual({ session: token });
+  });
+  it('refuses a session from a link somebody sent', () => {
+    expect(authAnswer(url(''), null, NOW)).toEqual({ error: 'failed' });
+    expect(authAnswer(url('&login=theirs'), null, NOW)).toEqual({ error: 'failed' });
+    expect(authAnswer(url('&login=theirs'), pending, NOW)).toEqual({ error: 'failed' });
+    expect(authAnswer(url(''), pending, NOW)).toEqual({ error: 'failed' });
+  });
+  it('refuses a login started too long ago', () => {
+    expect(authAnswer(url('&login=n1'), { ...pending, at: NOW - LOGIN_TTL - 1 }, NOW)).toEqual({ error: 'failed' });
+  });
+  it('passes errors on and ignores other fragments', () => {
+    expect(authAnswer(url('', '#auth_error=denied'), null, NOW)).toEqual({ error: 'denied' });
+    expect(authAnswer(url('', '#ryby'), pending, NOW)).toBeNull();
   });
 });
 

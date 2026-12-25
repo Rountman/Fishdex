@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Progress } from '../progress/schema';
 import { api, API_URL, ApiError, type Catches, type Entry, type Me, type ModAction, type MyEntry } from './api';
 import {
-  bredIds, breederCounts, catchesIn, loadMemory, loadSession, planCatches, planSync, readAuthFragment, sameCatches, sameList,
-  saveMemory, saveSession, type SyncMemory,
+  authAnswer, bredIds, breederCounts, catchesIn, loadMemory, loadSession, LOGIN_PARAM, planCatches, planSync, readAuthFragment,
+  sameCatches, sameList, saveMemory, saveSession, startLogin, takeLogin, type SyncMemory,
 } from './local';
 
 export const SYNC_DELAY = 2000;
@@ -17,14 +17,17 @@ export type SyncState = 'idle' | 'waiting' | 'sending' | 'error';
 
 /**
  * The login redirect lands with #session=… or #auth_error=…: read it once when the app loads
- * and clean the address bar, so the token never stays in the URL or history.
+ * and clean the address bar, so the token never stays in the URL or history. A session that does not
+ * answer our own login is refused (authAnswer).
  */
 const AUTH_AT_LOAD = (() => {
   if (!API_URL || typeof window === 'undefined') return null;
-  const got = readAuthFragment(window.location.hash);
-  if (!got) return null;
   const url = new URL(window.location.href);
+  if (!readAuthFragment(url.hash)) return null;
+  const got = authAnswer(url, takeLogin(), Date.now());
+  if (!got) return null;
   url.hash = '';
+  url.searchParams.delete(LOGIN_PARAM);
   window.history.replaceState(window.history.state, '', url);
   if ('session' in got) saveSession(got.session);
   return got;
@@ -200,7 +203,7 @@ export function useBreeders({ progress, backyard, known, setBred, addCatches }: 
   const login = useCallback(() => {
     const back = new URL(window.location.href);
     back.hash = '';
-    back.search = '?tab=breeders';
+    back.search = `?tab=breeders&${LOGIN_PARAM}=${startLogin()}`;
     window.location.assign(api.loginUrl(back.toString()));
   }, []);
 

@@ -9,6 +9,13 @@ export const SESSION_KEY = 'fishdex:session:v1';
 /** { version, owner, sent?, catches? }: the lists last confirmed by the server for `owner` (Discord id). */
 export const BREEDERS_KEY = 'fishdex:breeders:v1';
 
+/** { version, nonce, at }: the login this browser started; the redirect back must carry the same nonce. */
+export const LOGIN_KEY = 'fishdex:login:v1';
+/** Query parameter with the nonce in the login's return URL. */
+export const LOGIN_PARAM = 'login';
+/** The same as the API's STATE_TTL. */
+export const LOGIN_TTL = 10 * 60e3;
+
 export type SyncMemory = { owner: string; sent?: string[]; catches?: Catches };
 
 export function loadSession(): string | null {
@@ -112,6 +119,38 @@ export function readAuthFragment(hash: string): { session: string } | { error: '
   const e = p.get('auth_error');
   if (e) return { error: e === 'denied' ? 'denied' : 'failed' };
   return null;
+}
+
+export type PendingLogin = { nonce: string; at: number };
+
+/** Remembers a login about to start and returns its nonce. localStorage: the way back may open in another tab. */
+export function startLogin(now = Date.now()): string {
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  try { browserStorage()?.setItem(LOGIN_KEY, JSON.stringify({ version: 1, nonce, at: now })); } catch { /* the login will fail with a message */ }
+  return nonce;
+}
+
+/** The pending login; it is good for one answer only. */
+export function takeLogin(): PendingLogin | null {
+  try {
+    const s = browserStorage();
+    const v = JSON.parse(s?.getItem(LOGIN_KEY) ?? 'null') as { version?: number; nonce?: unknown; at?: unknown } | null;
+    s?.removeItem(LOGIN_KEY);
+    return v?.version === 1 && typeof v.nonce === 'string' && typeof v.at === 'number' ? { nonce: v.nonce, at: v.at } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the login redirect brought. A session counts only as the answer to a login this browser started a moment
+ * ago; otherwise anyone could send a link that logs you in as them and have your journal published in their entry.
+ */
+export function authAnswer(url: URL, pending: PendingLogin | null, now: number): ReturnType<typeof readAuthFragment> {
+  const got = readAuthFragment(url.hash);
+  if (!got || 'error' in got) return got;
+  const ours = !!pending && now - pending.at <= LOGIN_TTL && url.searchParams.get(LOGIN_PARAM) === pending.nonce;
+  return ours ? got : { error: 'failed' };
 }
 
 /** How many entries list each fish. */
