@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fishdex · mockup Můj inventář</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400..900;1,400..900&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../web/src/styles/tokens.css">
+<link rel="stylesheet" href="../../web/src/styles/base.css">
+<link rel="stylesheet" href="../../web/src/styles/ui.css">
+<link rel="stylesheet" href="../e-trh/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  Mockup „Můj inventář“: co mám v inventáři ve hře, za kolik to hra dnes vykoupí a jestli se prodej vyplatí.
+  Data: ukázkový inventář (inventory.js, vymyšlené počty a ceny), ceny = `worth` ze hry. Odhad (normální cena,
+  obchodní cena 90 %) z web/src/data/fish.json. Nic se nestahuje.
+  Barva ceny = jako v Trhu (zelená = aspoň obchodní cena, červená = pod ní), text = dnes X % normální ceny.
+  Spouštět přes lokální server z kořene repa: /prototypes/g-inventar/
+  URL: ?view=market|overlay&open=1&only=1&bridge=on|off&theme=dark
+-->
+<div class="page" id="page">
+  <header class="mast">
+    <div><h1>Fishdex</h1><p class="sub">Rybářský deník Fishao</p></div>
+    <nav class="tabs" aria-label="Záložky">
+      <a href="#">Ryby</a><a href="#">Aktuální</a><a href="#" aria-current="page">Trh</a><a href="#">Nábytek</a><a href="#">Guides</a><a href="#">Timery</a><a href="#">Hráči</a>
+    </nav>
+  </header>
+  <aside class="side" id="side"></aside>
+  <main class="log" id="log"></main>
+</div>
+<div class="stage" id="stage" hidden></div>
+<div class="mockbar" role="region" aria-label="Ovládání mockupu">
+  <strong>Mockup</strong>
+  <label>Pohled <select id="m-view">
+    <option value="market">Trh s inventářem</option>
+    <option value="overlay">Overlay nad hrou</option>
+  </select></label>
+  <label>Inventář <select id="m-open"><option value="0">sbalený</option><option value="1">rozbalený</option></select></label>
+  <label>Jen z inventáře <select id="m-only"><option value="1">zapnuto</option><option value="0">vypnuto</option></select></label>
+  <label>Most <select id="m-bridge"><option value="on">propojeno</option><option value="off">neběží</option></select></label>
+  <label>Režim <select id="m-theme"><option value="light">denní</option><option value="dark">noční</option></select></label>
+  <span class="mocknote">inventář a ceny jsou ukázkové</span>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

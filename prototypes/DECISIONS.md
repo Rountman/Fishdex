@@ -147,3 +147,7 @@ prvky). Data, klíče a schéma v localStorage, URL parametry ani model ovládá
   Rejstřík vlevo jako v Trhu, na mobilu přepínač nad obsahem; fosilie na mobilu po jedné kartě (A–E po 44 px).
   Oproti mockupu: obrázky ovoce z funwiki místo barevných teček; „Jen co můžu chytit“ (Aktuální, Trh) nově skrývá ryby
   za fosilie bez všech pěti kusů a ryby z továrny bez celého setu (přání uživatele). Na mobilu se pruh 7 záložek posouvá do strany.
+- **Můj inventář a okno nad hrou** (schváleno 2026-12-25): `prototypes/g-inventar/` (data v mockupu jsou ukázková).
+  „Kbelík“ přejmenován na „inventář“ (uživatel). Barva ceny jako v Trhu (zelená = aspoň obchodní cena), k tomu text
+  „dnes X % · draze / běžně / levně“ proti normální hodnotě ryby (doporučení, uživatel souhlasil). Oproti mockupu:
+  tabulka je opravdová `<table>` (záhlaví pro čtečky), počet kusů zůstává i na mobilu, overlay má tlačítko i pro zavření.

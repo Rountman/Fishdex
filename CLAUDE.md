@@ -315,15 +315,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`. Chyba v exe
   (obsazený port = most už běží) nechá okno otevřené do Enteru. Log se začne číst až po získání portu.
 - **Úlovek** = záběr `protocol.sr.FishingResp` (`fishId` = fishao.net id = `Fish.netId`, `fishLength`, `isShiny`,
-  `timestamp`) a hned potom ta ryba v kbelíku (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,
-  `worth` = prodejní cena). Utečená ryba do kbelíku nepřijde, další nához (`StartFishingReq`) záběr zruší.
+  `timestamp`) a hned potom ta ryba v inventáři (`UpdateResp` → `inventory`, `resourceType` 5 = ryba, 22 = zářivá,
+  `worth` = prodejní cena). Utečená ryba do inventáře nepřijde, další nához (`StartFishingReq`) záběr zruší.
   Lokace: `EnterLocation.locationId` (fishao.net id lokace), `EnterSublocationReq.id`.
-- **Kbelík** (co hráč má a za kolik to hra dnes vykoupí): `UpdateResp` s `inventory` A `charView` (vstup do světa)
+- **Inventář** (dřív „kbelík“, přejmenováno uživatelem; co hráč má a za kolik to hra dnes vykoupí): `UpdateResp` s `inventory` A `charView` (vstup do světa)
   nebo `usersAtLoc` (vstup do lokace) = celý inventář (snímek); ostatní `inventory` = změny s novým počtem
   (`qualityLeft`, 0 = prodáno). Ryby = `resourceType` 5 / 22, `worth` = cena za kus ze hry. `inventory` může být
-  `"null"`. Čas řádku logu je UTC. Most drží kbelík ve stavu (`bucket: { at, items }`), při prvním spuštění ho
-  i s lokací dohledá v obou logech, posílá SSE `bucket` (i v `hello`), API verze 2.
-- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`), `POST /ack {upTo}`,
+  `"null"`. Čas řádku logu je UTC. Most drží inventář ve stavu (`inventory: { at, items }`), při prvním spuštění ho
+  i s lokací dohledá v obou logech, posílá SSE `inventory` (i v `hello`), API verze 2.
+- Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`), `POST /ack {upTo}`,
   `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
   a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
@@ -335,7 +335,21 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   nikdy neodškrtne, `caughtAt` = čas úlovku ve hře) → `POST /ack`. Toast „Ze hry · …“ s Vrátit, víc najednou
   „Ze hry: N nových zápisů“. Připojená je vždy jen jedna karta (Web Locks `fishdex:game-bridge`). Ryba, kterou
   už mám, nic nezmění a toast neukáže. Z Pages (https) na `127.0.0.1` se Chrome jednou zeptá na přístup k zařízení.
-- Další krok: overlay nad hrou přes Document Picture-in-Picture (nejdřív mockup v `prototypes/`).
+  `VITE_BRIDGE_URL` jen pro lokální testy (most s `--port`), produkce vždy `127.0.0.1:47613`.
+- **Můj inventář v Trhu** (mockup `prototypes/g-inventar/`, schváleno 2026-12-25; jen s propojením): sbalitelná lišta
+  pod Kam dnes na ryby (`fishdex:prefs:v1` → `invOpen`), sbalená = počet ryb, součet FB, „prodej se vyplatí u X z Y“
+  a stav mostu; rozbalená = tabulka od největší sumy (`market/inventory.ts`, `InventoryTable`). Cena = `worth` ze hry
+  přesně. **Barva jako v Trhu**: zelená = aspoň obchodní cena (u zářivé 3×), červená = pod ní, bez obchodní ceny bez
+  barvy. **Text** „dnes X % · draze / běžně / levně“ = `worth` proti normální hodnotě ryby (1,5× základ =
+  `price.max` / 1,95 × 1,5; ≥ 110 % draze, ≤ 90 % levně). Filtr **Jen co mám v inventáři** (`minv=1`, jen když
+  inventář známe, platí i pro rejstřík). Karta ryby, kterou mám: štítek ×počet (✦×n zářivé), „ZE HRY“ na tečkované
+  čáře, cena ze hry místo dnešní z fishao.net, „dnes X %“ a „celkem“. Detail ryby: řádek „V inventáři“.
+  Poslední inventář a úlovek v `fishdex:inventory:v1` (`{ version, inventory, last }`, mimo export), ostatní karty
+  ho dostanou přes `storage`; most neběží → „most neběží · stav z HH:MM“ (čas zařízení).
+- **Okno nad hrou** (`useOverlay`, `GameOverlay`): Document Picture-in-Picture, jen Chrome / Edge na počítači (bez
+  podpory se tlačítko „Otevřít nad hrou“ neukáže). Poslední úlovek s cenou a verdiktem, souhrn, zhuštěná tabulka.
+  Styly se zkopírují ze stránky (+ `<base>`, ať sedí relativní URL), `data-theme` a `lang` se přenášejí průběžně.
+  Vypnutí propojení okno zavře.
 
 ## Časové pásmo
 
