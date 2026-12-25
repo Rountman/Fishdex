@@ -9,7 +9,10 @@ import { isTradePct, TRADE_MAX, TRADE_MIN, tradeOf, type Trade } from '../market
 import type { MarketState } from '../market/useMarket';
 import type { Facets } from '../state/filters';
 import type { Profit } from '../market/profit';
+import type { GameInventoryView } from '../game/view';
+import type { InvRow } from '../market/inventory';
 import { BestSpots } from './BestSpots';
+import { InventoryStrip } from './InventoryStrip';
 import { SearchIcon } from './icons';
 import { Stars } from './Stars';
 import filterStyles from './Filters.module.css';
@@ -27,6 +30,11 @@ type Props = {
   trade: { on: boolean; pct: number };
   /** "Kam dnes na ryby" unfolded (remembered in prefs). */
   bestOpen: boolean;
+  /** Most do hry: what I hold in the game (null = the game is not linked). */
+  inv: GameInventoryView | null;
+  /** "Můj inventář" unfolded (remembered in prefs). */
+  invOpen: boolean;
+  onInvOpen: (open: boolean) => void;
   /** Phones: no location index column, a select above the cards instead. */
   mobile: boolean;
   areaName: (id: string) => string;
@@ -39,9 +47,10 @@ type Props = {
 /** Prices change once a day: only the day matters, no time. */
 const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-export function MarketView({ rows, total, areas, facets, market, best, filters, trade, bestOpen, mobile, areaName, onFilters, onTrade, onBestOpen, onOpen }: Props) {
+export function MarketView({ rows, total, areas, facets, market, best, filters, trade, bestOpen, inv, invOpen, onInvOpen, mobile, areaName, onFilters, onTrade, onBestOpen, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
+  const v = t.game.inv;
   const ids = { search: useId(), place: useId(), pct: useId(), own: useId(), now: useId() };
   const { data, status } = market;
   // the percent field may be mid-edit ("", "1"); the saved value changes only when it is valid
@@ -75,6 +84,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
         onPick={tile => onFilters(tile ? { place: tile.place, bait: tile.bait } : { place: '', bait: '' })}
         open={bestOpen} onToggle={onBestOpen}
       />
+
+      {inv && <InventoryStrip inv={inv} tradePct={trade.on ? trade.pct : null} open={invOpen} onToggle={onInvOpen} onOpen={onOpen} />}
 
       <div className={styles.head}>
         <div className={styles.slip} aria-live="polite">
@@ -123,6 +134,11 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           </label>
         </div>
         <div className={styles.bar}>
+          {inv?.rows && (
+            <button type="button" className="toggle" aria-pressed={filters.inv} onClick={() => onFilters({ inv: !filters.inv })}>
+              <span className="box" aria-hidden="true" />{v.filter}
+            </button>
+          )}
           <button type="button" className="toggle" aria-pressed={filters.catchable} aria-describedby={ids.own}
             onClick={() => onFilters({ catchable: !filters.catchable })}>
             <span className="box" aria-hidden="true" />{t.catchable}
@@ -172,6 +188,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           <p>{m.empty}</p>
           {filters.bait
             ? <button type="button" className="link" onClick={() => onFilters({ bait: '' })}>{m.bestClear}</button>
+            : filters.inv && inv?.rows
+            ? <button type="button" className="link" onClick={() => onFilters({ inv: false })}>{m.showAll}</button>
             : filters.now
             ? <button type="button" className="link" onClick={() => onFilters({ now: false })}>{m.showLater}</button>
             : filters.plus && trade.on
@@ -185,26 +203,45 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           {rows.map(({ fish: f, today }) => {
             const name = fishName(f, lang);
             const tp = trade.on ? tradeOf(f, trade.pct) : null;
+            // what I hold: the game's own price replaces today's market price (it is the same market, to the coin)
+            const h = inv?.held.get(f.id);
+            const price = h?.plain?.worth ?? today?.price ?? null;
+            const shiny = h?.glow?.worth ?? today?.shiny ?? null;
+            const main: InvRow | null = h?.plain ?? h?.glow ?? null;
+            const n = h?.plain?.count ?? 0;
+            const g = h?.glow?.count ?? 0;
+            const heldText = h ? `, ${v.held(n, g)}` : '';
             return (
-              <li key={f.id} className={styles.card} data-priced={!!today}>
+              <li key={f.id} className={styles.card} data-priced={price !== null || shiny !== null}>
                 <button type="button" className={styles.hit} onClick={() => onOpen(f.id)}>
-                  <span className="visually-hidden">{today ? m.cardSpoken(name, fb(today.price)) : `${name}: ${m.noPrice}`}</span>
+                  <span className="visually-hidden">{price !== null ? m.cardSpoken(name, fb(price)) : `${name}: ${m.noPrice}`}{heldText}</span>
                 </button>
                 <div className={styles.art}>
                   <img src={fishImage(f.id)} alt="" width={f.img.w} height={f.img.h} loading="lazy" decoding="async" />
+                  {h && <span className={styles.have} aria-hidden="true">{n ? `×${n}` : ''}{n && g ? ' ' : ''}{g ? `✦×${g}` : ''}</span>}
                 </div>
                 <h3 className={styles.name}>{name}</h3>
                 <p className={styles.meta}><Stars r={f.rarity} decorative /> <span>{f.areas.map(areaName).join(', ')}</span></p>
                 <div className={styles.prices}>
-                  {today ? <>
-                    <p className={styles.price} data-sell={sell(today.price, tp?.price)}>
-                      {fb(today.price)}<small> FB</small>{verdict(today.price, tp?.price)}
+                  {h && <span className={styles.src}>{v.from}</span>}
+                  {price !== null && (
+                    <p className={styles.price} data-sell={sell(price, tp?.price)}>
+                      {fb(price)}<small> FB</small>{verdict(price, tp?.price)}
                     </p>
-                    <p className={styles.shiny} data-sell={sell(today.shiny, tp?.shiny)}>
-                      {m.shinyPrice(`${fb(today.shiny)} FB`)}{verdict(today.shiny, tp?.shiny)}
+                  )}
+                  {shiny !== null && (
+                    <p className={styles.shiny} data-sell={sell(shiny, tp?.shiny)}>
+                      {m.shinyPrice(`${fb(shiny)} FB`)}{verdict(shiny, tp?.shiny)}
                     </p>
-                  </> : <p className={styles.noPrice}>{m.noPrice}</p>}
+                  )}
+                  {price === null && shiny === null && <p className={styles.noPrice}>{m.noPrice}</p>}
                   {tradeRow(tp)}
+                  {h && (
+                    <p className={styles.held}>
+                      <span>{main?.pct != null && main.mood ? v.pct(main.pct, main.mood) : ''}</span>
+                      <span>{v.total(`${fb((h.plain?.total ?? 0) + (h.glow?.total ?? 0))} FB`)}</span>
+                    </p>
+                  )}
                 </div>
               </li>
             );

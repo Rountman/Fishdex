@@ -49,3 +49,7 @@
 
 /* "Chová ji 5 hráčů →": opens the Chovatelé tab filtered to this fish */
 .breeders { padding: 0; color: var(--color-ink); font-size: var(--fs-body); font-weight: var(--fw-strong); text-align: left; }
+
+/* "V inventáři": the game's price against the trading price, as on the Trh cards (green pays, red below) */
+.sell[data-sell="good"] { color: var(--color-rise); }
+.sell[data-sell="bad"] { color: var(--color-danger); }

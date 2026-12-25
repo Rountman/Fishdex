@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/context';
 import { useModal } from '../hooks/useModal';
 import type { Today } from '../market/market';
 import { tradeOf } from '../market/trade';
+import type { Held, InvRow } from '../market/inventory';
 import type { FishProgress, ProgressField } from '../progress/schema';
 import { Where } from './FishCard';
 import { Stars } from './Stars';
@@ -23,6 +24,8 @@ type Props = {
   breeders?: { list: { no: number; nick: string }[] | null; onPick: (no: number) => void };
   /** Today's Fish Market price (null = not loaded / not on the market) and the trading share, if on. */
   market?: { today: Today | null; tradePct: number | null };
+  /** What the game bridge says I hold of this fish (null / missing = nothing, or not linked). */
+  held?: Held | null;
 };
 
 function UnlockLine({ u }: { u: Unlock }) {
@@ -46,17 +49,17 @@ function UnlockLine({ u }: { u: Unlock }) {
   }
 }
 
-export function FishDetail({ fish, state, areaName, zoneName, onToggle, onClose, breeders, market }: Props) {
+export function FishDetail({ fish, state, areaName, zoneName, onToggle, onClose, breeders, market, held }: Props) {
   const ref = useModal(fish !== null, onClose);
   const titleId = useId();
   return (
     <dialog ref={ref} className={styles.dialog} aria-labelledby={titleId}>
-      {fish && <Body fish={fish} state={state} areaName={areaName} zoneName={zoneName} onToggle={onToggle} titleId={titleId} onClose={onClose} breeders={breeders} market={market} />}
+      {fish && <Body fish={fish} state={state} areaName={areaName} zoneName={zoneName} onToggle={onToggle} titleId={titleId} onClose={onClose} breeders={breeders} market={market} held={held} />}
     </dialog>
   );
 }
 
-function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, breeders, market }: Omit<Props, 'fish'> & { fish: Fish; titleId: string }) {
+function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, breeders, market, held }: Omit<Props, 'fish'> & { fish: Fish; titleId: string }) {
   const { lang, t } = useI18n();
   const tm = fmtTime(fish.time, lang), se = fmtSeason(fish.season, lang);
   const rec = fmtRecord(fish.record);
@@ -145,6 +148,22 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, bre
           <dd>
             <strong>{fmtNum(market.today.price, lang)} FB</strong>
             {' · '}{t.mkt.detailShiny(`${fmtNum(market.today.shiny, lang)} FB`)}
+          </dd>
+        </>}
+        {held && (held.plain || held.glow) && <>
+          <dt>{t.game.inv.detail}</dt>
+          <dd>
+            {([held.plain, held.glow].filter(Boolean) as InvRow[]).map((r, i) => (
+              <span key={String(r.glowing)}>
+                {i > 0 && ' · '}
+                {r.glowing && <>{t.game.inv.glowing} </>}
+                <strong className={styles.sell} data-sell={r.good === null ? undefined : r.good ? 'good' : 'bad'}>
+                  {t.game.inv.detailRow(r.count, r.worth === null ? '–' : `${fmtNum(r.worth, lang)} FB`)}
+                </strong>
+                {r.good !== null && <span className="visually-hidden"> {r.good ? t.mkt.sellGood : t.mkt.sellBad}</span>}
+                {r.pct !== null && r.mood && <> <span className="note">{t.game.inv.pct(r.pct, r.mood)}</span></>}
+              </span>
+            ))}
           </dd>
         </>}
         <dt>{t.sell}</dt>

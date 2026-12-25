@@ -1,0 +1,24 @@
+/* The overlay window over the game (Document Picture-in-Picture): fills the small window, the list scrolls. */
+.pip {
+  position: fixed; inset: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr);
+  background: var(--color-paper); color: var(--color-ink);
+}
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); background: var(--color-ink); color: var(--color-on-ink); }
+.title { font: var(--fw-name) 15px/1 var(--font-display); white-space: nowrap; }
+.bar .state { color: var(--color-on-ink); opacity: 0.85; }
+.last { padding: var(--space-3); border-bottom: 1.5px solid var(--color-ink); background: var(--color-slip); }
+.last p { margin: 0; }
+.k { color: var(--color-ink-faint); font: var(--fw-strong) var(--fs-xs)/1.2 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
+.row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); align-items: center; margin-top: var(--space-1); }
+.row img { width: 72px; height: 56px; object-fit: contain; }
+.name { font: var(--fw-name) 18px/1.1 var(--font-display); overflow-wrap: anywhere; }
+.glow { color: var(--color-stamp); font-size: 0.8em; white-space: nowrap; }
+.price { font: 700 28px/1.05 var(--font-display); font-variant-numeric: tabular-nums lining-nums; }
+.price[data-sell="good"] { color: var(--color-rise); }
+.price[data-sell="bad"] { color: var(--color-danger); }
+.pct { color: var(--color-ink-soft); font: var(--fw-strong) var(--fs-xs)/1.3 var(--font-text); }
+.none { margin: 0; padding: var(--space-3); color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.last .none { padding: var(--space-1) 0 0; }
+.sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); }
+.sum span { color: var(--color-ink-soft); }
+.list { overflow-y: auto; padding: 0 var(--space-3) var(--space-3); }

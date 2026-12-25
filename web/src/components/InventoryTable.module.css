@@ -1,0 +1,30 @@
+/* "Můj inventář" table: unfolded in Trh, the same one smaller in the overlay window over the game. */
+.table { justify-self: stretch; width: 100%; max-width: 880px; border-collapse: collapse; }
+.table td, .table th { padding: 5px 0 5px var(--space-4); border-bottom: 1px dotted var(--color-ink-faint); vertical-align: middle; text-align: right; }
+.table td:first-child { padding-left: 0; width: 36px; }
+.img img { display: block; width: 36px; height: 30px; object-fit: contain; }
+.table .name { width: 100%; text-align: left; font: var(--fw-name) 16px/1.15 var(--font-display); overflow-wrap: anywhere; padding-left: var(--space-3); }
+.open {
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted 1px; text-underline-offset: 3px; text-decoration-color: var(--color-ink-faint);
+}
+.open:hover { text-decoration-color: currentColor; }
+.glow { color: var(--color-stamp); font-size: 0.8em; white-space: nowrap; }
+.count { color: var(--color-ink-soft); font: var(--fw-strong) var(--fs-ui)/1 var(--font-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.price { font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.price small, .total small { margin-left: 2px; font: var(--fw-strong) var(--fs-xs)/1 var(--font-text); }
+.price[data-sell="good"] { color: var(--color-rise); }
+.price[data-sell="bad"] { color: var(--color-danger); }
+.table .pct { color: var(--color-ink-soft); font: var(--fw-strong) var(--fs-xs)/1.2 var(--font-text); white-space: nowrap; text-align: left; }
+.total { font: var(--fw-strong) var(--fs-ui)/1 var(--font-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.table[data-compact] td, .table[data-compact] th { padding: 4px 0 4px var(--space-2); }
+.table[data-compact] td:first-child { padding-left: 0; width: 28px; }
+.table[data-compact] .img img { width: 28px; height: 22px; }
+.table[data-compact] .name { font-size: 14px; padding-left: var(--space-2); }
+.table[data-compact] .price { font-size: 15px; }
+
+@media (max-width: 760px) {
+  .table .pct { display: none; }
+  .table td, .table th { padding-left: var(--space-3); }
+}

@@ -1,0 +1,16 @@
+/* "Můj inventář": builds on the "Kam dnes na ryby" strip (BestSpots.module.css), only the new pieces here. */
+.strip { border-top-width: 1.5px; }
+/* the two strips sit on top of each other: one rule between them is enough */
+.strip:not(:first-child) { border-top: 0; }
+.count { font: var(--fw-strong) var(--fs-ui)/1.2 var(--font-text); }
+.sum { font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.good { color: var(--color-rise); font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-ink-soft); font: var(--fw-strong) var(--fs-xs)/1.2 var(--font-text); white-space: nowrap; }
+.state i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--color-danger); }
+.state[data-live] i { background: var(--color-rise); }
+.note { max-width: 72ch; font-size: var(--fs-sm); line-height: 1.3; }
+.actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
+
+@media (max-width: 760px) {
+  .state { flex-basis: 100%; }
+}

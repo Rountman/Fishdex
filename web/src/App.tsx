@@ -35,6 +35,9 @@ import { mmdd } from './current/current';
 import { useNow } from './hooks/useNow';
 import { toGameCatches, type BridgeCatch } from './game/bridge';
 import { useGameBridge } from './game/useGameBridge';
+import { useOverlay } from './game/useOverlay';
+import { inventoryView } from './game/view';
+import { GameOverlay } from './components/GameOverlay';
 import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
 import { isZonedArea } from './data/types';
@@ -68,6 +71,7 @@ const AREA_NAMES = new Map(AREAS.map(a => [a.id, a.name]));
 const FISH_BY_ID = new Map(FISH.map(f => [f.id, f]));
 /** Most do hry: the game speaks fishao.net ids. */
 const ID_BY_NET = new Map(FISH.map(f => [f.netId, f.id]));
+const FISH_BY_NET = new Map(FISH.map(f => [f.netId, f]));
 const CURRENT_AREAS = AREAS.filter(a => a.count > 0);
 const areaName = (id: string) => AREA_NAMES.get(id) ?? id;
 const FINDEX = buildIndex(FURNITURE);
@@ -244,6 +248,14 @@ export default function App() {
     gameJustOn.current = !prefs.game;
     setPrefs({ game: !prefs.game });
   };
+  // what I hold in the game and what it pays today (Trh strip, cards, detail, the window over the game)
+  const overlay = useOverlay(prefs.game, t.game.inv.overlayTitle);
+  const invTradePct = prefs.trade.on ? prefs.trade.pct : null;
+  const { show: showOverlay, close: closeOverlay, open: overlayOpen, supported: overlaySupported } = overlay;
+  const inv = useMemo(() => (prefs.game ? inventoryView(game.status, game.inventory, game.last, FISH_BY_NET, invTradePct, {
+    supported: overlaySupported, open: overlayOpen, show: () => void showOverlay(), close: closeOverlay,
+  }) : null), [prefs.game, game.status, game.inventory, game.last, invTradePct, overlaySupported, overlayOpen, showOverlay, closeOverlay]);
+  const heldIds = useMemo(() => (inv?.rows ? new Set(inv.held.keys()) : null), [inv]);
 
   const timers = useTimers();
   const { set: setTimer } = timers;
@@ -344,10 +356,10 @@ export default function App() {
   // the minute (ticking only while "Jen co teď bere" is on) and the UTC day: tiles count only fish in season
   const mNow = useNow(tab === 'market' && mFilters.now);
   const mDay = mmdd(mNow);
-  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct, mNow) : []),
-    [tab, market.data, mFilters, p.progress, lang, mTradePct, mNow]);
-  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct, mNow) : null),
-    [tab, market.data, mFilters, p.progress, mTradePct, mNow]);
+  const mRows = useMemo(() => (tab === 'market' ? marketRows(FISH, market.data, mFilters, p.progress, lang, INDEX, mTradePct, mNow, heldIds) : []),
+    [tab, market.data, mFilters, p.progress, lang, mTradePct, mNow, heldIds]);
+  const mFacets = useMemo(() => (tab === 'market' ? marketFacets(FISH, market.data, mFilters, p.progress, INDEX, mTradePct, mNow, heldIds) : null),
+    [tab, market.data, mFilters, p.progress, mTradePct, mNow, heldIds]);
   // "Kam dnes na ryby": today's prices, fish in season this UTC day, "Jen co můžu chytit" like the cards
   const mBest = useMemo(
     () => (tab === 'market' && market.data ? profits(FISH, AREAS, market.data, mDay, p.progress, mFilters.catchable) : null),
@@ -434,6 +446,7 @@ export default function App() {
               <MarketView
                 rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} best={mBest} filters={mFilters}
                 trade={prefs.trade} bestOpen={prefs.bestOpen} mobile={mobile} areaName={areaName}
+                inv={inv} invOpen={prefs.invOpen} onInvOpen={invOpen => setPrefs({ invOpen })}
                 onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onBestOpen={bestOpen => setPrefs({ bestOpen })} onOpen={setOpenId}
               />
             ) : tab === 'guides' ? (
@@ -506,7 +519,9 @@ export default function App() {
             onPick: showBreeder,
           } : undefined}
           market={openFish ? { today: todayOf(openFish, market.data), tradePct: prefs.trade.on ? prefs.trade.pct : null } : undefined}
+          held={openFish ? inv?.held.get(openFish.id) ?? null : null}
         />
+        {overlay.win && inv && <GameOverlay win={overlay.win} inv={inv} />}
         <BackupDialog
           open={backupOpen} progress={p.progress} onClose={() => setBackupOpen(false)}
           onExported={() => setPrefs({ hintAckAt: sum.caught })} onImport={onImport}
