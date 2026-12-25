@@ -81,6 +81,14 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   ukáže náš odhad rozpětí.
 - Hosting: **GitHub Pages** (viz sekce níže).
 
+## Bezpečnost
+
+- **CSP** se do `index.html` vkládá při buildu (`csp` ve `web/vite.config.ts`, v dev ne): jen vlastní skripty, spojení jen
+  na API a most. Nový cizí zdroj (obrázky, API, fonty) se musí přidat tam, jinak ho prohlížeč zablokuje.
+- Actions: každý job má jen práva, která potřebuje. Cloudflare token jen v krocích s `wrangler` (instalace
+  s `--ignore-scripts`), zápis do repa jen v jobu `release`, který nespouští žádné npm balíčky.
+- Origin `rountman.github.io` je společný všem project pages: skript z kteréhokoli z nich přečte i přihlašovací token.
+
 ## GitHub Pages — povinná pravidla
 
 - Deploy přes GitHub Actions (`.github/workflows/deploy.yml`, oficiální
@@ -280,7 +288,12 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   rozbalovací. Hráč bez zveřejněných úlovků: jen Za domem. Odkaz na vlastní zápis jen řekne, ať ho pošleš kámošovi.
   Mockup: `prototypes/d-porovnani/`.
 - Přihlášení přes Discord OAuth, scope jen `identify`. Zobrazuje se **avatar z Discordu a Fishao přezdívka**,
-  nikdy Discord jméno. Přezdívka 3–20 znaků, unikátní bez ohledu na velikost písmen, nepředvyplňuje se.
+  nikdy Discord jméno ani **Discord id** (dá se přes něj dohledat jméno). Adresa avataru na CDN Discordu id obsahuje,
+  proto ho veřejně posílá Worker jako `GET /breeders/<č. zápisu>/avatar?v=…`; adresu z CDN dostane jen hráč sám
+  a admin u skrytého zápisu. Přezdívka 3–20 znaků, unikátní bez ohledu na velikost písmen, nepředvyplňuje se.
+- Návrat z přihlášení (`#session=…`) web přijme, jen když odpovídá přihlášení začatému v tomto prohlížeči
+  (jednorázový kód v `fishdex:login:v1` = `login=` v návratové adrese, 10 min, `authAnswer`). Jinak by odkaz od cizího
+  člověka přihlásil hráče pod cizím účtem.
 - Zveřejnění je opt-in (tlačítko). Po zveřejnění se změny `bred` (detail, import) synchronizují samy
   (debounce ~2 s, při chybě čekají ve frontě a odešlou se později). Smazání zápisu i odhlášení jedním klikem.
 - Filtr **Chovatel** jen u Backyardu (vedle Za domem: mám / nemám): mřížka jen s rybami toho hráče, kombinuje se
@@ -290,7 +303,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `GET /breeders/:id/catches`, `POST /breeders/:id/report`, `/admin/*`, a pro Trh `GET /market` + `POST /market/submit` (viz Záložka Trh).
   Seznam nese jen počty úlovků (`counts`), samotné
   ryby se stahují po jednom hráči. Server přijme jen ID ryb z Backyardu (`worker/src/backyard.json`) a u úlovků jen známé
-  ryby (`worker/src/fish.json`; oba generuje `build-data.ts` z `data/`), CORS jen Pages + localhost, rate limit zápisů a nahlášení.
+  ryby (`worker/src/fish.json`; oba generuje `build-data.ts` z `data/`), CORS a návrat z přihlášení jen Pages (localhost v produkci ne), rate limit zápisů a nahlášení.
 - Moderace: nahlášení, po 3 nahlášeních od různých účtů se zápis sám skryje; admin (`ADMIN_IDS` ve Workeru)
   skryje / obnoví / smaže / zabanuje přímo v záložce.
 - Uložené na serveru: Discord id, hash avataru, přezdívka, ID ryb za domem, časy a (opt-in) ID ulovených a zářivých. Popsané v patičce („Co ukládáme“).
@@ -315,7 +328,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `~/Library/Preferences/…` (starší AIR), kontejner sandboxu a každou složku s „fishao“ v názvu; dokud log nenajde,
   hledá znovu a vypíše, kde hledal (`--dir` přebije). Stav v `~/Library/Application Support/fishdex-bridge/`.
   Až hráč s Macem potvrdí cestu, zapsat sem.
-- `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `node --test bridge/parse.test.mjs`.
+- `node bridge/fishdex-bridge.mjs` (nebo `start-bridge.cmd`), testy `cd bridge && npm test`.
 - **`fishdex-bridge.exe` bez instalace**: `cd bridge && npm install && npm run build:exe` → `bridge/dist/` (v .gitignore,
   ~94 MB, Node SEA: esbuild bundle do CJS + jména ryb z `data/` → blob → postject do kopie `node.exe`). Bez podpisu
   (varování „signature corrupted“ při buildu je očekávané). Most proto nesmí mít top-level `await`.
@@ -355,6 +368,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Přes `http://127.0.0.1:47613`: `GET /events` (SSE: `hello`, `catch` s `seq`, `location`, `inventory`, `album`, `pond`, `raft`), `POST /ack {upTo}`,
   `GET /status`. Jen Origin Pages + `localhost`/`127.0.0.1`, kontrola Host (DNS rebinding). Nepotvrzené úlovky
   a pozice v logu v `%APPDATA%\fishdex-bridge\state.json`; první spuštění začne od konce logu (`--from-start` od začátku).
+  Soubor logu stav pozná podle SHA-256 prvních 64 bajtů (první řádek může být login, surový text se neukládá).
+  Vadný nebo přerušený požadavek most nesmí shodit (`server.test.mjs` spouští skutečný most nad falešným logem).
 - **Pravidla (aby to nebyl cheat):** jen čtení souboru, který hra sama píše. Parsují se JEN povolené typy zpráv;
   login (`sid`) ani `FishingRsltReq` (`protect_key`) se nikdy nečtou ani neposílají. Nikdy neodchytávat síťový
   provoz, neupravovat SWF, nečíst paměť hry, nic neautomatizovat, nic neposílat hře ani jejímu serveru.
