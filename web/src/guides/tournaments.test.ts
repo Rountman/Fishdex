@@ -100,8 +100,8 @@ describe('tournament plan', () => {
   it('potions run one after another', () => {
     expect([0, 6.9, 7, 13.9, 14].map(m => luckAt(m, ['luck1', 'luck1']))).toEqual(['luck1', 'luck1', 'luck1', 'luck1', null]);
     expect(luckAt(0, [])).toBeNull();
-    expect(potionsOf(MORAY)).toEqual([{ potion: 'luck1', count: 2 }, { potion: 'watch', count: 1 }, { potion: 'radar', count: 1 }]);
-    expect(potionsOf(RACE).map(p => p.potion)).toEqual(['watch', 'radar']);
+    expect(potionsOf(MORAY)).toEqual(['luck1', 'watch', 'radar']);
+    expect(potionsOf(RACE)).toEqual(['watch', 'radar']);
     expect(TOURNAMENTS.map(id => PLAN[id].optional)).toEqual(['shiny', undefined, 'luck1', undefined]);
   });
 

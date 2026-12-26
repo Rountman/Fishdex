@@ -199,6 +199,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `tournaments.test.ts` hlídá, že doporučené návnady i lektvary jsou opravdu nejlepší, a opakuje simulaci Boat on Sea a Moray.
   **Doporučení:** Boat on Sea nástraha / ryba + 1× Luck Potion II (volitelně Shiny potion x4), Lake Run ryba + 2× Luck Potion I (druhou hned po první),
   Race hmyz (volitelně 1× Luck Potion I, ušetří ~8 s; hlavní odhad je bez ní), Moray 7 kroků + 2× Luck Potion I (první před 2. krokem; hledání našlo postup lepší nejvýš o 0,02 druhu).
+  Sloupec Lektvary ukazuje jen názvy, bez počtů kusů a bez poznámky o druhé Luck Potion (rozhodnutí uživatele 2026-12-26); že jsou dvě, říká text pod tabulkou a kroky Moray.
   **Lektvary podle oficiální wiki** (19 odečtů uživatele z 2026-12-26, v testu): Luck Potion I 3★ 2×, Luck Potion II 4★ 2× a **5★ 6×**. Wiki zaokrouhluje dvakrát
   (šance na 2 číslice v %, pak „1 in N“ na 2 číslice), proto její čísla vypadají jako 1,94× nebo 5,95×; s tím sedí všechny odečty přesně. 4★ s jedničkou wiki
   neukazuje, 2× je jen podle popisu ve hře.

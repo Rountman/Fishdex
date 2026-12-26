@@ -310,7 +310,7 @@ function Tournaments({ fish, progress, onOpen }: Props) {
           {TOURNAMENTS.map(id => {
             const [best, ...others] = est(id);
             const { holds, over } = biggest(fish, AREAS.find(a => a.id === id)!);
-            const { luck, optional, strength } = PLAN[id];
+            const { optional, strength } = PLAN[id];
             const mine = all.filter(f => f.areas.includes(id));
             return (
               <tr key={id} role="row">
@@ -326,10 +326,9 @@ function Tournaments({ fish, progress, onOpen }: Props) {
                 </td>
                 <td role="cell" data-label={g.cols[3]}>
                   <ul className={styles.potions}>
-                    {potionsOf(id).map(p => <li key={p.potion}>{p.count}× {g.potions[p.potion]}</li>)}
+                    {potionsOf(id).map(p => <li key={p}>{g.potions[p]}</li>)}
                     {optional && <li className={styles.cupSub}>{g.optional(g.potions[optional])}</li>}
                   </ul>
-                  {luck.length > 1 && <span className={styles.cupSub}>{g.luckTwice}</span>}
                 </td>
                 <td role="cell" data-label={g.cols[4]}>
                   <span className={styles.cupStrength}>{g.strength(fmtNum(strength, lang))}</span>

@@ -66,9 +66,8 @@ export const PLAN: Record<Tournament, { baits: Bait[]; luck: Luck[]; optional?: 
 };
 /** Everywhere, one piece of each: both last 15 minutes. */
 const ALWAYS: Potion[] = ['watch', 'radar'];
-/** What to bring and how many of it; the optional one (`PLAN[id].optional`) is not here. */
-export const potionsOf = (id: Tournament): { potion: Potion; count: number }[] =>
-  [...new Set([...PLAN[id].luck, ...ALWAYS])].map(potion => ({ potion, count: PLAN[id].luck.filter(l => l === potion).length || 1 }));
+/** What to bring, each named once: the page shows no counts. The optional one (`PLAN[id].optional`) is not here. */
+export const potionsOf = (id: Tournament): Potion[] => [...new Set([...PLAN[id].luck, ...ALWAYS])];
 
 /** Moray: go on once the fish of the step are caught, or after `max` casts. */
 export type MorayStep = { zone: Zone; bait: Bait; fish: string[]; max: number | null };
