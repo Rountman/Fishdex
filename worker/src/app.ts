@@ -3,6 +3,7 @@
 import BACKYARD_LIST from './backyard.json';
 import FISH_LIST from './fish.json';
 import { checkPrices, decodeMarket, latestMarket, MarketError, refreshMarket, storeMarket, type Prices } from './market';
+import { DEFAULT_DAYS, MAX_DAYS, onlineLog } from './online';
 import { cleanCatches, cleanFish, cleanNick, nickKey, type Catches } from './validate';
 
 /** Every fish of the game: what can be published as caught / glowing. */
@@ -427,6 +428,15 @@ export function createApp(deps: Deps) {
     }
   }
 
+  /** Admin only: players online on fishao.net by the hour, `?days=` back (the cron collects them). */
+  async function online(req: Request, url: URL) {
+    await requireAdmin(req);
+    const raw = url.searchParams.get('days');
+    const days = raw === null ? DEFAULT_DAYS : /^\d{1,4}$/.test(raw) ? Number(raw) : 0;
+    if (days < 1 || days > MAX_DAYS) throw new HttpError(400, 'bad_request');
+    return json(req, await onlineLog(db, now(), days));
+  }
+
   async function route(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -437,6 +447,7 @@ export function createApp(deps: Deps) {
     if (path === '/market' && m === 'GET') return market(req);
     if (path === '/market/submit' && m === 'POST') return submitMarket(req);
     if (path === '/admin/market/refresh' && m === 'POST') return refreshNow(req);
+    if (path === '/admin/online' && m === 'GET') return online(req, url);
     if (path === '/auth/login' && m === 'GET') return login(url);
     if (path === '/auth/callback' && m === 'GET') return callback(url);
     if (path === '/auth/logout' && m === 'POST') return logout(req);

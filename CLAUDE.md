@@ -18,7 +18,7 @@ web/           # samotná webovka (Vite + React + TS)
   src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
   src/bait/               # šance na nához podle návnady (odds.ts), nejlepší návnada na kartě
   src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
-worker/        # Cloudflare Worker + D1: registr hráčů a hodinové stahování cen z fishao.net (market.ts)
+worker/        # Cloudflare Worker + D1: registr hráčů, ceny Trhu (market.ts) a hodinový počet hráčů online (online.ts)
 bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
@@ -45,7 +45,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - **Ikony návnad** (`data/bait_icons.json`, `images/baits/`, `node scraper/funwiki_baits.mjs`): 16 kategorií z funwiki, protože
   stejné obrázky na fishao.net scraper nedostane (403). Web je bere z `public/baits/` (64 px, `baitImage`).
 - **fishao.net od 2026-12-25 vrací 403** i scraperu (`fishao_net.mjs`); `data/fishao_net.json` je z listopadové cache.
-  Blokaci neobcházet (stejné pravidlo jako u Trhu).
+  Blokaci neobcházet (stejné pravidlo jako u Trhu). Týká se wiki: `GET https://www.fishao.net/online` 2026-12-26 odpověděl 200.
 - **fishao-tracker.cz** (`data/fishao_tracker.json`, `node scraper/fishao_tracker.mjs`, report
   `data/fishao-tracker-report.md`): jediný zdroj **zón Moray turnaje** (fishao.net je nemá). Stejné zóny
   A–H jako Palm Island (`EFPT_PALM_ISLAND_ZONE_*`; „Vnější oblast“ = A … „Malé ostrovy“ = H), zóny
@@ -259,7 +259,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   řádek na každou změnu cen, 90 dní). Odpověď na odeslání hlásí ceny mimo 1,2–1,95× našeho základu
   (`worker/src/market-base.json` z `build-data.ts`) a neznámá id: kontrola vzorce na všech rybách. Web: `GET /market`
   → `{ seenAt, checkedAt, prices: { <fishao.net id>: [cena, zářivá, % od včera] } }`, párování přes `Fish.netId`.
-  Hodinový cron (`refreshMarket`, ručně `POST /admin/market/refresh`) je v kódu, ale **vypnutý** (`crons = []`):
+  Hodinový cron cen (`refreshMarket`, ručně `POST /admin/market/refresh`) je v kódu, ale **vypnutý** (`MARKET_CRON` není ve `wrangler.toml`):
   2026-12-14 znovu zkoušen, Worker dostal od fishao.net **HTTP 403** (obyčejný požadavek z PC přitom 200), takže
   blokují Cloudflare Workery. Hodinové ceny nosí jen userscript. Nezměněné ceny jen posunou `checked_at`. Bez cen Trh řekne „zatím nemáme“. Lístek ukazuje jen **den** cen („Ceny ze dne …“,
   podle `checkedAt`), žádný čas; když nejsou z dneška, upozorní na to.
@@ -348,6 +348,15 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Lokálně bez Cloudflare: `worker/test/dev-server.ts --seed` (stejná aplikace nad node:sqlite, falešný Discord),
   web s `VITE_API_URL=http://localhost:8787`. Bez `VITE_API_URL` záložka jen řekne, že registr není zapnutý.
 - Mockup: `prototypes/c-chovatele/`.
+
+## Hráči online (jen pro admina)
+
+- Kdy je na serveru nejmíň lidí: Worker (`worker/src/online.ts`) každou celou hodinu (cron `0 * * * *`) jedním požadavkem přečte
+  `https://www.fishao.net/online` → `{"online": 560}`, ze kterého bere číslo úvodní stránka hry. `robots.txt` nic nezakazuje a z PC vrací 200
+  (2026-12-26). **Z Cloudflare Workeru zatím neověřeno**; když odpoví 403, blokaci neobcházet (jiná IP, falešný User-Agent, headless).
+- D1 `online`: řádek na hodinu (`at`, `players`, nebo `error` u nepovedené hodiny), nemaže se.
+- `GET /admin/online?days=90` jen pro `ADMIN_IDS` (jinak 401 / 403): `{ samples: [[hodina, počet]], failed, last }`. Podle hodin dne je
+  seskupí až web, v pásmu z hlavičky. Do `data/` ani do veřejné části webu tohle číslo nepatří.
 
 ## Most do hry (`bridge/`)
 

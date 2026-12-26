@@ -8,6 +8,8 @@ import type { Db } from './app';
 import BASE from './market-base.json';
 
 export const MARKET_URL = 'https://www.fishao.net/wiki/market/__data.json';
+/** The cron that would run refreshMarket; not in wrangler.toml while the wiki blocks Workers. */
+export const MARKET_CRON = '17 * * * *';
 export const MARKET_UA = 'FishdexBot/1.0 (fan project https://rountman.github.io/Fishdex/; 1 request per hour)';
 /** Fewer fish than this = the page changed or broke; the last good snapshot stays. */
 export const MIN_FISH = 300;

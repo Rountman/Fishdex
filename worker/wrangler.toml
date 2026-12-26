@@ -17,8 +17,9 @@ database_name = "fishdex"
 database_id = "7d6603fa-c031-4a1f-b7f2-c09447db1caf"
 migrations_dir = "migrations"
 
-# Fish Market prices: the hourly fetch is off, fishao.net blocks Workers (HTTP 403, checked again 2026-12-14).
-# The prices come from the admin's userscript every hour (POST /market/submit). To switch the fetch back
-# on: crons = ["17 * * * *"]
+# Every hour: the number of players online (src/online.ts, ONLINE_CRON).
+# Fish Market prices: the hourly fetch is off, fishao.net blocks Workers on the wiki (HTTP 403, checked again
+# 2026-12-14). The prices come from the admin's userscript every hour (POST /market/submit). To switch the
+# fetch back on, add "17 * * * *" (MARKET_CRON)
 [triggers]
-crons = []
+crons = ["0 * * * *"]

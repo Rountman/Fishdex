@@ -27,6 +27,12 @@ Web proti němu: v `web/` spusť `VITE_API_URL=http://localhost:8787 npm run dev
 Další nasazení dělá GitHub Actions (`deploy.yml`, job `worker`) se secrety
 `CLOUDFLARE_API_TOKEN` a `CLOUDFLARE_ACCOUNT_ID`.
 
+## Hráči online
+
+Cron každou celou hodinu uloží počet hráčů z `https://www.fishao.net/online` do tabulky `online` (`src/online.ts`).
+Čte ho jen admin přes `GET /admin/online`. Poslední hodiny i s chybami:
+`npx wrangler d1 execute fishdex --remote --command "SELECT datetime(at/1000,'unixepoch') AS utc, players, error FROM online ORDER BY at DESC LIMIT 24"`
+
 ## Moderace mimo web
 
 Zrušit ban: `npx wrangler d1 execute fishdex --remote --command "UPDATE users SET banned = 0 WHERE discord_id = '<id>'"`

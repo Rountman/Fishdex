@@ -1,6 +1,7 @@
 // Cloudflare Worker entry: wires the real D1 binding, secrets and fetch into the app.
 import { createApp, type Db } from './app';
-import { refreshMarket } from './market';
+import { MARKET_CRON, refreshMarket } from './market';
+import { recordOnline } from './online';
 
 export type Env = {
   DB: D1Database;
@@ -33,13 +34,17 @@ export default {
     });
     return app(req);
   },
-  // Fish Market prices from fishao.net; a failure keeps the last snapshot. Switched off in wrangler.toml
-  // while fishao.net blocks Workers (HTTP 403): the admin's userscript sends the prices every hour instead.
-  scheduled(_event, env, ctx) {
-    ctx.waitUntil(
-      refreshMarket(env.DB as unknown as Db, (input, init) => fetch(input, init), Date.now())
-        .then(r => console.log(`market: ${r}`))
-        .catch(e => console.error(`market: ${e instanceof Error ? e.message : String(e)}`)),
-    );
+  // Every hour: how many players are online (admin statistics). The Fish Market fetch has its own cron, switched
+  // off in wrangler.toml while the wiki blocks Workers (HTTP 403): the admin's userscript sends the prices instead.
+  async scheduled(event, env) {
+    const db = env.DB as unknown as Db;
+    const fetchFn: typeof fetch = (input, init) => fetch(input, init);
+    const job = event.cron === MARKET_CRON ? 'market' : 'online';
+    try {
+      const r = job === 'market' ? await refreshMarket(db, fetchFn, Date.now()) : await recordOnline(db, fetchFn, event.scheduledTime);
+      console.log(`${job}: ${JSON.stringify(r)}`);
+    } catch (e) {
+      console.error(`${job}: ${e instanceof Error ? e.message : String(e)}`);
+    }
   },
 } satisfies ExportedHandler<Env>;
