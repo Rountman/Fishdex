@@ -5,7 +5,7 @@ import {
   FOSSIL_STATES, fossilCounts, fossilFish, fossilState, fruitCounts, fruitFish, fruitRows, piecesFound, PIECES_PER_FISH,
   SECTIONS, setFish, byRarity, type GuidesFilters, type GuidesTotals,
 } from '../guides/guides';
-import { estimate, luckOf, MINUTES, MORAY_SPECIES, MORAY_STEPS, PLAN, tournamentFish, TOURNAMENTS, type Tournament } from '../guides/tournaments';
+import { biggest, estimate, MINUTES, MORAY_LUCK_STEP, MORAY_SPECIES, MORAY_STEPS, PLAN, potionsOf, tournamentFish, TOURNAMENTS, type Tournament } from '../guides/tournaments';
 import { useI18n } from '../i18n/context';
 import { FRUITS, type Bait, type Fruit } from '../i18n/dictionaries';
 import { baitLabel, fishName, fmtNum, fruitLabel, itemName } from '../i18n/format';
@@ -272,20 +272,22 @@ function BaitName({ bait }: { bait: Bait }) {
   return <span className={styles.bait}><BaitIcon bait={bait} /><span className={l.untranslated ? 'untranslated' : undefined}>{l.text}</span></span>;
 }
 
-/** What the best plan brings, and the same without the potion that matters: [with, without]. */
+/** What the plan brings, then the same with other potions: [plan, ...others]. */
 function useEstimate(fish: readonly Fish[]) {
   const { lang, t } = useI18n();
   return useMemo(() => {
     const round = (n: number) => fmtNum(Math.round(n / 50) * 50, lang);
     const min = (n: number) => n.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    return (id: Tournament): [string, string] => {
+    return (id: Tournament): string[] => {
       const e = t.gd.cup.est;
       const area = AREAS.find(a => a.id === id)!;
       const [bait] = PLAN[id].baits;
       if (id === 'moray-tournament') return [e.species(MORAY_SPECIES.luck, tournamentFish(fish).filter(f => f.areas.includes(id)).length), e.noLuck(String(MORAY_SPECIES.plain))];
-      if (id === 'race-magic-15-tournament') return [e.race(min(estimate(fish, area, bait, null, 'fast'))), e.noWatch(min(estimate(fish, area, bait, null, 'plain')))];
+      if (id === 'race-magic-15-tournament') {
+        return [e.race(min(estimate(fish, area, bait, [], 'fast'))), e.withLuck(min(estimate(fish, area, bait, ['luck1'], 'fast'))), e.noWatch(min(estimate(fish, area, bait, [], 'plain')))];
+      }
       const unit = id === 'lake-run-tournament' ? e.cm : e.exp;
-      return [unit(round(estimate(fish, area, bait, luckOf(id), 'fast'))), e.noLuck(round(estimate(fish, area, bait, null, 'fast')))];
+      return [unit(round(estimate(fish, area, bait, PLAN[id].luck, 'fast'))), e.noLuck(round(estimate(fish, area, bait, [], 'fast')))];
     };
   }, [fish, lang, t]);
 }
@@ -298,7 +300,7 @@ function Tournaments({ fish, progress, onOpen }: Props) {
   const caught = (f: Fish) => !!progress.fish[f.id]?.caught;
   return (
     <>
-      <Slip kicker={g.kicker} title={g.title} note={g.note(MINUTES)}><Tally done={all.filter(caught).length} total={all.length} label={g.fishCaught} /></Slip>
+      <Slip kicker={g.kicker} title={g.title} note={g.note}><Tally done={all.filter(caught).length} total={all.length} label={g.fishCaught} /></Slip>
       {/* explicit roles: on mobile the rows become blocks, which would drop the table semantics */}
       <table className={styles.cup} role="table" aria-label={g.title}>
         <thead role="rowgroup">
@@ -306,7 +308,9 @@ function Tournaments({ fish, progress, onOpen }: Props) {
         </thead>
         <tbody role="rowgroup">
           {TOURNAMENTS.map(id => {
-            const [best, plain] = est(id);
+            const [best, ...others] = est(id);
+            const { holds, over } = biggest(fish, AREAS.find(a => a.id === id)!);
+            const { luck, strength } = PLAN[id];
             const mine = all.filter(f => f.areas.includes(id));
             return (
               <tr key={id} role="row">
@@ -315,14 +319,23 @@ function Tournaments({ fish, progress, onOpen }: Props) {
                   <span className={styles.cupGoal}>{g.goal[id]}</span>
                   <span className={styles.cupSub}>{g.caughtOf(mine.filter(caught).length, mine.length)}</span>
                 </th>
-                <td role="cell" data-label={g.cols[1]}>
+                <td role="cell" data-label={g.cols[1]} className={styles.cupTime}>{(id === 'race-magic-15-tournament' ? g.minutesMax : g.minutes)(MINUTES[id])}</td>
+                <td role="cell" data-label={g.cols[2]}>
                   <span className={styles.baits}>{PLAN[id].baits.map(b => <BaitName key={b} bait={b} />)}</span>
                   <span className={styles.cupSub}>{g.baitNote[id]}</span>
                 </td>
-                <td role="cell" data-label={g.cols[2]}>
-                  <ul className={styles.potions}>{PLAN[id].potions.map(p => <li key={p}>{g.potions[p]}</li>)}</ul>
+                <td role="cell" data-label={g.cols[3]}>
+                  <ul className={styles.potions}>{potionsOf(id).map(p => <li key={p.potion}>{p.count}× {g.potions[p.potion]}</li>)}</ul>
+                  {luck.length !== 1 && <span className={styles.cupSub}>{luck.length ? g.luckTwice : g.luckNone}</span>}
                 </td>
-                <td role="cell" data-label={g.cols[3]}><span className={styles.cupEst}>{best}</span><span className={styles.cupSub}>{plain}</span></td>
+                <td role="cell" data-label={g.cols[4]}>
+                  <span className={styles.cupStrength}>{g.strength(fmtNum(strength, lang))}</span>
+                  <span className={styles.cupSub}>
+                    {g.holds(fishName(holds, lang), fmtNum(holds.size!.max, lang))}
+                    {over && <> {g.over(fishName(over.fish, lang), fmtNum(over.fish.size!.max, lang), over.baits.map(b => baitLabel(b, lang).text))}</>}
+                  </span>
+                </td>
+                <td role="cell" data-label={g.cols[5]}><span className={styles.cupEst}>{best}</span>{others.map(o => <span key={o} className={styles.cupSub}>{o}</span>)}</td>
               </tr>
             );
           })}
@@ -342,7 +355,10 @@ function Tournaments({ fish, progress, onOpen }: Props) {
                   const f = fish.find(x => x.id === id)!;
                   return <button key={id} type="button" className="link" onClick={() => onOpen(id)}>{fishName(f, lang)}</button>;
                 })}
-                <span className={styles.cupSub}>{s.max ? g.stepMax(s.max) : i === MORAY_STEPS.length - 1 ? g.stepLast : g.stepAll}</span>
+                <span className={styles.cupSub}>
+                  {i === MORAY_LUCK_STEP && <><b>{g.stepLuck}</b> </>}
+                  {s.max ? g.stepMax(s.max) : i === MORAY_STEPS.length - 1 ? g.stepLast : g.stepAll}
+                </span>
               </span>
             </li>
           ))}
@@ -353,7 +369,10 @@ function Tournaments({ fish, progress, onOpen }: Props) {
         <h3 className={styles.group} id="g-cup-notes">{g.notesTitle}</h3>
         <ul className={styles.notes}>{g.notes.map(n => <li key={n}>{n}</li>)}</ul>
       </section>
-      <p className={styles.src}>{g.source}</p>
+      <section aria-labelledby="g-cup-from">
+        <h3 className={styles.group} id="g-cup-from">{g.fromTitle}</h3>
+        <dl className={styles.from}>{g.from.map(([what, text]) => <div key={what}><dt>{what}</dt><dd>{text}</dd></div>)}</dl>
+      </section>
     </>
   );
 }

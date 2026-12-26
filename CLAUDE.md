@@ -193,16 +193,24 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Kompletní sada = razítko ODEMČENO, jinak šedý obrázek. Kde se fosilie hledají, neuvádí žádná wiki: UI to tak řekne.
   Klik na kousek = toast s undo. Na mobilu jedna karta na řádek, A–E po 44 px.
 - **Sety z továrny**: 5 řádků set → ryba, kusy z `progress.furniture` (nic se tu neodškrtává), odkaz otevře set v Nábytku.
-- **Turnaje** (`guides/tournaments.ts`, od 2026-12-26): tabulka turnaj × návnada, lektvary, odhad za 10 min; pod ní kroky pro Moray
-  a vysvětlení. Podmínky výhry z funwiki (`v2-collections-*.js`): Boat on Sea nejvíc EXP, Lake Run nejvíc cm dohromady, Race prvních
-  15 ryb, Moray nejvíc druhů. Šance = `chances` jako u Nejlepší návnady, odhady se počítají z dat, `tournaments.test.ts` hlídá, že doporučené
-  návnady jsou opravdu nejlepší, a opakuje simulaci Moray. Změřeno ve hře: EXP
-  12 / 25 / 50 / 200 za 1–4★, za 5★ **náš odhad 1 000** (rozhodnutí uživatele, na webu je to napsané) (ryba aspoň průměrné délky, kratší méně, zářivá 2×), délka úlovku 1,2× průměr, časy náhozu, 1 energie i za
-  prázdný nához. Boat on Sea trvá 10 min (jednou viděno), u Lake Run a Moray totéž předpokládáme.
-  **Lektvary štěstí** (po jednom kusu): Boat on Sea Luck Potion II, Lake Run a Moray Luck Potion I (výpočet, neověřeno; na webu je to napsané jako odhad). Dvojka ve hře zvedla
-  4★ asi 3,5× (95 % 1,6–6,6; 133 záběrů), 3★ 1,1× (0,6–1,9, takže „na 3★ nepůsobí“ je pravděpodobné, ne prokázané), odhady drží 2× podle popisu; jednička má málo záběrů, bere se popis.
-  Turnaj v `packets.log` nemá `EnterLocation` (zůstane předchozí lokace), vodu pozná jen podle ryb.
-  **Neznáme:** skutečné EXP za 5★, jestli se počítá Experience booster, skutečnou délku Lake Run a Moray.
+- **Turnaje** (`guides/tournaments.ts`, od 2026-12-26): tabulka turnaj × délka, návnada, lektvary, síla, odhad za celý turnaj; pod ní kroky pro Moray,
+  vysvětlení a „Odkud čísla jsou“ (wiki / změřeno ve hře / náš odhad, nemíchat). Podmínky výhry z funwiki (`v2-collections-*.js`): Boat on Sea nejvíc EXP,
+  Lake Run nejvíc cm dohromady, Race prvních 15 ryb, Moray nejvíc druhů. Šance = `chances` jako u Nejlepší návnady, odhady se počítají z dat,
+  `tournaments.test.ts` hlídá, že doporučené návnady i lektvary jsou opravdu nejlepší, a opakuje simulaci Boat on Sea a Moray.
+  **Doporučení:** Boat on Sea nástraha / ryba + 1× Luck Potion II, Lake Run ryba + 2× Luck Potion I (druhou hned po první), Race hmyz bez Luck Potion
+  (jednička ušetří jen ~8 s), Moray 7 kroků + 2× Luck Potion I (první před 2. krokem; hledání našlo postup lepší nejvýš o 0,02 druhu).
+  **Lektvary podle oficiální wiki** (19 odečtů uživatele z 2026-12-26, v testu): Luck Potion I 3★ 2×, Luck Potion II 4★ 2× a **5★ 6×**. Wiki zaokrouhluje dvakrát
+  (šance na 2 číslice v %, pak „1 in N“ na 2 číslice), proto její čísla vypadají jako 1,94× nebo 5,95×; s tím sedí všechny odečty přesně. 4★ s jedničkou wiki
+  neukazuje, 2× je jen podle popisu ve hře.
+  **Z `packets.log` uživatele** (2026-12-25 a 26, 1 319 náhozů): délky hlásí herní server (`tournaments.getRelevant` → `duration_minutes`: Boat on Sea 10, Lake Run 10,
+  Moray 15, Race nejvýš 15; 15 turnajů, všechny Expert). EXP = průměr úlovku bez zářivých 11,4 / 23,8 / 48,6 / 194 za 1–4★ (629 ryb, 4★ jen 10); 5★ 1 080 je **dopočet**
+  z rozmezí na wiki (690–1350 proti 124–243), žádnou jsme nechytili. Zářivá se do skóre Boat on Sea počítá 2× (2 ryby), Experience booster vůbec (44 ryb).
+  Náhozy v turnaji nestojí energii (93 náhozů). Se Shiny potion bylo zářivých 10 z 95 záběrů, bez ní 21 z 647 (přínos asi 7–9 % EXP je neověřený odhad, proto
+  v doporučení není; rozhodnutí uživatele). 4★ s Luck Potion II vzaly 7× ze 75 náhozů v turnajích, 2× by dalo 2–3: malý vzorek, platí wiki.
+  Délka úlovku 1,2× průměr (738 ryb dalo 1,17×). Síla = (prut + vlasec) ÷ 2 (funwiki), podle `size.max` ryb postupu.
+  S Luck Potion II by v noci (21–6 UTC) u Boat on Sea vyhrála žraločí návnada, kdyby 5★ dávala nad ~1 190 EXP; ti žraloci mají ale 5–20 m.
+  Turnaj v `packets.log` nemá `EnterLocation` (zůstane předchozí lokace), druh turnaje je v `getRelevant`.
+  **Neznáme:** skutečné EXP za 5★, délky u jiných obtížností než Expert, přechod mezi zónami Moray (počítáme 25 s, výměna návnady 4 s).
 - Řazení jako v Rybách (hvězdy, „× vzácnější“, jméno). URL `tab=guides`.
 - Na mobilu se 7 záložek hlavičky nevejde: pruh záložek se posouvá do strany, aktivní se posune doprostřed, okraje se rozmazávají.
 
