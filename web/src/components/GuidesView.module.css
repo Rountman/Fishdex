@@ -153,6 +153,7 @@ button.res:hover .rname { text-decoration: underline; text-underline-offset: 3px
 .bait img { width: 26px; height: 26px; object-fit: contain; flex: none; }
 .baits .bait:first-child { font-weight: var(--fw-strong); }
 .potions { margin: 0; padding: 0; list-style: none; font-size: var(--fs-ui); line-height: 1.5; white-space: nowrap; }
+.potions .cupSub { white-space: normal; }
 .steps, .notes { margin: 0; padding: 0; list-style: none; }
 .steps li {
   display: grid; grid-template-columns: 28px 170px 130px minmax(0, 1fr); align-items: baseline; gap: var(--space-3);

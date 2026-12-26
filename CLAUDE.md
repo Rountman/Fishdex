@@ -197,19 +197,23 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   vysvětlení a „Odkud čísla jsou“ (wiki / změřeno ve hře / náš odhad, nemíchat). Podmínky výhry z funwiki (`v2-collections-*.js`): Boat on Sea nejvíc EXP,
   Lake Run nejvíc cm dohromady, Race prvních 15 ryb, Moray nejvíc druhů. Šance = `chances` jako u Nejlepší návnady, odhady se počítají z dat,
   `tournaments.test.ts` hlídá, že doporučené návnady i lektvary jsou opravdu nejlepší, a opakuje simulaci Boat on Sea a Moray.
-  **Doporučení:** Boat on Sea nástraha / ryba + 1× Luck Potion II, Lake Run ryba + 2× Luck Potion I (druhou hned po první), Race hmyz bez Luck Potion
-  (jednička ušetří jen ~8 s), Moray 7 kroků + 2× Luck Potion I (první před 2. krokem; hledání našlo postup lepší nejvýš o 0,02 druhu).
+  **Doporučení:** Boat on Sea nástraha / ryba + 1× Luck Potion II (volitelně Shiny potion x4), Lake Run ryba + 2× Luck Potion I (druhou hned po první),
+  Race hmyz (volitelně 1× Luck Potion I, ušetří ~8 s; hlavní odhad je bez ní), Moray 7 kroků + 2× Luck Potion I (první před 2. krokem; hledání našlo postup lepší nejvýš o 0,02 druhu).
   **Lektvary podle oficiální wiki** (19 odečtů uživatele z 2026-12-26, v testu): Luck Potion I 3★ 2×, Luck Potion II 4★ 2× a **5★ 6×**. Wiki zaokrouhluje dvakrát
   (šance na 2 číslice v %, pak „1 in N“ na 2 číslice), proto její čísla vypadají jako 1,94× nebo 5,95×; s tím sedí všechny odečty přesně. 4★ s jedničkou wiki
   neukazuje, 2× je jen podle popisu ve hře.
   **Z `packets.log` uživatele** (2026-12-25 a 26, 1 319 náhozů): délky hlásí herní server (`tournaments.getRelevant` → `duration_minutes`: Boat on Sea 10, Lake Run 10,
   Moray 15, Race nejvýš 15; 15 turnajů, všechny Expert). EXP = průměr úlovku bez zářivých 11,4 / 23,8 / 48,6 / 194 za 1–4★ (629 ryb, 4★ jen 10); 5★ 1 080 je **dopočet**
   z rozmezí na wiki (690–1350 proti 124–243), žádnou jsme nechytili. Zářivá se do skóre Boat on Sea počítá 2× (2 ryby), Experience booster vůbec (44 ryb).
-  Náhozy v turnaji nestojí energii (93 náhozů). Se Shiny potion bylo zářivých 10 z 95 záběrů, bez ní 21 z 647 (přínos asi 7–9 % EXP je neověřený odhad, proto
-  v doporučení není; rozhodnutí uživatele). 4★ s Luck Potion II vzaly 7× ze 75 náhozů v turnajích, 2× by dalo 2–3: malý vzorek, platí wiki.
+  Náhozy v turnaji nestojí energii (93 náhozů). Se Shiny potion x4 (v logu typ 16, jiná tam není) bylo zářivých 10 z 95 záběrů, bez ní 21 z 647: přínos asi
+  7–9 % EXP je odhad z malého vzorku, proto je jen volitelná a v odhadu není (rozhodnutí uživatele). Vytažení 3★ a 4★ trvá stejně jako 1★ a 2★ (6,4 proti 6,5 s,
+  102 a 636 ryb, 4★ jen 16), takže Luck Potion I na Race čas opravdu ušetří; zmizelo by to až při 6,7 s navíc na rybu.
   Délka úlovku 1,2× průměr (738 ryb dalo 1,17×). Síla = (prut + vlasec) ÷ 2 (funwiki), podle `size.max` ryb postupu.
   S Luck Potion II by v noci (21–6 UTC) u Boat on Sea vyhrála žraločí návnada, kdyby 5★ dávala nad ~1 190 EXP; ti žraloci mají ale 5–20 m.
   Turnaj v `packets.log` nemá `EnterLocation` (zůstane předchozí lokace), druh turnaje je v `getRelevant`.
+  **Otevřené:** zvedá Luck Potion II 4★ víc než 2×? V logu vzalo 7 ryb 4★ ze 75 turnajových náhozů, podle wiki by měly 2–3. To je 5,6×, ale 95% interval
+  je 2,2–11,4×. Na Lake Run by porazila 2× Luck Potion I asi od **5,1×** (test). Do té doby platí wiki a doporučení se nemění; chce to víc
+  náhozů s dvojkou.
   **Neznáme:** skutečné EXP za 5★, délky u jiných obtížností než Expert, přechod mezi zónami Moray (počítáme 25 s, výměna návnady 4 s).
 - Řazení jako v Rybách (hvězdy, „× vzácnější“, jméno). URL `tab=guides`.
 - Na mobilu se 7 záložek hlavičky nevejde: pruh záložek se posouvá do strany, aktivní se posune doprostřed, okraje se rozmazávají.

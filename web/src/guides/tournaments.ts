@@ -9,6 +9,10 @@
 //   - EXP: the average catch of 1–4★ (326 / 220 / 73 / only 10 fish, without glowing ones and without a booster).
 //     The score of Boat on Sea grows by the very same numbers.
 //   - A glowing fish counts twice in that score (2 fish), an Experience booster does not count (44 fish with it on).
+//   - Shiny potion x4 (item 16; every bite with a shiny potion was with this one): 10 of 95 bites glowed, 21 of 647
+//     without it. By that, or by ×4 of the 3.2 %, it adds 7 to 9 % of EXP at Boat on Sea: a guess, so it is optional.
+//   - Landing a fish takes as long whatever its stars: 6.5 s for 1–2★ (636 fish), 6.4 s for 3–4★ (102, only 16 of
+//     them 4★), the longest of those 8.4 s. A weaker rod than the user's may differ.
 //   - Casts in a tournament cost no energy (93 casts, 11 of them empty; outside 1 each).
 //   - Time of one cast (wait + reeling in + next cast), and of one without a bite.
 // - OUR ESTIMATE: 5★ EXP. None was caught, so it is worked out: the wiki's range of 5★ (690–1350) is 5.56× that of
@@ -20,7 +24,8 @@
 // copied: it rounds the chance to two digits in per cent first and turns that into "1 in N", rounded again. That is
 // why its numbers look like 1.94× or 5.95×. Not on the wiki: 4★ with Luck Potion I, there 2× is only what the potion's
 // description says ("double the chances of finding average / rare fish"; rare = 4★ in the missions).
-// In the game 7 fish of 4★ took 75 tournament casts with Luck Potion II, 2× would give 2 to 3. Too few to doubt the wiki.
+// OPEN: in the game 7 fish of 4★ took 75 tournament casts with Luck Potion II, 2× would give 2 to 3. That is 5.6×, but
+// anything from 2.2× to 11.4× fits (95 %). At Lake Run it would beat two Luck Potions I from about 5.1× up (tested).
 import type { Area, Fish, Zone } from '../data/types';
 import type { Bait } from '../i18n/dictionaries';
 import { chances, waterFish } from '../market/profit';
@@ -28,7 +33,7 @@ import { chances, waterFish } from '../market/profit';
 export const TOURNAMENTS = ['boat-on-sea-tournament', 'lake-run-tournament', 'race-magic-15-tournament', 'moray-tournament'] as const;
 export type Tournament = typeof TOURNAMENTS[number];
 export type Luck = 'luck1' | 'luck2';
-export type Potion = Luck | 'watch' | 'radar';
+export type Potion = Luck | 'watch' | 'radar' | 'shiny';
 
 /** How long a tournament takes; the race ends sooner for whoever has RACE_FISH fish. */
 export const MINUTES: Record<Tournament, number> = {
@@ -47,20 +52,21 @@ export const LUCK: Record<Luck, { minutes: number; boost: Partial<Record<Fish['r
 
 /**
  * Best baits first, `luck` = luck potions drunk one right after another (the test checks both against the data).
- * `strength` = (rod + line) ÷ 2 in cm, the length of fish it holds: the biggest fish of the plan, rounded up; the few
+ * `optional` = helps a little or is not verified, not in the estimate. `strength` = (rod + line) ÷ 2 in cm, the length of fish it holds: the biggest fish of the plan, rounded up; the few
  * above it are in `biggest`. Moray changes baits: `MORAY_STEPS`.
  */
-export const PLAN: Record<Tournament, { baits: Bait[]; luck: Luck[]; strength: number }> = {
+export const PLAN: Record<Tournament, { baits: Bait[]; luck: Luck[]; optional?: Potion; strength: number }> = {
   // Fish does just as well, but costs fishcoins and hooks bigger fish
-  'boat-on-sea-tournament': { baits: ['Lures', 'Fish'], luck: ['luck2'], strength: 460 },
+  'boat-on-sea-tournament': { baits: ['Lures', 'Fish'], luck: ['luck2'], optional: 'shiny', strength: 460 },
   'lake-run-tournament': { baits: ['Fish'], luck: ['luck1', 'luck1'], strength: 320 },
-  // Insects first: their biggest fish is the shortest, nothing gets away. Luck Potion I would save about 8 seconds
-  'race-magic-15-tournament': { baits: ['Insects', 'Lures', 'Fish'], luck: [], strength: 95 },
+  // Insects first: their biggest fish is the shortest, nothing gets away. Luck Potion I saves about 8 seconds, it would
+  // lose them only if a 3★ or 4★ fish took 6.7 s longer to land
+  'race-magic-15-tournament': { baits: ['Insects', 'Lures', 'Fish'], luck: [], optional: 'luck1', strength: 95 },
   'moray-tournament': { baits: ['Fish', 'Insects', 'Hook', 'Lures'], luck: ['luck1', 'luck1'], strength: 200 },
 };
 /** Everywhere, one piece of each: both last 15 minutes. */
 const ALWAYS: Potion[] = ['watch', 'radar'];
-/** What to bring and how many of it. */
+/** What to bring and how many of it; the optional one (`PLAN[id].optional`) is not here. */
 export const potionsOf = (id: Tournament): { potion: Potion; count: number }[] =>
   [...new Set([...PLAN[id].luck, ...ALWAYS])].map(potion => ({ potion, count: PLAN[id].luck.filter(l => l === potion).length || 1 }));
 

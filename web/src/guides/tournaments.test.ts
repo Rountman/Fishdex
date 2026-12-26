@@ -102,6 +102,7 @@ describe('tournament plan', () => {
     expect(luckAt(0, [])).toBeNull();
     expect(potionsOf(MORAY)).toEqual([{ potion: 'luck1', count: 2 }, { potion: 'watch', count: 1 }, { potion: 'radar', count: 1 }]);
     expect(potionsOf(RACE).map(p => p.potion)).toEqual(['watch', 'radar']);
+    expect(TOURNAMENTS.map(id => PLAN[id].optional)).toEqual(['shiny', undefined, 'luck1', undefined]);
   });
 
   it('the strength holds every fish of the plan but the ones named next to it', () => {
@@ -122,6 +123,28 @@ describe('tournament plan', () => {
     const saved = 60 * (fast(RACE, 'Insects', []) - fast(RACE, 'Insects', ['luck1']));
     expect(Math.round(saved)).toBe(8);
     expect(fast(RACE, 'Insects', [])).toBeLessThan(LUCK.luck1.minutes);
+    // the potion brings more 3★ and 4★ fish; it would save nothing if each of them took this much longer to land
+    const rare = (luck: Luck | null) => {
+      const o = odds(waterFish(FISH, area(RACE), null), 'Insects', luck);
+      const share = (list: typeof o) => list.reduce((s, x) => s + x.chance, 0);
+      return 15 * share(o.filter(x => x.fish.rarity > 2)) / share(o);
+    };
+    expect(saved / (rare('luck1') - rare(null))).toBeCloseTo(6.7, 1);
+    // Shiny potion x4: 10 of 95 bites glowed against 21 of 647, or four times those 21 of 647; a glowing fish counts twice
+    const usual = 21 / 647;
+    expect([10 / 95, 4 * usual].map(p => Math.round(100 * ((1 + p) / (1 + usual) - 1)))).toEqual([7, 9]);
+  });
+
+  // The open question of CLAUDE.md: in the game Luck Potion II seemed to raise 4★ more than the wiki says.
+  it('Lake Run: Luck Potion II would beat two Luck Potions I if it raised 4★ about 5.1 times', () => {
+    const cm = (four: number) => {
+      const o = odds(waterFish(FISH, area(LAKE), null), 'Fish', 'luck2').map(x => ({ ...x, chance: x.chance * (x.fish.rarity === 4 ? four / LUCK.luck2.boost[4]! : 1) }));
+      const hit = o.reduce((s, x) => s + x.chance, 0);
+      return o.reduce((s, x) => s + x.chance * x.fish.size!.avg * 1.2, 0) / (hit * CAST.fast.bite + (1 - hit) * CAST.fast.miss) * MINUTES[LAKE] * 60;
+    };
+    expect(cm(2)).toBeCloseTo(fast(LAKE, 'Fish', ['luck2']), 6);
+    expect(cm(5)).toBeLessThan(fast(LAKE, 'Fish', ['luck1', 'luck1']));
+    expect(cm(5.1)).toBeGreaterThan(fast(LAKE, 'Fish', ['luck1', 'luck1']));
   });
 
   // The average alone would hide it: Luck Potion II wins thanks to a rare 5★ fish, a usual tournament ends the same.
