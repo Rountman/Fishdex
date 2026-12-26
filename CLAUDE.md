@@ -193,13 +193,16 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   Kompletní sada = razítko ODEMČENO, jinak šedý obrázek. Kde se fosilie hledají, neuvádí žádná wiki: UI to tak řekne.
   Klik na kousek = toast s undo. Na mobilu jedna karta na řádek, A–E po 44 px.
 - **Sety z továrny**: 5 řádků set → ryba, kusy z `progress.furniture` (nic se tu neodškrtává), odkaz otevře set v Nábytku.
-- **Turnaje** (`guides/tournaments.ts`, od 2026-12-26): tabulka turnaj × návnada, lektvary, odhad za 15 min; pod ní kroky pro Moray
+- **Turnaje** (`guides/tournaments.ts`, od 2026-12-26): tabulka turnaj × návnada, lektvary, odhad za 10 min; pod ní kroky pro Moray
   a vysvětlení. Podmínky výhry z funwiki (`v2-collections-*.js`): Boat on Sea nejvíc EXP, Lake Run nejvíc cm dohromady, Race prvních
   15 ryb, Moray nejvíc druhů. Šance = `chances` jako u Nejlepší návnady, odhady se počítají z dat, `tournaments.test.ts` hlídá, že doporučené
-  návnady jsou opravdu nejlepší, a opakuje simulaci Moray. Změřeno ve hře mimo turnaje: EXP
+  návnady jsou opravdu nejlepší, a opakuje simulaci Moray. Změřeno ve hře: EXP
   12 / 25 / 50 / 200 za 1–4★, za 5★ **náš odhad 1 000** (rozhodnutí uživatele, na webu je to napsané) (ryba aspoň průměrné délky, kratší méně, zářivá 2×), délka úlovku 1,2× průměr, časy náhozu, 1 energie i za
-  prázdný nához. **Neznáme:** délku turnajů, skutečné EXP za 5★, jestli se počítá Experience booster, a skutečný účinek Luck Potion I
-  (bereme popis „average / rare“ = 3★ a 4★).
+  prázdný nához. Boat on Sea trvá 10 min (jednou viděno), u Lake Run a Moray totéž předpokládáme.
+  **Lektvary štěstí** (po jednom kusu): Boat on Sea Luck Potion II, Lake Run a Moray Luck Potion I (výpočet, neověřeno; na webu je to napsané jako odhad). Dvojka ve hře zvedla
+  4★ asi 3,5× (95 % 1,6–6,6; 133 záběrů), 3★ 1,1× (0,6–1,9, takže „na 3★ nepůsobí“ je pravděpodobné, ne prokázané), odhady drží 2× podle popisu; jednička má málo záběrů, bere se popis.
+  Turnaj v `packets.log` nemá `EnterLocation` (zůstane předchozí lokace), vodu pozná jen podle ryb.
+  **Neznáme:** skutečné EXP za 5★, jestli se počítá Experience booster, skutečnou délku Lake Run a Moray.
 - Řazení jako v Rybách (hvězdy, „× vzácnější“, jméno). URL `tab=guides`.
 - Na mobilu se 7 záložek hlavičky nevejde: pruh záložek se posouvá do strany, aktivní se posune doprostřed, okraje se rozmazávají.
 

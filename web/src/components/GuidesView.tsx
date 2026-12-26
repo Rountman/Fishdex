@@ -5,7 +5,7 @@ import {
   FOSSIL_STATES, fossilCounts, fossilFish, fossilState, fruitCounts, fruitFish, fruitRows, piecesFound, PIECES_PER_FISH,
   SECTIONS, setFish, byRarity, type GuidesFilters, type GuidesTotals,
 } from '../guides/guides';
-import { estimate, MINUTES, MORAY_SPECIES, MORAY_STEPS, PLAN, tournamentFish, TOURNAMENTS, type Tournament } from '../guides/tournaments';
+import { estimate, luckOf, MINUTES, MORAY_SPECIES, MORAY_STEPS, PLAN, tournamentFish, TOURNAMENTS, type Tournament } from '../guides/tournaments';
 import { useI18n } from '../i18n/context';
 import { FRUITS, type Bait, type Fruit } from '../i18n/dictionaries';
 import { baitLabel, fishName, fmtNum, fruitLabel, itemName } from '../i18n/format';
@@ -283,9 +283,9 @@ function useEstimate(fish: readonly Fish[]) {
       const area = AREAS.find(a => a.id === id)!;
       const [bait] = PLAN[id].baits;
       if (id === 'moray-tournament') return [e.species(MORAY_SPECIES.luck, tournamentFish(fish).filter(f => f.areas.includes(id)).length), e.noLuck(String(MORAY_SPECIES.plain))];
-      if (id === 'race-magic-15-tournament') return [e.race(min(estimate(fish, area, bait, false, 'fast'))), e.noWatch(min(estimate(fish, area, bait, false, 'plain')))];
+      if (id === 'race-magic-15-tournament') return [e.race(min(estimate(fish, area, bait, null, 'fast'))), e.noWatch(min(estimate(fish, area, bait, null, 'plain')))];
       const unit = id === 'lake-run-tournament' ? e.cm : e.exp;
-      return [unit(round(estimate(fish, area, bait, true, 'fast'))), e.noLuck(round(estimate(fish, area, bait, false, 'fast')))];
+      return [unit(round(estimate(fish, area, bait, luckOf(id), 'fast'))), e.noLuck(round(estimate(fish, area, bait, null, 'fast')))];
     };
   }, [fish, lang, t]);
 }
