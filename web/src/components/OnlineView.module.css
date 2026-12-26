@@ -1,0 +1,122 @@
+/* A page of the warden's logbook: the answer in words first, the charts it comes from under it. */
+.head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-5); }
+.title { margin: 0; font: var(--fw-name) var(--fs-h2)/1.1 var(--font-display); }
+.private { margin: 0; color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.ranges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.loading, .empty { margin: var(--space-6) 0; color: var(--color-ink-soft); font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.warn { margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-danger); background: var(--color-slip); max-width: 80ch; }
+
+.report { display: grid; gap: var(--space-5); transition: opacity var(--dur-fast); }
+.report > p { margin: 0; }
+.report[data-busy] { opacity: 0.55; }
+
+/* ---- summary */
+.summary { display: grid; grid-template-columns: minmax(280px, 5fr) minmax(0, 7fr); gap: var(--space-5) var(--space-7); align-items: start; }
+.quiet h3 { margin: 0; font: var(--fw-medium) var(--fs-h4)/1.2 var(--font-display); color: var(--color-ink-soft); }
+.hero { margin: var(--space-2) 0 0; font: var(--fw-strong) clamp(3rem, 6vw, 4.5rem)/1 var(--font-text); letter-spacing: -0.03em; white-space: nowrap; }
+.heroSub { margin: var(--space-3) 0 0; font-size: var(--fs-note); line-height: 1.35; }
+.facts { margin: 0; border-top: 2px solid var(--color-ink); }
+.facts > div {
+  display: grid; grid-template-columns: 190px minmax(0, 1fr); column-gap: var(--space-4); align-items: baseline;
+  padding: var(--space-2) 0; border-bottom: 1px solid color-mix(in oklch, var(--color-ink) 18%, transparent);
+}
+.facts dt { color: var(--color-ink-soft); font-size: var(--fs-ui); }
+.facts dd { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: var(--space-4); align-items: baseline; margin: 0; }
+.facts b { font-weight: var(--fw-strong); font-size: var(--fs-note); white-space: nowrap; }
+.facts dd span { color: var(--color-ink-soft); font-size: var(--fs-ui); }
+.basis { max-width: 130ch; color: var(--color-ink-soft); font-size: var(--fs-ui); }
+
+/* ---- chart slips */
+.panel { min-width: 0; padding: var(--space-5); background: var(--color-slip); border-radius: var(--radius-slip); box-shadow: var(--shadow-slip); }
+.panel > header { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); align-items: start; margin-bottom: var(--space-6); }
+.panel h3 { margin: 0; font: var(--fw-name) var(--fs-h3)/1.15 var(--font-display); }
+.panel > header p { grid-column: 1; margin: var(--space-1) 0 0; color: var(--color-ink-soft); font-size: var(--fs-ui); }
+
+.plotRow { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: var(--space-2); container-type: inline-size; --plot-h: 220px; }
+.plotCol { min-width: 0; }
+/* the numbers' hairlines run on under the plot */
+.axis { position: relative; height: var(--plot-h); }
+.axis span { position: absolute; right: 0; left: 0; height: 0; text-align: right; }
+.axis i { position: absolute; right: 0; top: -0.6em; color: var(--color-ink-faint); font: var(--fs-xs)/1.2 var(--font-text); font-variant-numeric: tabular-nums; }
+.axis span::after { content: ""; position: absolute; left: calc(100% + var(--space-2)); width: calc(100cqw - 34px - var(--space-2)); border-top: 1px solid var(--color-grid-bold); }
+
+.plot { position: relative; height: var(--plot-h); touch-action: pan-y; border-bottom: 1px solid var(--color-ink-faint); }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); height: 100%; }
+.band { display: flex; align-items: flex-end; justify-content: center; }
+.band[data-on] { background: linear-gradient(var(--color-grid-fine), var(--color-grid-fine)); }
+.bar { position: relative; width: min(24px, calc(100% - 2px)); border-radius: 4px 4px 0 0; background: var(--chart-muted); }
+.bar[data-quiet] { background: var(--chart-accent); }
+.bar em { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; font: var(--fw-strong) var(--fs-sm)/1 var(--font-text); }
+.hourLabels { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); margin-top: var(--space-2); }
+.hourLabels span { display: flex; justify-content: center; white-space: nowrap; }
+.hourLabels span, .dates span, .heat tfoot th { color: var(--color-ink-faint); font: var(--fw-regular) var(--fs-xs)/1.2 var(--font-text); }
+
+.wash { fill: var(--chart-accent); opacity: 0.1; }
+.line { fill: none; stroke: var(--chart-accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { position: absolute; width: 10px; height: 10px; translate: -50% 50%; border-radius: 50%; background: var(--chart-accent); box-shadow: 0 0 0 2px var(--color-slip); }
+.cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-ink-faint); }
+.dates { position: relative; height: 1.2em; margin-top: var(--space-2); font-size: var(--fs-xs); }
+.dates span { position: absolute; white-space: nowrap; }
+
+.tip {
+  position: absolute; z-index: var(--z-card-control);
+  padding: var(--space-2) var(--space-3); background: var(--color-ink); color: var(--color-on-ink);
+  border-radius: var(--radius-control); box-shadow: var(--shadow-pop); white-space: nowrap; pointer-events: none;
+}
+.tip b { font-weight: var(--fw-strong); font-size: var(--fs-note); }
+.tip span { margin-left: var(--space-2); }
+.tip span, .tip small { font-size: var(--fs-sm); }
+.tip small { display: block; }
+
+/* ---- weekday × hour: a real table, the colour repeats the number in each cell */
+.heatWrap { position: relative; --lab: 34px; --row: 28px; --depth: 100%; touch-action: pan-y; }
+.heatWrap[data-numbers] { --depth: var(--chart-seq-text); }
+.heat { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.heat th { padding: 0; }
+.heat tr > :first-child { width: var(--lab); }
+.heat tbody th { text-align: left; font: var(--fw-medium) var(--fs-sm)/1 var(--font-text); }
+.heat abbr { text-decoration: none; }
+/* --f: 0 = the fewest players, 1 = the most */
+.heat tbody td:not([data-none]) { background: color-mix(in oklch, var(--chart-seq-hi) calc(var(--f) * var(--depth)), var(--chart-seq-lo)); }
+.heat tbody td { height: var(--row); padding: 0; border: 1px solid var(--color-slip); border-radius: 3px; background-clip: padding-box !important; text-align: center; color: var(--color-ink); font: var(--fs-xs)/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.heat tbody td[data-none] { color: var(--color-ink-faint); }
+.heat tbody td[data-on] { outline: 2px solid var(--color-ink); outline-offset: -1px; }
+.heatWrap:not([data-numbers]) tbody td:not([data-none]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.heat tfoot th { position: relative; padding-top: var(--space-2); overflow: visible; white-space: nowrap; }
+.heat tfoot th > span { display: flex; justify-content: center; margin-inline: -20px; }
+.scale { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-4) 0 0; color: var(--color-ink-soft); font-size: var(--fs-sm); }
+.scale i { width: 140px; height: 8px; border-radius: 2px; background: linear-gradient(90deg in oklch, var(--chart-seq-lo), var(--chart-seq-hi)); }
+
+/* ---- the same as numbers */
+.table { margin-top: var(--space-5); }
+.table summary { width: fit-content; color: var(--color-ink-soft); font-size: var(--fs-ui); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.table summary:hover { color: var(--color-ink); }
+.scroll { max-height: 80vh; margin-top: var(--space-3); overflow: auto; }
+.scroll table { border-collapse: collapse; width: min(100%, 640px); font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
+.scroll th, .scroll td { padding: 6px var(--space-3); border-bottom: 1px solid color-mix(in oklch, var(--color-ink) 14%, transparent); text-align: right; font-weight: var(--fw-regular); white-space: nowrap; }
+.scroll th:first-child { padding-left: 0; text-align: left; font-variant-numeric: normal; }
+.scroll thead th { position: sticky; top: 0; background: var(--color-slip); color: var(--color-ink-soft); font-weight: var(--fw-strong); font-size: var(--fs-sm); }
+.scroll b { font-weight: var(--fw-strong); }
+.scroll small { color: var(--color-ink-faint); font-variant-numeric: normal; }
+
+@media (max-width: 1000px) {
+  .summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .head { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); margin-bottom: var(--space-4); }
+  .ranges { margin-top: var(--space-1); }
+  .facts > div { grid-template-columns: minmax(0, 1fr); }
+  .facts dd { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-3); }
+  .panel { padding: var(--space-4) var(--space-3); }
+  .plotRow { --plot-h: 180px; }
+  /* 24 readable numbers do not fit a phone: only then the table scrolls */
+  .heatWrap[data-numbers] { overflow-x: auto; touch-action: auto; }
+  .heatWrap[data-numbers] .heat { width: 900px; }
+  .heatWrap[data-numbers] tbody th { position: sticky; left: 0; background: var(--color-slip); }
+  .scroll th, .scroll td { padding-inline: var(--space-2); }
+}
+@media (pointer: coarse) {
+  .table summary { min-height: var(--tap-min); padding-top: var(--space-3); }
+}

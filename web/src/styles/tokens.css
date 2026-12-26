@@ -34,6 +34,13 @@
   --color-rise: oklch(0.47 0.12 150);           /* market price went up (with ▲, never colour alone) */
   --color-warn: oklch(0.54 0.13 62);
 
+  /* ---------- colour: charts (Hráči online) ---------- */
+  --chart-accent: oklch(0.48 0.13 238);         /* the hours that matter, the line: river blue */
+  --chart-muted: oklch(0.65 0.035 245);         /* every other bar (3:1 on a slip) */
+  --chart-seq-lo: oklch(0.93 0.035 232);        /* few players … */
+  --chart-seq-hi: oklch(0.38 0.12 246);         /* … many players */
+  --chart-seq-text: 50%;                        /* how deep the scale goes under numbers (ink text stays AA) */
+
   /* ---------- colour: bioluminescence ---------- */
   --color-night: oklch(0.24 0.05 228);          /* deep water behind a glowing fish */
   --color-glow: oklch(0.88 0.14 168);           /* emitted light, glow controls */
@@ -182,6 +189,11 @@
     --color-danger: oklch(0.75 0.15 28);
     --color-rise: oklch(0.80 0.13 150);
     --color-warn: oklch(0.82 0.12 75);
+    --chart-accent: oklch(0.80 0.12 225);
+    --chart-muted: oklch(0.55 0.035 238);
+    --chart-seq-lo: oklch(0.34 0.045 240);
+    --chart-seq-hi: oklch(0.88 0.10 215);
+    --chart-seq-text: 30%;
     --color-night: oklch(0.16 0.04 232);
     --rarity-1: oklch(0.78 0.02 240);
     --rarity-2: oklch(0.78 0.12 150);
@@ -211,6 +223,11 @@
   --color-danger: oklch(0.75 0.15 28);
   --color-rise: oklch(0.80 0.13 150);
   --color-warn: oklch(0.82 0.12 75);
+  --chart-accent: oklch(0.80 0.12 225);
+  --chart-muted: oklch(0.55 0.035 238);
+  --chart-seq-lo: oklch(0.34 0.045 240);
+  --chart-seq-hi: oklch(0.88 0.10 215);
+  --chart-seq-text: 30%;
   --color-night: oklch(0.16 0.04 232);
   --rarity-1: oklch(0.78 0.02 240);
   --rarity-2: oklch(0.78 0.12 150);

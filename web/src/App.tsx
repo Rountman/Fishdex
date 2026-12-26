@@ -20,6 +20,7 @@ import { GuidesIndex } from './components/GuidesIndex';
 import { GuidesView } from './components/GuidesView';
 import { Masthead } from './components/Masthead';
 import { MarketView } from './components/MarketView';
+import { OnlineView } from './components/OnlineView';
 import { BackupHint, BridgeNotice, StorageNotice } from './components/Notices';
 import { Overview } from './components/Overview';
 import { TimersView } from './components/TimersView';
@@ -58,11 +59,12 @@ import {
 } from './state/furnitureFilters';
 import { parseAreaList, serializeAreaList } from './state/areaList';
 import { shouldShowHint, usePrefs } from './state/prefs';
-import { TABS, type Tab } from './state/tabs';
+import { PUBLIC_TABS, TABS, type Tab } from './state/tabs';
 import { buildIndex } from './state/search';
 import type { TimerId } from './timers/timers';
 import { useTimers } from './timers/useTimers';
 import { DEFAULT_ZONE, fixedOffset, localizeFish, offsetLabel, prefOffset, resolveZone } from './time/zone';
+import { DEFAULT_RANGE, parseRange } from './online/online';
 import { readParams, writeParams } from './url';
 import styles from './App.module.css';
 
@@ -131,6 +133,8 @@ export default function App() {
   const [vs, setVs] = useState(() => parseVs(readParams().get('vs')));
   const [vsWhat, setVsWhat] = useState(() => parseWhat(readParams().get('vwhat')));
   const [vsArea, setVsArea] = useState(() => parsePlace(readParams().get('varea')));
+  // Hráči online: the period
+  const [oRange, setORange] = useState(() => parseRange(readParams().get('odays')));
   const [view, setView] = useState<View>(() => (readParams().get('view') === 'progress' ? 'progress' : 'grid'));
   const [openId, setOpenId] = useState<string | null>(() => {
     const id = readParams().get('fish');
@@ -148,8 +152,9 @@ export default function App() {
       ...serializeGuides(gFilters, tab === 'guides'),
       vs: tab === 'breeders' && vs !== null ? String(vs) : null,
       vwhat: tab === 'breeders' && vs !== null ? vsWhat : null, varea: tab === 'breeders' && vs !== null ? vsArea : null,
+      odays: tab === 'online' && oRange !== DEFAULT_RANGE ? String(oRange) : null,
     });
-  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, gFilters, vs, vsWhat, vsArea]);
+  }, [filters, sort, view, openId, tab, ffilters, fsort, curAreas, curHide, curOwn, mFilters, gFilters, vs, vsWhat, vsArea, oRange]);
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
@@ -207,6 +212,9 @@ export default function App() {
   const breeders = useBreeders({
     progress: p.progress, backyard: BACKYARD_IDS, known: FISH_IDS, addCatches, setBred: useCallback((ids: readonly string[]) => setBred(ids, BACKYARD_LIST), [setBred]),
   });
+  // Hráči online: the tab exists only for the admin. Until the login is checked nobody else gets past "loading".
+  const onlineAccess = breeders.me ? (breeders.me.admin ? 'ok' : null) : !breeders.token ? null : breeders.meState === 'error' ? 'error' : 'checking';
+  if (tab === 'online' && !onlineAccess) setTab('fish');
   // Ryby › Backyard › Chovatel: one player's backyard fish (register loaded on demand)
   const { ensureList, entries: breederEntries } = breeders;
   useEffect(() => { if (filters.area === 'backyard') ensureList(); }, [filters.area, ensureList]);
@@ -399,14 +407,14 @@ export default function App() {
   return (
     <I18nProvider lang={lang}>
       <MotionConfig reducedMotion="user">
-        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, guides: t.skipGuides, timers: t.skipTimers, breeders: t.skipBreeders }[tab]}</a>
+        <a className={styles.skip} href="#ryby">{{ fish: t.skip, current: t.skipCurrent, market: t.skipMarket, furniture: t.skipFurniture, guides: t.skipGuides, timers: t.skipTimers, breeders: t.skipBreeders, online: t.skipOnline }[tab]}</a>
         <div className={styles.page} data-view={tab === 'fish' ? view : tab === 'furniture' || tab === 'market' || tab === 'guides' ? 'grid' : 'wide'}>
           <Masthead
             total={FISH.length} caught={sum.caught} glow={sum.caughtGlowing} dark={dark}
             onLang={l => setPrefs({ lang: l })}
             onTheme={() => setPrefs({ theme: dark ? 'light' : 'dark' })}
             onBackup={() => setBackupOpen(true)}
-            tab={tab} onTab={switchTab}
+            tab={tab} onTab={switchTab} tabs={onlineAccess === 'ok' ? TABS : PUBLIC_TABS}
             furniture={{ owned: ownedCount(p.progress, FURNITURE_IDS), total: FURNITURE.length, setsDone, sets: SET_COUNT }}
             zone={prefs.zone} onZone={z => setPrefs({ zone: z })} zoneAt={openedAt}
             overview={tab === 'fish' && view === 'progress'} mobile={mobile}
@@ -455,6 +463,11 @@ export default function App() {
                     onToggle={onToggle} onOpen={setOpenId} onReset={() => {}}
                   />
                 )}
+              />
+            ) : tab === 'online' && onlineAccess ? (
+              <OnlineView
+                token={breeders.token} access={onlineAccess} onRetryAccess={breeders.retryMe} range={oRange} onRange={setORange}
+                zone={prefs.zone} zoneName={zoneName} mobile={mobile} dark={dark}
               />
             ) : tab === 'current' ? (
               <CurrentView

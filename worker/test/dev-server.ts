@@ -2,7 +2,8 @@
 // Discord login. `npx tsx test/dev-server.ts [--seed]` → http://localhost:8787
 //   GET /dev/as?id=<discord id>   who the next "Přihlásit přes Discord" logs in as (default 100…01)
 //   --seed                        fills the register with sample players and a Fish Market snapshot
-//                                 (the 100 real prices of 2026-12-03, other fish without a price)
+//                                 (the 100 real prices of 2026-12-03, other fish without a price), and
+//                                 made-up hourly player counts for the admin's tab (ONLINE_DAYS=45)
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -64,7 +65,17 @@ async function seed() {
   nextUser = '100000000000000001';
   // made-up ids 5000+ only pad the page to the wiki's size, no fish has them
   await refreshMarket(db, async () => new Response(encodeMarket(fullMarket())), Date.now() - 40 * 60e3);
-  console.log(`seeded ${players.length} players and a market snapshot`);
+  // invented numbers, only for looking at the charts: quiet early in the morning UTC, fuller evenings and weekends
+  const hour = 3600e3, now = Math.floor(Date.now() / hour), days = Number(process.env.ONLINE_DAYS ?? 45);
+  const add = db.raw.prepare('INSERT INTO online (at, players, error) VALUES (?, ?, ?)');
+  for (let i = days * 24 - 1; i >= 0; i--) {
+    const at = new Date((now - i) * hour), h = at.getUTCHours();
+    const noise = Math.sin(i * 12.9898) * 43758.5453 % 1;
+    const base = 390 - 230 * Math.cos((h - 3.5) / 24 * 2 * Math.PI) + (h >= 17 && h <= 21 ? 70 : 0) + ([0, 6].includes(at.getUTCDay()) ? 60 : 0);
+    const down = i % 397 === 200, failed = i % 211 === 100;
+    add.run(at.getTime(), failed ? null : down ? 0 : Math.round(base * (1 + noise * 0.09)), failed ? 'timeout' : null);
+  }
+  console.log(`seeded ${players.length} players, a market snapshot and ${days} days of player counts`);
 }
 
 createServer(async (req, res) => {

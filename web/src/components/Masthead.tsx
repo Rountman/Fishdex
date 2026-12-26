@@ -8,7 +8,7 @@ import { DEVICE_ZONE, fixedOffset, offsetLabel, pickerValue, ZONE_CHOICES, type 
 import { SettingsIcon } from './icons';
 import styles from './Masthead.module.css';
 
-import { TABS, type Tab } from '../state/tabs';
+import type { Tab } from '../state/tabs';
 
 export type { Tab };
 export type FurnitureTally = { owned: number; total: number; setsDone: number; sets: number };
@@ -22,6 +22,8 @@ type Props = {
   onTheme: () => void;
   onBackup: () => void;
   tab: Tab;
+  /** Tabs this visitor sees: Hráči online only for the admin. */
+  tabs: readonly Tab[];
   onTab: (tab: Tab) => void;
   furniture: FurnitureTally;
   zone: ZonePref;
@@ -38,7 +40,7 @@ type Props = {
   onGame: () => void;
 };
 
-export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame }: Props) {
+export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, tabs, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame }: Props) {
   const { lang, t } = useI18n();
   const cities = useMemo(() => citiesByOffset(lang, zoneAt), [lang, zoneAt]);
   const value = pickerValue(zone, zoneAt);
@@ -58,7 +60,7 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
     const cur = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !cur || nav.scrollWidth <= nav.clientWidth) return;
     nav.scrollLeft = cur.offsetLeft - (nav.clientWidth - cur.offsetWidth) / 2;
-  }, [tab, mobile, lang]);
+  }, [tab, tabs, mobile, lang]);
   // the settings menu closes on Escape and on a tap outside it
   useEffect(() => {
     if (!mobile) return;
@@ -104,14 +106,14 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
     </div>
   );
   return (
-    <header className={styles.head}>
+    <header className={styles.head} data-tabs={tabs.length}>
       <div className={styles.title}>
         <h1>Fishdex</h1>
         <p className={styles.subtitle}>{t.subtitle}</p>
       </div>
 
       <div className={styles.tallyWrap}>
-        {tab === 'timers' || tab === 'current' || tab === 'market' || tab === 'guides' || tab === 'breeders' ? null : tab === 'furniture' ? (
+        {tab === 'timers' || tab === 'current' || tab === 'market' || tab === 'guides' || tab === 'breeders' || tab === 'online' ? null : tab === 'furniture' ? (
           <div className={styles.tally}>
             <span className={styles.item}>
               <span className={styles.num}>{fu.owned}<span className="of">/{fu.total}</span></span>
@@ -159,9 +161,9 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
       ) : tools}
 
       <nav className={styles.tabs} aria-label={t.tabsLabel} ref={tabsRef}>
-        {TABS.map(k => (
+        {tabs.map(k => (
           <button key={k} type="button" className={styles.tab} aria-current={tab === k ? 'page' : undefined} onClick={() => onTab(k)}>
-            {{ fish: t.tabFish, current: t.tabCurrent, market: t.tabMarket, furniture: t.tabFurniture, guides: t.tabGuides, timers: t.tabTimers, breeders: t.tabBreeders }[k]}
+            {{ fish: t.tabFish, current: t.tabCurrent, market: t.tabMarket, furniture: t.tabFurniture, guides: t.tabGuides, timers: t.tabTimers, breeders: t.tabBreeders, online: t.tabOnline }[k]}
           </button>
         ))}
       </nav>

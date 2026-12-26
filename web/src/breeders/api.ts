@@ -1,5 +1,6 @@
 // Client for our API (worker/): the Hráči register and the Fish Market prices. The only network calls the app makes.
 import type { MarketData } from '../market/market';
+import type { OnlineLog } from '../online/online';
 
 /** Empty = the register is not configured for this build; the tab says so instead of failing. */
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
@@ -72,5 +73,7 @@ export const api = {
     action === 'delete' ? call<unknown>('DELETE', `/admin/breeders/${no}`, token) : call<unknown>('POST', `/admin/breeders/${no}/${action}`, token),
   /** Latest Fish Market prices fetched from fishao.net; 404 no_market before the first fetch. */
   market: () => call<MarketData>('GET', '/market'),
+  /** Admin only: players online on fishao.net by the hour. */
+  online: (token: string, days: number) => call<OnlineLog>('GET', `/admin/online?days=${days}`, token),
   loginUrl: (returnTo: string) => `${API_URL}/auth/login?return=${encodeURIComponent(returnTo)}`,
 };

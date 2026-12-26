@@ -18,6 +18,7 @@ web/           # samotná webovka (Vite + React + TS)
   src/market/             # odhad ceny (estimate.ts), logika záložky Trh, snímek trhu z fishao.net (fixtures/)
   src/bait/               # šance na nához podle návnady (odds.ts), nejlepší návnada na kartě
   src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
+  src/online/             # výpočty záložky Hráči online (jen admin) + testy
 worker/        # Cloudflare Worker + D1: registr hráčů, ceny Trhu (market.ts) a hodinový počet hráčů online (online.ts)
 bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
@@ -349,11 +350,18 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   web s `VITE_API_URL=http://localhost:8787`. Bez `VITE_API_URL` záložka jen řekne, že registr není zapnutý.
 - Mockup: `prototypes/c-chovatele/`.
 
-## Hráči online (jen pro admina)
+## Záložka Hráči online (jen pro admina)
 
 - Kdy je na serveru nejmíň lidí: Worker (`worker/src/online.ts`) každou celou hodinu (cron `0 * * * *`) jedním požadavkem přečte
   `https://www.fishao.net/online` → `{"online": 560}`, ze kterého bere číslo úvodní stránka hry. `robots.txt` nic nezakazuje a z PC vrací 200
   (2026-12-26). **Z Cloudflare Workeru zatím neověřeno**; když odpoví 403, blokaci neobcházet (jiná IP, falešný User-Agent, headless).
+- Záložka `tab=online` (poslední, osmá) je vidět jen s `me.admin` (`PUBLIC_TABS` × `TABS`); ostatní odkaz pošle na Ryby. Skrytí v UI není
+  ochrana, data hlídá Worker. S osmi záložkami jde ovládání hlavičky vždy nahoru (`data-tabs="8"`).
+- Stránka (`OnlineView`, výpočty `web/src/online/online.ts` + testy): období `odays=7|90|0` (výchozí 30 dní, 0 = vše), tři nejklidnější a nejrušnější
+  měření za sebou (až když je změřená každá hodina dne), nejklidnější den v týdnu (až po celém týdnu), sloupce podle hodiny, mapa den × hodina
+  („Ukázat čísla“), průběh (do 31 dní po hodinách, pak denní průměr), tabulky pod grafy. Hodiny v pásmu z hlavičky, posun podle data měření
+  (letní čas). **Nuly se nepočítají** (server neběžel), mezera v měření přeruší křivku. Barvy grafů `--chart-*` v `tokens.css`.
+- Lokálně: `worker/test/dev-server.ts --seed` přidá vymyšlené počty (`ONLINE_DAYS=45`), admin přes `/dev/as?id=<ADMIN_IDS>`.
 - D1 `online`: řádek na hodinu (`at`, `players`, nebo `error` u nepovedené hodiny), nemaže se.
 - `GET /admin/online?days=90` jen pro `ADMIN_IDS` (jinak 401 / 403): `{ samples: [[hodina, počet]], failed, last }`. Podle hodin dne je
   seskupí až web, v pásmu z hlavičky. Do `data/` ani do veřejné části webu tohle číslo nepatří.
