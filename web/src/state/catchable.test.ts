@@ -3,7 +3,7 @@ import { FISH, FURNITURE } from '../data';
 import { unlockArea } from '../data/types';
 import { emptyProgress, type Progress } from '../progress/schema';
 import { inAreas, parseAreaList, serializeAreaList } from './areaList';
-import { canCatch, setComplete } from './catchable';
+import { canCatch, lockedFish, lockKey, setComplete } from './catchable';
 
 const progress = (fish: Progress['fish']): Progress => ({ ...emptyProgress(), fish });
 const yard = FISH.find(f => f.areas.includes('backyard'))!;
@@ -56,6 +56,21 @@ describe('canCatch', () => {
     expect(canCatch(factory, owned(items.map(i => i.id)))).toBe(true);
     expect(setComplete(set.kind === 'set' ? set.set : '', owned([]))).toBe(false);
     expect(setComplete('no-such-set', owned([]))).toBe(false);
+  });
+});
+
+describe('lockedFish', () => {
+  it('lists fish × area, so a fish open elsewhere is locked only where it has the lock', () => {
+    const barracuda = FISH.find(f => f.areas.includes('lucky-raft') && f.areas.length > 1)!;
+    const elsewhere = barracuda.areas.find(a => a !== 'lucky-raft')!;
+    const locked = lockedFish(FISH, progress({}));
+    expect(locked).toContain(lockKey('lucky-raft', barracuda.id));
+    expect(locked).not.toContain(lockKey(elsewhere, barracuda.id));
+    expect(lockedFish(FISH, progress({ [barracuda.id]: { caught: false, caughtGlowing: false, unlocked: true } })))
+      .not.toContain(lockKey('lucky-raft', barracuda.id));
+  });
+  it('catching a fish does not move any lock', () => {
+    expect(lockedFish(FISH, progress({ [yard.id]: { caught: true, caughtGlowing: true } }))).toEqual(lockedFish(FISH, progress({})));
   });
 });
 

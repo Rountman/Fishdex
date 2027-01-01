@@ -5,19 +5,30 @@
 //                     that water on that bait)                                       (`chances` in market/profit.ts)
 //
 // Checked against the wiki on 2026-12-25 on six fish of all five star ratings (odds.test.ts): all 18 numbers agree.
-// - Like the wiki it counts every fish of the water all year round, in season or not, unlocked or not; time of day,
-//   rods and potions are not counted. ("Kam dnes na ryby" is about today, so there only fish in season count.)
+// - The wiki counts every fish of the water. Cards and the fish detail leave out the fish that do not bite for this
+//   player yet (`locked`: not unlocked, not bred; user decision 2027-01-01), so there the numbers differ from the wiki.
+//   That the game itself leaves them out too is an assumption nobody has checked. A locked fish gets the chance it would
+//   have once unlocked.
+// - In season or not, all year round, as on the wiki; time of day, rods and potions are not counted. ("Kam dnes na ryby"
+//   is about today, so there only fish in season count.)
 // - A pier, boat, raft or enclosure = its own fish + the open water of the area (checked on the pier and the boat).
 // - Rows are where the journal says the fish bites: its spots, or the open water of the area.
 import { ZONES, isZonedArea, type Area, type Fish, type Zone } from '../data/types';
 import type { Bait, Spot } from '../i18n/dictionaries';
 import { chances, waterFish } from '../market/profit';
+import { lockKey } from '../state/catchable';
 
 export type BaitChance = { bait: Bait; chance: number };
 /** One place; `spots` = null is open water, zones with the very same chances share a row. `odds`: best first. */
-export type PlaceOdds = { area: string; spots: Spot[] | null; odds: BaitChance[] };
+export type PlaceOdds = {
+  area: string;
+  spots: Spot[] | null;
+  odds: BaitChance[];
+  /** The fish does not bite for me here yet: the chances hold once it is unlocked (or bred). */
+  locked?: true;
+};
 export type FishOdds = {
-  /** Best place first. */
+  /** Best place first, places where the fish is still locked last. */
   places: PlaceOdds[];
 };
 export type BestBait = { baits: Bait[]; chance: number; area: string; spots: Spot[] | null };
@@ -26,7 +37,8 @@ export type Place = { area: string; spot: string; zone: Zone | null };
 
 const same = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(a, b);
 
-export function baitOdds(fish: readonly Fish[], areas: readonly Area[]): Map<string, FishOdds> {
+/** `locked` (`lockedFish`) = fish that do not bite for me yet; without it every fish counts, as on the wiki. */
+export function baitOdds(fish: readonly Fish[], areas: readonly Area[], locked: ReadonlySet<string> = new Set()): Map<string, FishOdds> {
   const areaById = new Map(areas.map(a => [a.id, a]));
   // chance of every fish in one water on one bait
   const waters = new Map<string, Map<string, number>>();
@@ -35,8 +47,13 @@ export function baitOdds(fish: readonly Fish[], areas: readonly Area[]): Map<str
     let w = waters.get(key);
     if (!w) {
       const biting = waterFish(fish, area, spot).filter(f => f.bait.includes(bait));
-      const c = chances(biting);
-      waters.set(key, (w = new Map(biting.map((f, i) => [f.id, c[i]]))));
+      const isLocked = (f: Fish) => locked.has(lockKey(area.id, f.id));
+      const mine = biting.filter(f => !isLocked(f));
+      const c = chances(mine);
+      w = new Map(mine.map((f, i) => [f.id, c[i]]));
+      // a locked fish: what it would have next to the fish I can catch
+      for (const f of biting.filter(isLocked)) w.set(f.id, chances([f, ...mine])[0]);
+      waters.set(key, w);
     }
     return w;
   };
@@ -55,11 +72,12 @@ export function baitOdds(fish: readonly Fish[], areas: readonly Area[]): Map<str
         const key = isZonedArea(id) ? odds.map(o => `${o.bait} ${o.chance.toPrecision(9)}`).join() : String(spot);
         const g = groups.get(key);
         if (g) g.spots!.push(spot!);
-        else groups.set(key, { area: id, spots: spot === null ? null : [spot], odds });
+        else groups.set(key, { area: id, spots: spot === null ? null : [spot], odds, ...(locked.has(lockKey(id, f.id)) ? { locked: true } : {}) });
       }
       places.push(...groups.values());
     }
-    places.sort((a, b) => (same(a.odds[0].chance, b.odds[0].chance) ? 0 : b.odds[0].chance - a.odds[0].chance));
+    places.sort((a, b) => Number(!!a.locked) - Number(!!b.locked)
+      || (same(a.odds[0].chance, b.odds[0].chance) ? 0 : b.odds[0].chance - a.odds[0].chance));
     out.set(f.id, { places });
   }
   return out;

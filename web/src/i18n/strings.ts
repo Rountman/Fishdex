@@ -174,7 +174,8 @@ const cs = {
   odds: {
     best: 'nejlepší návnada',
     title: 'Šance na nához podle návnady', place: 'Místo',
-    note: 'Dopočítáno stejně jako „Catch chance“ na oficiální wiki fishao.net. Čím míň ryb se stejnou raritou na návnadu bere, tím líp. Počítají se všechny ryby místa po celý rok, i ty, které teď nemají sezónu nebo je ještě nemáš odemčené; hodina, prut a lektvary ne.',
+    note: 'Dopočítáno stejně jako „Catch chance“ na oficiální wiki fishao.net. Čím míň ryb se stejnou raritou na návnadu bere, tím líp. Počítají se jen ryby, které tam můžeš chytit: bez zámku, odemčené a za domem ty, které chováš. Wiki počítá všechny, proto se čísla můžou lišit. Ryby mimo sezónu se počítají taky; hodina, prut a lektvary ne.',
+    locked: { unlocked: 'až ji odemkneš', bred: 'až ji budeš chovat' },
     icons: 'Ikony návnad: fishaofunwiki.com.',
   },
   breed: 'Chov',
@@ -807,7 +808,8 @@ const en: Strings = {
   odds: {
     best: 'best bait',
     title: 'Chance per cast by bait', place: 'Place',
-    note: 'Worked out the same way as “Catch chance” on the official fishao.net wiki. The fewer fish of the same rarity take a bait, the better. Every fish of the place counts all year round, even ones out of season now or not unlocked yet; hour, rod and potions do not.',
+    note: 'Worked out the same way as “Catch chance” on the official fishao.net wiki. The fewer fish of the same rarity take a bait, the better. Only fish you can catch there count: those without a lock, unlocked ones and, in the backyard, the ones you breed. The wiki counts them all, so the numbers may differ. Fish out of season count too; hour, rod and potions do not.',
+    locked: { unlocked: 'once you unlock it', bred: 'once you breed it' },
     icons: 'Bait icons: fishaofunwiki.com.',
   },
   breed: 'Breeding',

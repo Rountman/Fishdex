@@ -58,6 +58,7 @@ import {
   type FurnitureFilters as FurnitureFilterState,
 } from './state/furnitureFilters';
 import { parseAreaList, serializeAreaList } from './state/areaList';
+import { lockedFish } from './state/catchable';
 import { shouldShowHint, usePrefs } from './state/prefs';
 import { PUBLIC_TABS, TABS, type Tab } from './state/tabs';
 import { buildIndex } from './state/search';
@@ -290,8 +291,10 @@ export default function App() {
   const sum = totals(p.progress, FISH_IDS);
   useEffect(() => { sumRef.current = sum; });
   const visible = useMemo(() => sortFish(applyFilters(fish, filters, p.progress, INDEX, breederFish), sort, lang), [fish, filters, p.progress, sort, lang, breederFish]);
-  // best bait on the cards: in the picked area / spot / zone, otherwise wherever the chance is highest
-  const odds = useMemo(() => baitOdds(FISH, AREAS), []);
+  // best bait on the cards: in the picked area / spot / zone, otherwise wherever the chance is highest. Only fish that bite
+  // for me count; the key keeps the odds (and the cards) as they are while no lock changes
+  const lockedList = useMemo(() => lockedFish(FISH, p.progress).join(), [p.progress]);
+  const odds = useMemo(() => baitOdds(FISH, AREAS, new Set(lockedList.split(','))), [lockedList]);
   const best = useMemo(
     () => new Map([...odds].map(([id, o]) => [id, bestBait(o, { area: filters.area, spot: filters.spot, zone: filters.zone })])),
     [odds, filters.area, filters.spot, filters.zone]);

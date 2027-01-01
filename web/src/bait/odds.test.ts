@@ -3,8 +3,10 @@ import { AREAS, FISH } from '../data';
 import type { Area, Fish, Zone } from '../data/types';
 import { fmtChance } from '../i18n/format';
 import { STAR_WEIGHT } from '../market/profit';
+import { emptyProgress, type Progress } from '../progress/schema';
+import { lockedFish, lockKey } from '../state/catchable';
 import type { Bait, Spot } from '../i18n/dictionaries';
-import { baitOdds, bestBait, rowZones } from './odds';
+import { baitOdds, bestBait, rowZones, type PlaceOdds } from './odds';
 
 const odds = baitOdds(FISH, AREAS);
 const at = (area = '', spot = '', zone: Zone | null = null) => ({ area, spot, zone });
@@ -63,6 +65,53 @@ describe('baitOdds', () => {
       }
       const spots = (a: string) => o.places.filter(p => p.area === a).flatMap(p => p.spots ?? []);
       for (const a of f.areas) expect(spots(a).sort()).toEqual([...(f.spots[a] ?? [])].sort());
+    }
+  });
+});
+
+describe('baitOdds with my locks', () => {
+  const mine = (fish: Progress['fish']) => baitOdds(FISH, AREAS, new Set(lockedFish(FISH, { ...emptyProgress(), fish })));
+  const row = (o: Map<string, { places: PlaceOdds[] }>, id: string, areaId: string) => o.get(id)!.places.find(p => p.area === areaId)!;
+  const chance = (p: PlaceOdds, bait: Bait) => p.odds.find(x => x.bait === bait)!.chance;
+
+  it('a locked fish does not take its part, and shows what it would have once unlocked', () => {
+    const pond = [fish('a'), fish('b'), fish('c')];
+    const o = baitOdds(pond, [area('x')], new Set([lockKey('x', 'b'), lockKey('x', 'c')]));
+    expect(o.get('a')!.places[0]).toMatchObject({ odds: [{ chance: STAR_WEIGHT[3] }, { chance: STAR_WEIGHT[3] }] });
+    expect(o.get('a')!.places[0].locked).toBeUndefined();
+    // b next to a, not next to c, which is locked too
+    expect(o.get('b')!.places[0]).toMatchObject({ locked: true, odds: [{ chance: STAR_WEIGHT[3] / 2 }, { chance: STAR_WEIGHT[3] / 2 }] });
+  });
+
+  it('a place where I can catch it comes before a better one where it is still locked', () => {
+    const both = fish('a', { areas: ['x', 'y'] });
+    const o = baitOdds([both, fish('b')], [area('x'), area('y')], new Set([lockKey('y', 'a')])).get('a')!;
+    expect(o.places.map(p => p.area)).toEqual(['x', 'y']);
+    expect(o.places[1].odds[0].chance).toBeGreaterThan(o.places[0].odds[0].chance);
+    expect(bestBait(o).area).toBe('x');
+  });
+
+  it('backyard: only the fish I breed share the water', () => {
+    const three = FISH.filter(f => f.areas.includes('backyard') && f.rarity === 3).slice(0, 3);
+    const o = mine(Object.fromEntries(three.map(f => [f.id, { caught: false, caughtGlowing: false, bred: true }])));
+    for (const f of three) for (const bait of f.bait) {
+      const share = three.filter(x => x.bait.includes(bait)).reduce((s, x) => s + 1 / (x.rarer ?? 1), 0);
+      expect(chance(row(o, f.id, 'backyard'), bait)).toBeCloseTo(STAR_WEIGHT[3] / (f.rarer ?? 1) / Math.max(1, share), 12);
+    }
+  });
+
+  it('Palm Island: Jahni’s fish lower the others only once unlocked; places without locks stay as on the wiki', () => {
+    const jahni = FISH.filter(f => f.areas.includes('palm-island') && f.unlock?.some(u => u.kind === 'fruits'));
+    const none = mine({});
+    const all = mine(Object.fromEntries(jahni.map(f => [f.id, { caught: false, caughtGlowing: false, unlocked: true }])));
+    const goby = FISH.find(f => f.names.en === 'Broad-Barred Goby')!;
+    const zoneA = (o: typeof odds) => o.get(goby.id)!.places.find(p => p.area === 'palm-island' && p.spots!.includes('Zone A'))!;
+    expect(chance(zoneA(none), 'Dough')).toBeCloseTo(0.24, 9);
+    expect(chance(zoneA(all), 'Dough')).toBeCloseTo(0.12, 9);
+    for (const f of FISH) for (const p of odds.get(f.id)!.places) {
+      if (['palm-island', 'backyard', 'club', 'lucky-raft', 'lost-valley-2'].includes(p.area) || f.unlock) continue;
+      const q = none.get(f.id)!.places.find(x => x.area === p.area && String(x.spots) === String(p.spots))!;
+      expect(q.odds).toEqual(p.odds);
     }
   });
 });

@@ -32,7 +32,7 @@ export function BaitOdds({ fish, odds, areaName }: { fish: Fish; odds: FishOdds;
             const mark = shown.some(o => fmtChance(o.chance, lang) !== top);
             return (
               <tr key={`${p.area}|${p.spots?.join() ?? ''}`}>
-                <th scope="row">{areaName(p.area)}{spots && <span className={`note ${styles.spots}`}>{spots}</span>}</th>
+                <th scope="row">{areaName(p.area)}{spots && <span className={`note ${styles.spots}`}>{spots}</span>}{p.locked && <span className={`note ${styles.spots}`}>{t.odds.locked[p.area === 'backyard' ? 'bred' : 'unlocked']}</span>}</th>
                 {shown.map(o => {
                   const text = fmtChance(o.chance, lang);
                   const best = mark && text === top;

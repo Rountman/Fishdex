@@ -21,10 +21,10 @@
 // - Rods and time of day are not counted (as in the table).
 // - Waters like the tracker and the table: a pier, boat, raft or enclosure adds its own fish to the open water of
 //   its area; farm, pyramid, factory, ponds and zones are their own waters (their fish only).
-import { locksIn, type Area, type Fish } from '../data/types';
+import type { Area, Fish } from '../data/types';
 import type { Bait, Spot } from '../i18n/dictionaries';
 import type { Progress } from '../progress/schema';
-import { collectionDone } from '../state/catchable';
+import { canCatchIn } from '../state/catchable';
 import { inSeasonOn } from '../current/current';
 import type { MarketData } from './market';
 
@@ -57,15 +57,6 @@ export type Profit = Water & {
   yield: number;
 };
 
-/**
- * A fish can be caught in this area: a backyard needs it bred, the club, Lucky Raft and Jahni's Palm Island fish unlocked,
- * fossil and Furniture Factory fish their collection complete.
- */
-const canCatchIn = (f: Fish, area: Area, progress: Progress) => {
-  const s = progress.fish[f.id];
-  return collectionDone(f, progress) && (area.kind === 'backyard' ? !!s?.bred : locksIn(f, area.id) ? !!s?.unlocked : true);
-};
-
 /** The fish of one water: open water = fish of the area without a spot there. */
 export function waterFish(fish: readonly Fish[], area: Area, spot: Spot | null): Fish[] {
   const inArea = fish.filter(f => f.areas.includes(area.id));
@@ -86,7 +77,7 @@ export function chances(biting: readonly Fish[]): number[] {
 /** The fish of the season (`day` "MM-DD" UTC, null = all year) the player can catch in `area` (`catchable`). */
 const seasonPool = (fish: readonly Fish[], day: string | null) => (day === null ? fish : fish.filter(f => inSeasonOn(f.season, day)));
 const areaPool = (fish: readonly Fish[], area: Area, progress: Progress, catchable: boolean) =>
-  catchable ? fish.filter(f => canCatchIn(f, area, progress)) : fish;
+  catchable ? fish.filter(f => canCatchIn(f, area.id, progress)) : fish;
 
 /**
  * One value per water and bait with at least one fish, best yield first. `day` = "MM-DD" (UTC): only fish in

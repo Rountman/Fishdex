@@ -165,7 +165,11 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   z víc míst, Club a zóny. Váhy hvězd `STAR_WEIGHT` (`market/profit.ts`): 58 / 24 / 6,7 / 1,68 / 0,096 %. Karta v Rybách: **vždy všechny návnady** s ikonkou a názvem
   (priorita uživatele, neschovávat za „+1“), nejlepší první, tučně a podtržená (při shodě všechny nejlepší), podle vybrané oblasti / místa / zóny, jinak tam, kde je šance největší. Detail: ikonky u všech návnad a tabulka místo × návnada („Šance na nához podle návnady“,
   nejlepší v řádku tučně a podtržená, zóny se stejnými šancemi v jednom řádku) s poznámkou, jak se počítá.
-  Jako na wiki se počítají **všechny ryby místa po celý rok**, i mimo sezónu, zamčené a nechované (Trh dál jen ryby v sezóně). Hodina, prut ani lektvary ne.
+  Na kartě i v detailu se počítají **jen ryby, které tam můžu chytit** (bez zámku, odemčené, chované; `canCatchIn` a `lockedFish` v
+  `state/catchable.ts`, rozhodnutí uživatele 2027-01-01; dřív všechny jako na wiki). Zamčená ryba ukazuje šanci, jakou by měla po odemčení
+  („až ji odemkneš / budeš chovat“), a místa, kde ji ještě nechytím, jsou poslední. Ve vodách se zámky (Palm Island, Backyard, Club,
+  Lucky Raft, Lost Valley 2, továrna) tak čísla s wiki nesedí; že hra zamčené ryby opravdu nepočítá, je **neověřený předpoklad**.
+  Ryby mimo sezónu se počítají po celý rok jako na wiki (Trh dál jen ryby v sezóně). Hodina, prut ani lektvary ne.
 - Délky ryb se zobrazují jako text a filtrují rozmezím, žádné měřítko ani zadávání ulovené délky.
 - Vyhledávání podle jména (fuzzy, bez diakritiky).
 - Undo posledního kliknutí (toast s „Vrátit", 5 s).
