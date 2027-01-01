@@ -4,6 +4,7 @@ import BACKYARD_LIST from './backyard.json';
 import FISH_LIST from './fish.json';
 import { checkPrices, decodeMarket, latestMarket, MarketError, refreshMarket, storeMarket, type Prices } from './market';
 import { DEFAULT_DAYS, MAX_DAYS, onlineLog } from './online';
+import { cleanSave, deleteSave, MAX_SAVE, readSave, writeSave } from './save';
 import { cleanCatches, cleanFish, cleanNick, nickKey, type Catches } from './validate';
 
 /** Every fish of the game: what can be published as caught / glowing. */
@@ -137,9 +138,9 @@ export function createApp(deps: Deps) {
     return u;
   }
 
-  async function readBody(req: Request): Promise<Record<string, unknown>> {
+  async function readBody(req: Request, max = MAX_BODY): Promise<Record<string, unknown>> {
     const text = await req.text();
-    if (text.length > MAX_BODY) throw new HttpError(413, 'too_large');
+    if (text.length > max) throw new HttpError(413, 'too_large');
     try {
       const v: unknown = JSON.parse(text);
       if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
@@ -323,6 +324,40 @@ export function createApp(deps: Deps) {
     db.prepare('DELETE FROM reports WHERE target_id = ?').bind(discordId),
   ]);
 
+  // ---- "Synchronizovat": the whole journal, only ever for its owner. Nothing is published, so a ban does not matter ----
+  /** `?known=` the version the browser has: the same one comes back without the document. */
+  async function getSave(req: Request, url: URL) {
+    const u = await requireUser(req);
+    const r = await readSave(db, u.discord_id);
+    if (!r) return json(req, { save: null });
+    const same = url.searchParams.get('known') === String(r.updated_at);
+    return json(req, { save: same ? { updatedAt: r.updated_at } : { updatedAt: r.updated_at, doc: JSON.parse(r.doc) as unknown } });
+  }
+
+  /** { base, doc }: `base` = the version this journal was merged with, null = the first save. 409 = merge with the newer one first. */
+  async function putSave(req: Request) {
+    const u = await requireUser(req);
+    const body = await readBody(req, MAX_SAVE);
+    const { base } = body;
+    if (base !== null && !Number.isSafeInteger(base)) throw new HttpError(400, 'bad_request');
+    const doc = cleanSave(body.doc);
+    if (!doc) throw new HttpError(400, 'save_invalid');
+    const t = now();
+    const stored = await readSave(db, u.discord_id);
+    if ((stored?.updated_at ?? null) !== base) throw new HttpError(409, 'save_changed');
+    const wait = stored ? stored.updated_at + WRITE_INTERVAL - t : 0;
+    if (wait > 0) throw new HttpError(429, 'rate_limited', { retryAfter: Math.ceil(wait / 1000) });
+    const updatedAt = await writeSave(db, u.discord_id, base as number | null, doc, t);
+    if (updatedAt === null) throw new HttpError(409, 'save_changed');
+    return json(req, { updatedAt });
+  }
+
+  async function removeSave(req: Request) {
+    const u = await requireUser(req);
+    await deleteSave(db, u.discord_id);
+    return json(req, { ok: true });
+  }
+
   async function target(no: string) {
     const r = await rowByNo(Number(no));
     if (!r) throw new HttpError(404, 'not_found');
@@ -455,6 +490,11 @@ export function createApp(deps: Deps) {
       if (m === 'GET') return getMe(req);
       if (m === 'PUT') return putMe(req);
       if (m === 'DELETE') return deleteMe(req);
+    }
+    if (path === '/me/save') {
+      if (m === 'GET') return getSave(req, url);
+      if (m === 'PUT') return putSave(req);
+      if (m === 'DELETE') return removeSave(req);
     }
     let p = /^\/breeders\/(\d{1,9})\/report$/.exec(path);
     if (p && m === 'POST') return report(req, p[1]);
