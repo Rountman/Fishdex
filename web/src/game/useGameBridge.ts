@@ -1,6 +1,6 @@
 // Most do hry: listens to the local bridge while "Propojit s hrou" is on.
 // Only one Fishdex tab listens at a time (Web Locks), so two tabs never write the same catches over each other.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BRIDGE_URL, parseCatch, parseData, parseInventory, parseLocation, toAlbum, toPond, type BridgeCatch, type BridgeLocation } from './bridge';
 import {
   INVENTORY_KEY, loadSnapshot, newFromGame, NO_APPLIED, parseSnapshot, saveSnapshot, withApplied, type Applied, type GameSnapshot,
@@ -26,6 +26,13 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
   const handler = useRef(onCatches);
   const syncHandler = useRef(onSync);
   useEffect(() => { handler.current = onCatches; syncHandler.current = onSync; });
+
+  /** Import of a log and "Zapomenout inventář": changes what is remembered, whether linked or not. */
+  const update = useCallback((change: (s: GameSnapshot) => GameSnapshot) => setSnap(s => {
+    const next = change(s);
+    saveSnapshot(next);
+    return next;
+  }), []);
 
   // the connected tab saves; the others (and this one, switched off) follow through the storage event
   useEffect(() => {
@@ -167,7 +174,9 @@ export function useGameBridge(enabled: boolean, onCatches: (list: BridgeCatch[])
   return {
     status: enabled ? status : 'off' as BridgeStatus,
     location: enabled ? location : null,
-    inventory: enabled ? snap.inventory : null,
+    // also without the bridge: an imported log left it here
+    inventory: snap.inventory,
     last: enabled ? snap.last : null,
+    update,
   };
 }

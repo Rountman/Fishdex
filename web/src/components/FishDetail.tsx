@@ -166,7 +166,7 @@ function Body({ fish, state, areaName, zoneName, onToggle, titleId, onClose, odd
                   {t.game.inv.detailRow(r.count, r.worth === null ? '–' : `${fmtNum(r.worth, lang)} FB`)}
                 </strong>
                 {r.good !== null && <span className="visually-hidden"> {r.good ? t.mkt.sellGood : t.mkt.sellBad}</span>}
-                {r.pct !== null && r.mood && <> <span className="note">{t.game.inv.pct(r.pct, r.mood)}</span></>}
+                {r.pct !== null && r.mood && <> <span className="note">{t.game.inv.pct(r.pct, r.mood, r.today)}</span></>}
               </span>
             ))}
           </dd>

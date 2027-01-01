@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { BRIDGE_OS, BRIDGE_OSES, BRIDGE_RELEASES, bridgeDownload } from '../game/bridge';
+import { BRIDGE_OFFERED, BRIDGE_OS, BRIDGE_OSES, BRIDGE_RELEASES, bridgeDownload } from '../game/bridge';
 import { useI18n } from '../i18n/context';
 import styles from './Notices.module.css';
 
@@ -18,7 +18,7 @@ export function BackupHint({ onExport, onLater, onDismiss }: { onExport: () => v
 }
 
 /** "Propojit s hrou" is on but no bridge answers: where to get it and how to run it. */
-export function BridgeNotice({ onUnlink }: { onUnlink: () => void }) {
+export function BridgeNotice({ onUnlink, onImport }: { onUnlink: () => void; onImport: () => void }) {
   const { t } = useI18n();
   const g = t.game;
   const [open, setOpen] = useState(false);
@@ -26,6 +26,13 @@ export function BridgeNotice({ onUnlink }: { onUnlink: () => void }) {
   const [os, setOs] = useState(BRIDGE_OS);
   const mine = g.os[os];
   const id = useId();
+  if (!BRIDGE_OFFERED) return (
+    <div className={styles.notice} role="status">
+      {g.downNotice} {g.notOffered} <button type="button" className="link" onClick={onImport}>{g.imp.button}</button>
+      {' · '}<button type="button" className="link" onClick={onUnlink}>{g.unlink}</button>
+      <p className={styles.risk}>{g.risk}</p>
+    </div>
+  );
   return (
     <div className={styles.notice} role="status">
       {g.downNotice} <a href={bridgeDownload(os)} className="link" download>{mine.download}</a> {mine.downHow}{' '}

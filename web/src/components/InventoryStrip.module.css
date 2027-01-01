@@ -2,6 +2,9 @@
 .strip { border-top-width: 1.5px; }
 /* the two strips sit on top of each other: one rule between them is enough */
 .strip:not(:first-child) { border-top: 0; }
+/* no log read yet */
+.blank { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-2); }
+.blank > * { margin: 0; }
 .count { font: var(--fw-strong) var(--fs-ui)/1.2 var(--font-text); }
 .sum { font: 700 22px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 .good { color: var(--color-rise); font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }

@@ -52,6 +52,7 @@
 .toggle .box { width: 18px; height: 18px; border: 1.5px solid currentColor; border-radius: var(--radius-slip); flex: none; display: grid; place-items: center; }
 .toggle[aria-pressed="true"] { background: var(--color-ink); color: var(--color-on-ink); }
 .toggle[aria-pressed="true"] .box::after { content: "✓"; font-size: 14px; line-height: 1; }
+.toggle:disabled { border-style: dashed; color: var(--color-ink-soft); cursor: default; }
 .toggle--glow[aria-pressed="true"] { background: var(--color-night); color: var(--color-glow); border-color: var(--color-night); box-shadow: inset 0 0 0 1px var(--color-glow-soft), var(--glow-ring); }
 
 .bar { display: block; height: 3px; background: var(--color-grid-bold); border-radius: 2px; overflow: hidden; }

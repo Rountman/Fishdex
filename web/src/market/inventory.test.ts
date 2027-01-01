@@ -53,6 +53,19 @@ describe('inventoryRows', () => {
     expect([none.good, none.pct, none.mood, none.total]).toEqual([null, null, null, 0]);
   });
 
+  it('takes the price from the log or from the market, whichever is newer', () => {
+    const DAY = 86_400_000;
+    const held: Inventory = { at: 10 * DAY, items: [{ netId: carp.netId, glowing: false, count: 2, worth: 10 }, { netId: carp.netId, glowing: true, count: 1, worth: 30 }] };
+    const market = (checkedAt: number) => ({ seenAt: checkedAt, checkedAt, prices: { [carp.netId]: [14, 42, 0] as [number, number, number] } });
+    const see = (m: ReturnType<typeof market> | null, now = 12 * DAY) => inventoryRows(held, BY_NET, 90, m, now).map(r => [r.glowing, r.worth, r.total, r.src, r.today]);
+    expect(see(market(12 * DAY))).toEqual([[true, 42, 42, 'market', true], [false, 14, 28, 'market', true]]);
+    // prices sent before the log ended are older than what the game itself said
+    expect(see(market(9 * DAY))).toEqual([[true, 30, 30, 'log', false], [false, 10, 20, 'log', false]]);
+    expect(see(null, 10 * DAY)[0]).toEqual([true, 30, 30, 'log', true]);
+    // a fish the market does not list keeps the log's price
+    expect(inventoryRows(held, BY_NET, 90, { ...market(12 * DAY), prices: {} }, 12 * DAY)[0].src).toBe('log');
+  });
+
   it('is empty without an inventory', () => {
     expect(inventoryRows(null, BY_NET, 90)).toEqual([]);
   });
@@ -64,7 +77,7 @@ describe('inventorySummary / heldByFish', () => {
       { netId: carp.netId, glowing: false, count: 2, worth: 1 },
       { netId: carp.netId, glowing: true, count: 1, worth: 100000 },
     ]), BY_NET, 90);
-    expect(inventorySummary(rows)).toEqual({ kinds: 2, count: 3, total: 100002, goodKinds: 1, goodTotal: 100000, compared: true });
+    expect(inventorySummary(rows)).toEqual({ kinds: 2, count: 3, total: 100002, goodKinds: 1, goodTotal: 100000, compared: true, fromLog: 2 });
     const held = heldByFish(rows).get('common-carp')!;
     expect([held.plain?.count, held.glow?.count]).toEqual([2, 1]);
   });

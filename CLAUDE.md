@@ -21,7 +21,7 @@ web/           # samotná webovka (Vite + React + TS)
   src/online/             # výpočty záložky Hráči online (jen admin) + testy
   src/sync/               # „Synchronizovat“: slučování deníku se serverem (doc.ts, engine.ts) + testy, useSync.ts
 worker/        # Cloudflare Worker + D1: soukromý deník (save.ts), registr hráčů, ceny Trhu (market.ts) a hodinový počet hráčů online (online.ts)
-bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
+bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí); parse.mjs používá i web
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
 
@@ -391,6 +391,22 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - `GET /admin/online?days=90` jen pro `ADMIN_IDS` (jinak 401 / 403): `{ samples: [[hodina, počet]], failed, last }`. Podle hodin dne je
   seskupí až web, v pásmu z hlavičky. Do `data/` ani do veřejné části webu tohle číslo nepatří.
 
+## Načíst ze hry (ruční import logu, rozhodnutí uživatele 2027-01-01)
+
+- Hráč po hraní sám vybere `packets.log` (i `packets.old.log`) v dialogu „Načíst ze hry“ (hlavička, lišta Můj inventář; `GameImport`,
+  logika a testy `web/src/game/log.ts`). Vedle hry nic neběží, soubor se čte jen v prohlížeči. Parser je společný s mostem
+  (`bridge/parse.mjs`, typy `parse.d.mts`): login ani `protect_key` se nikdy neparsují. Provozovatel se ke čtení logu zatím nevyjádřil, dialog to říká.
+- Nejdřív náhled (nové ulovené / zářivé / za domem / Lucky Raft se jmény, inventář), zapíše se až po kliknutí; jen zaškrtává, toast s Vrátit.
+  Opakované načtení nic nezdvojí. Nabízí vše, co v deníku chybí, tedy i rybu ručně odškrtnutou. Starší log nepřepíše novější inventář.
+  Změny před prvním celým výpisem inventáře se nepočítají.
+- **Počty z logu, ceny vždy z novějšího zdroje** (`inventoryRows`): Fish Market (`GET /market`), když je `checkedAt` novější než inventář,
+  jinak `worth` z logu. Na logu z 27. 12. sedělo 1. 1. jen 11 cen ze 72. Otevřená stránka si ceny obnovuje (nejdřív po 15 min, `useMarket`).
+  Lišta ukazuje čas inventáře i den cen; „dnes X %“ jen u ceny z dnešního dne (UTC). Po prodeji ve hře je potřeba log načíst znovu.
+- „Jen co mám v inventáři“ vypíná „Jen co můžu chytit“: prodat jde i ryba, kterou teď chytit nemůžu. Log u ryb žádný příznak „neprodejné“ nemá.
+- Inventář zůstává v `fishdex:inventory:v1`, ukazuje se i bez mostu, „Zapomenout inventář“ ho smaže. Okno nad hrou je jen s mostem.
+- **Most se na webu nenabízí** (`BRIDGE_OFFERED = false` v `game/bridge.ts`): žádný odkaz ke stažení ani „Propojit s hrou“, dokud ho provozovatel
+  neschválí. Kdo ho má zapnutý, může pokračovat nebo ho vypnout. Detekci hry nikdy neobcházet ani most nemaskovat.
+
 ## Most do hry (`bridge/`)
 
 - Fishao běží jako desktopová appka Adobe AIR (ne v prohlížeči). Klient sám zapisuje protokol jako JSON řádky do
@@ -463,14 +479,14 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   zápisů“ s Vrátit (dávka 250 ms) a ten má přednost před toastem „Propojeno s hrou“. Změny `bred` jdou dál do registru
   hráčů jako každá jiná.
   `VITE_BRIDGE_URL` jen pro lokální testy (most s `--port`), produkce vždy `127.0.0.1:47613`.
-- **Můj inventář v Trhu** (mockup `prototypes/g-inventar/`, schváleno 2026-12-25; jen s propojením): sbalitelná lišta
+- **Můj inventář v Trhu** (mockup `prototypes/g-inventar/`, schváleno 2026-12-25; z mostu i z ručního importu): sbalitelná lišta
   pod Kam dnes na ryby (`fishdex:prefs:v1` → `invOpen`), sbalená = počet ryb, součet FB, „prodej se vyplatí u X z Y“
   a stav mostu; rozbalená = tabulka od největší sumy (`market/inventory.ts`, `InventoryTable`). Cena = `worth` ze hry
-  přesně. **Barva jako v Trhu**: zelená = aspoň obchodní cena (u zářivé 3×), červená = pod ní, bez obchodní ceny bez
+  přesně, nebo novější cena z trhu (viz Načíst ze hry). **Barva jako v Trhu**: zelená = aspoň obchodní cena (u zářivé 3×), červená = pod ní, bez obchodní ceny bez
   barvy. **Text** „dnes X % · draze / běžně / levně“ = `worth` proti normální hodnotě ryby (1,5× základ =
   `price.max` / 1,95 × 1,5; ≥ 110 % draze, ≤ 90 % levně). Filtr **Jen co mám v inventáři** (`minv=1`, jen když
-  inventář známe, platí i pro rejstřík). Karta ryby, kterou mám: štítek ×počet (✦×n zářivé), „ZE HRY“ na tečkované
-  čáře, cena ze hry místo dnešní z fishao.net, „dnes X %“ a „celkem“. Detail ryby: řádek „V inventáři“.
+  inventář známe, platí i pro rejstřík). Karta ryby, kterou mám: štítek ×počet (✦×n zářivé), „ZE HRY“ (cena z logu) nebo
+  „MÁŠ U SEBE“ (cena z trhu) na tečkované čáře, „dnes X %“ a „celkem“. Detail ryby: řádek „V inventáři“.
   Poslední inventář a úlovek v `fishdex:inventory:v1` (`{ version, inventory, last }`, mimo export), ostatní karty
   ho dostanou přes `storage`; most neběží → „most neběží · stav z HH:MM“ (čas zařízení).
 - **Okno nad hrou** (`useOverlay`, `GameOverlay`): Document Picture-in-Picture, jen Chrome / Edge na počítači (bez

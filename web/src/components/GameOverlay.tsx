@@ -32,7 +32,7 @@ export function GameOverlay({ win, inv }: { win: Window; inv: GameInventoryView 
                 {last.worth === null ? '–' : fb(last.worth)}
               </p>
               <p className={styles.pct}>
-                {last.pct !== null && last.mood ? v.pct(last.pct, last.mood) : ''}
+                {last.pct !== null && last.mood ? v.pct(last.pct, last.mood, last.today) : ''}
                 {last.good !== null && <>{last.pct !== null ? ' · ' : ''}{last.good ? v.pays : v.player}</>}
               </p>
             </div>

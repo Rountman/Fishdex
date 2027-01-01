@@ -36,7 +36,7 @@ export type MarketFilters = {
    * season today ('' = off). A pier, boat, raft or enclosure then includes the open water of its area.
    */
   bait: ProfitBait | '';
-  /** "Jen co mám v inventáři": only fish the game bridge says I hold (ignored while there is no inventory). */
+  /** "Jen co mám v inventáři": only fish the game's log says I hold (ignored while there is no inventory). */
   inv: boolean;
 };
 export const DEFAULT_MARKET_FILTERS: MarketFilters = { place: '', q: '', catchable: true, plus: false, now: false, bait: '', inv: false };
@@ -75,10 +75,11 @@ export const inPlus = (r: Row, tradePct: number) => {
 
 /**
  * The market's own filters: "Jen co můžu chytit", "Jen co teď bere" (at `at`), "Jen v plusu" (only while the trading
- * price is on) and "Jen co mám v inventáři" (only with an inventory from the game, `held` = fish ids).
+ * price is on) and "Jen co mám v inventáři" (only with an inventory from the game, `held` = fish ids). A fish I hold can be
+ * sold whether I can catch it now or not, so the inventory switches "Jen co můžu chytit" off.
  */
 const keep = (r: Row, f: MarketFilters, progress: Progress, tradePct: number | null, at: number, held: ReadonlySet<string> | null) =>
-  (!f.catchable || canCatch(r.fish, progress)) && (!f.now || bitesNow(r.fish, at)) && (!f.plus || tradePct === null || inPlus(r, tradePct))
+  (!f.catchable || (f.inv && !!held) || canCatch(r.fish, progress)) && (!f.now || bitesNow(r.fish, at)) && (!f.plus || tradePct === null || inPlus(r, tradePct))
   && (!f.inv || !held || held.has(r.fish.id));
 
 /** With a tile's bait: the ids of the fish that tile counts (in season on the UTC day of `at`), otherwise null. */

@@ -4,6 +4,12 @@ import type { GameCatch } from '../progress/progress';
 /** Where the bridge listens; fixed, the bridge only answers on this machine (VITE_BRIDGE_URL only for local tests). */
 export const BRIDGE_URL: string = import.meta.env.VITE_BRIDGE_URL || 'http://127.0.0.1:47613';
 
+/**
+ * Whether the site offers the bridge (download links, "Propojit s hrou"). Off until the people who run Fishao approve it
+ * (decision 2027-01-01); whoever is already linked can go on or unlink. Everyone has "Načíst ze hry" (game/log.ts).
+ */
+export const BRIDGE_OFFERED: boolean = false;
+
 /** The newest bridge for players (GitHub Release, built by .github/workflows/bridge-release.yml). */
 export const BRIDGE_RELEASES = 'https://github.com/Rountman/Fishdex/releases/latest';
 export type BridgeOs = 'win' | 'mac';

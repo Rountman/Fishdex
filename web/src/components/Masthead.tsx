@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { BRIDGE_OFFERED } from '../game/bridge';
 import type { BridgeStatus } from '../game/useGameBridge';
 import { useI18n } from '../i18n/context';
 import { pct } from '../i18n/format';
@@ -39,12 +40,14 @@ type Props = {
   /** Most do hry: link state; the button switches it on and off. */
   game: BridgeStatus;
   onGame: () => void;
+  /** "Načíst ze hry": opens the log import. */
+  onGameImport: () => void;
   /** "Synchronizovat", null when this build has no server. */
   sync: SyncStatus | null;
   onSync: () => void;
 };
 
-export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, tabs, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame, sync, onSync }: Props) {
+export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, tabs, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame, onGameImport, sync, onSync }: Props) {
   const { lang, t } = useI18n();
   const cities = useMemo(() => citiesByOffset(lang, zoneAt), [lang, zoneAt]);
   const value = pickerValue(zone, zoneAt);
@@ -99,13 +102,14 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
         </select>
       </label>
       <button type="button" className="link" onClick={onTheme}>{dark ? t.themeToLight : t.themeToDark}</button>
-      <button
+      <button type="button" className="link" onClick={() => { if (menu.current) menu.current.open = false; onGameImport(); }}>{t.game.imp.button}</button>
+      {(BRIDGE_OFFERED || game !== 'off') && <button
         type="button" className={`link ${styles.game}`} data-status={game} aria-pressed={game !== 'off'}
         title={t.game.title[game]} onClick={onGame}
       >
         {game !== 'off' && <span className={styles.gameDot} aria-hidden="true" />}
         {t.game.status[game]}
-      </button>
+      </button>}
       <button type="button" className="link" onClick={() => { if (menu.current) menu.current.open = false; onBackup(); }}>{t.backup}</button>
       {sync && (
         <button

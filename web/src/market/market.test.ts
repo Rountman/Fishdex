@@ -157,6 +157,11 @@ describe('URL and trade price', () => {
     expect(ids(held, false)).toHaveLength(FISH.length);
     expect(ids(null)).toHaveLength(FISH.length);
     expect(marketFacets(FISH, data, { ...all, inv: true }, progress(), index, 90, AT, held).all.total).toBe(2);
+    // a club fish I hold but cannot catch (locked) can still be sold
+    const locked = FISH.find(f => f.areas.length === 1 && f.areas[0] === 'club')!;
+    const own = (inv: boolean, have: ReadonlySet<string> | null) =>
+      marketRows(FISH, data, { ...all, catchable: true, inv }, progress(), 'cs', index, 90, AT, have).some(r => r.fish.id === locked.id);
+    expect([own(true, new Set([locked.id])), own(false, new Set([locked.id])), own(true, null)]).toEqual([true, false, false]);
   });
 
   it('takes the share of the price', () => {

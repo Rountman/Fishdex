@@ -1,0 +1,23 @@
+/* "Načíst ze hry": how to find the log, the picker, then what is new before anything is written. */
+.part { display: grid; gap: var(--space-4); }
+.part p, .part h3 { margin: 0; }
+.part section { display: grid; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid color-mix(in oklch, var(--color-ink) 18%, transparent); }
+.part h3 { font: var(--fw-name) var(--fs-h4) var(--font-display); }
+.soft { color: var(--color-ink-soft); font-size: var(--fs-sm); line-height: 1.4; }
+.steps { display: grid; gap: var(--space-3); margin: 0; padding-left: var(--space-5); }
+.path { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); }
+.path code { padding: 2px 6px; background: var(--color-paper); border: 1px solid color-mix(in oklch, var(--color-ink) 14%, transparent); font-size: var(--fs-sm); overflow-wrap: anywhere; user-select: all; }
+.pick {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%; padding: var(--space-4);
+  border: 1.5px dashed var(--color-ink-faint); border-radius: var(--radius-control); background: var(--color-paper); color: inherit; text-align: left;
+}
+.pick:hover, .pick[data-over] { border-color: var(--color-ink); }
+.pick[data-over] { border-style: solid; }
+.pick svg { width: 28px; height: 28px; fill: none; stroke: var(--color-ink-soft); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; pointer-events: none; }
+.pick > span { display: grid; gap: 2px; pointer-events: none; }
+.pick > span > span { font-size: var(--fs-sm); color: var(--color-ink-soft); }
+.error { padding: var(--space-3) var(--space-4); border-left: 3px solid var(--color-danger); background: color-mix(in oklch, var(--color-danger) 8%, var(--color-slip)); }
+.count { font: var(--fw-name) var(--fs-h2)/1.1 var(--font-display); }
+.group summary { cursor: pointer; padding: var(--space-1) 0; font-weight: var(--fw-strong); }
+.group p { max-height: 180px; overflow: auto; padding: var(--space-1) 0 var(--space-2) var(--space-4); color: var(--color-ink-soft); font-size: var(--fs-ui); line-height: 1.45; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }

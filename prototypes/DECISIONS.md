@@ -158,3 +158,5 @@ prvky). Data, klíče a schéma v localStorage, URL parametry ani model ovládá
   kvůli tomu i na širokém monitoru nahoře vedle názvu, ne v řádku záložek.
 - **Šance jen z mých ryb** (rozhodnutí uživatele 2027-01-01): nejlepší návnada a tabulka šancí počítají jen ryby bez zámku, odemčené
   a chované. Dřív všechny ryby místa jako wiki.
+- **Ruční načtení logu hry** (rozhodnutí uživatele 2027-01-01, bez mockupu): místo mostu vybere hráč `packets.log` sám. Most se na webu
+  nenabízí, dokud ho neschválí provozovatel. Počty ryb z logu, ceny průběžně z Fish Marketu.

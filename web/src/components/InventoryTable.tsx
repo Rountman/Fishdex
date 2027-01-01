@@ -37,7 +37,7 @@ export function InventoryTable({ rows, compact, onOpen }: Props) {
                 {r.worth === null ? '–' : <>{fb(r.worth)}<small> FB</small></>}
                 {r.good !== null && <span className="visually-hidden"> {r.good ? t.mkt.sellGood : t.mkt.sellBad}</span>}
               </td>
-              {!compact && <td className={styles.pct}>{r.pct !== null && r.mood ? v.pct(r.pct, r.mood) : ''}</td>}
+              {!compact && <td className={styles.pct}>{r.pct !== null && r.mood ? v.pct(r.pct, r.mood, r.today) : ''}</td>}
               <td className={styles.total}>{fb(r.total)}<small> FB</small></td>
             </tr>
           );

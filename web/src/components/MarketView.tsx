@@ -30,8 +30,11 @@ type Props = {
   trade: { on: boolean; pct: number };
   /** "Kam dnes na ryby" unfolded (remembered in prefs). */
   bestOpen: boolean;
-  /** Most do hry: what I hold in the game (null = the game is not linked). */
-  inv: GameInventoryView | null;
+  /** What I hold in the game, from its log (`rows` null = no log read yet). */
+  inv: GameInventoryView;
+  /** Opens "Načíst ze hry". */
+  onImport: () => void;
+  onForget: () => void;
   /** "Můj inventář" unfolded (remembered in prefs). */
   invOpen: boolean;
   onInvOpen: (open: boolean) => void;
@@ -47,7 +50,7 @@ type Props = {
 /** Prices change once a day: only the day matters, no time. */
 const day = (ms: number, lang: Lang) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-export function MarketView({ rows, total, areas, facets, market, best, filters, trade, bestOpen, inv, invOpen, onInvOpen, mobile, areaName, onFilters, onTrade, onBestOpen, onOpen }: Props) {
+export function MarketView({ rows, total, areas, facets, market, best, filters, trade, bestOpen, inv, invOpen, onInvOpen, onImport, onForget, mobile, areaName, onFilters, onTrade, onBestOpen, onOpen }: Props) {
   const { lang, t } = useI18n();
   const m = t.mkt;
   const v = t.game.inv;
@@ -57,6 +60,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
   const [draft, setDraft] = useState<string | null>(null);
   const [openedAt] = useState(Date.now);
   const fb = (n: number) => fmtNum(n, lang);
+  // what I hold can be sold even when I cannot catch it now: "Jen co můžu chytit" has no say then
+  const byInv = filters.inv && inv.rows !== null;
   const placeName = (v: string) => {
     if (!v) return t.allAreas;
     const [a, sp] = v.split(':');
@@ -85,7 +90,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
         open={bestOpen} onToggle={onBestOpen}
       />
 
-      {inv && <InventoryStrip inv={inv} tradePct={trade.on ? trade.pct : null} open={invOpen} onToggle={onInvOpen} onOpen={onOpen} />}
+      <InventoryStrip inv={inv} tradePct={trade.on ? trade.pct : null} open={invOpen} onToggle={onInvOpen} onOpen={onOpen} onImport={onImport} onForget={onForget} />
 
       <div className={styles.head}>
         <div className={styles.slip} aria-live="polite">
@@ -134,12 +139,12 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           </label>
         </div>
         <div className={styles.bar}>
-          {inv?.rows && (
+          {inv.rows && (
             <button type="button" className="toggle" aria-pressed={filters.inv} onClick={() => onFilters({ inv: !filters.inv })}>
               <span className="box" aria-hidden="true" />{v.filter}
             </button>
           )}
-          <button type="button" className="toggle" aria-pressed={filters.catchable} aria-describedby={ids.own}
+          <button type="button" className="toggle" aria-pressed={filters.catchable && !byInv} aria-describedby={ids.own} disabled={byInv}
             onClick={() => onFilters({ catchable: !filters.catchable })}>
             <span className="box" aria-hidden="true" />{t.catchable}
           </button>
@@ -173,7 +178,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           )}
           <p className={styles.count}>{m.shown(rows.length, total)}</p>
         </div>
-        <p className={`note ${styles.ownNote}`} id={ids.own}>{t.catchableNote}</p>
+        <p className={`note ${styles.ownNote}`} id={ids.own}>{byInv ? v.filterNote : t.catchableNote}</p>
         {filters.now && <p className={`note ${styles.ownNote}`} id={ids.now}>{m.nowNote(new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))}</p>}
         {filters.bait && (
           <p className={styles.picked}>
@@ -188,7 +193,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           <p>{m.empty}</p>
           {filters.bait
             ? <button type="button" className="link" onClick={() => onFilters({ bait: '' })}>{m.bestClear}</button>
-            : filters.inv && inv?.rows
+            : filters.inv && inv.rows
             ? <button type="button" className="link" onClick={() => onFilters({ inv: false })}>{m.showAll}</button>
             : filters.now
             ? <button type="button" className="link" onClick={() => onFilters({ now: false })}>{m.showLater}</button>
@@ -203,8 +208,8 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
           {rows.map(({ fish: f, today }) => {
             const name = fishName(f, lang);
             const tp = trade.on ? tradeOf(f, trade.pct) : null;
-            // what I hold: the game's own price replaces today's market price (it is the same market, to the coin)
-            const h = inv?.held.get(f.id);
+            // what I hold carries its own price: the game's or the market's, whichever is newer (the same market, to the coin)
+            const h = inv.held.get(f.id);
             const price = h?.plain?.worth ?? today?.price ?? null;
             const shiny = h?.glow?.worth ?? today?.shiny ?? null;
             const main: InvRow | null = h?.plain ?? h?.glow ?? null;
@@ -223,7 +228,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
                 <h3 className={styles.name}>{name}</h3>
                 <p className={styles.meta}><Stars r={f.rarity} decorative /> <span>{f.areas.map(areaName).join(', ')}</span></p>
                 <div className={styles.prices}>
-                  {h && <span className={styles.src}>{v.from}</span>}
+                  {h && <span className={styles.src}>{main?.src === 'log' ? v.from : v.mine}</span>}
                   {price !== null && (
                     <p className={styles.price} data-sell={sell(price, tp?.price)}>
                       {fb(price)}<small> FB</small>{verdict(price, tp?.price)}
@@ -238,7 +243,7 @@ export function MarketView({ rows, total, areas, facets, market, best, filters, 
                   {tradeRow(tp)}
                   {h && (
                     <p className={styles.held}>
-                      <span>{main?.pct != null && main.mood ? v.pct(main.pct, main.mood) : ''}</span>
+                      <span>{main?.pct != null && main.mood ? v.pct(main.pct, main.mood, main.today) : ''}</span>
                       <span>{v.total(`${fb((h.plain?.total ?? 0) + (h.glow?.total ?? 0))} FB`)}</span>
                     </p>
                   )}

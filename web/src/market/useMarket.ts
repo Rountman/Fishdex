@@ -46,22 +46,32 @@ export function useMarket(wanted: boolean): MarketState {
     const c = readCache();
     return c ? { status: 'ok', data: c.data } : { status: 'idle', data: null };
   });
-  const asked = useRef(false);
+  const asked = useRef(0);
 
   useEffect(() => {
-    if (!wanted || !API_URL || asked.current) return;
-    const c = readCache();
-    if (c && Date.now() - c.savedAt < FRESH_MS) return;
-    asked.current = true;
-    api.market()
-      .then(data => {
-        if (!isMarketData(data)) throw new Error('bad market data');
-        writeCache(data);
-        setState({ status: 'ok', data });
-      })
-      .catch((e: unknown) => setState(s => ({
-        status: s.data ? 'stale' : e instanceof ApiError && e.status === 404 ? 'none' : 'error', data: s.data,
-      })));
+    if (!wanted || !API_URL) return;
+    const load = () => {
+      if (document.visibilityState === 'hidden') return;
+      const c = readCache();
+      // another tab may have fetched newer prices
+      if (c) setState(s => (!s.data || c.data.checkedAt > s.data.checkedAt ? { status: 'ok', data: c.data } : s));
+      if ((c && Date.now() - c.savedAt < FRESH_MS) || Date.now() - asked.current < FRESH_MS) return;
+      asked.current = Date.now();
+      api.market()
+        .then(data => {
+          if (!isMarketData(data)) throw new Error('bad market data');
+          writeCache(data);
+          setState({ status: 'ok', data });
+        })
+        .catch((e: unknown) => setState(s => ({
+          status: s.data ? 'stale' : e instanceof ApiError && e.status === 404 ? 'none' : 'error', data: s.data,
+        })));
+    };
+    load();
+    // a page left open keeps up: prices change during the day too
+    const timer = window.setInterval(load, 60e3);
+    document.addEventListener('visibilitychange', load);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', load); };
   }, [wanted]);
 
   // asked for and nothing yet: the effect above is loading it

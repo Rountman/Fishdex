@@ -43,7 +43,10 @@ import { toGameCatches, type BridgeCatch } from './game/bridge';
 import { useGameBridge, type GameSync } from './game/useGameBridge';
 import { useOverlay } from './game/useOverlay';
 import { inventoryView } from './game/view';
+import { afterImport, isNewerInventory, logEntries, logNews, type FishIds, type GameLog } from './game/log';
+import { GameImport } from './components/GameImport';
 import { GameOverlay } from './components/GameOverlay';
+import { inventoryRows, inventorySummary } from './market/inventory';
 import { profits } from './market/profit';
 import { useMarket } from './market/useMarket';
 import { isZonedArea, unlockArea } from './data/types';
@@ -90,6 +93,9 @@ const ITEM_BY_ID = new Map(FURNITURE.map(f => [f.id, f]));
 const SET_COUNT = COLLECTIONS.filter(c => c.kind === 'set').length;
 const BACKYARD_FISH = FISH.filter(isBackyard);
 const BACKYARD_IDS: ReadonlySet<string> = new Set(BACKYARD_FISH.map(f => f.id));
+const LOG_IDS: FishIds = {
+  byNet: ID_BY_NET, backyard: BACKYARD_IDS, raft: new Set(FISH.filter(f => unlockArea(f) === 'lucky-raft').map(f => f.id)),
+};
 const parseVs = (v: string | null) => (v && /^\d{1,9}$/.test(v) ? Number(v) : null);
 const parseWhat = (v: string | null): What | null => ((WHATS as readonly string[]).includes(v ?? '') ? v as What : null);
 /** '' = all, an area id or '<area>:<Spot>' from the data. */
@@ -146,6 +152,7 @@ export default function App() {
   });
   const [sheetOpen, setSheetOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
 
   useEffect(() => {
@@ -288,7 +295,7 @@ export default function App() {
     const ids = (list: number[]) => list.flatMap(n => { const id = ID_BY_NET.get(n); return id ? [id] : []; });
     const changed = addGameSync({
       caught: ids(sync.caught), glowing: ids(sync.glowing), bred: ids(sync.pond).filter(id => BACKYARD_IDS.has(id)),
-      unlocked: ids(sync.raft).filter(id => unlockArea(FISH_BY_ID.get(id)!) === 'lucky-raft'),
+      unlocked: ids(sync.raft).filter(id => LOG_IDS.raft.has(id)),
     });
     if (!changed.length) return;
     gameJustOn.current = false;
@@ -310,10 +317,35 @@ export default function App() {
   const overlay = useOverlay(prefs.game, t.game.inv.overlayTitle);
   const invTradePct = prefs.trade.on ? prefs.trade.pct : null;
   const { show: showOverlay, close: closeOverlay, open: overlayOpen, supported: overlaySupported } = overlay;
-  const inv = useMemo(() => (prefs.game ? inventoryView(game.status, game.inventory, game.last, FISH_BY_NET, invTradePct, {
+  // today's prices: fetched while the Trh tab, a fish detail or something else showing the inventory needs them
+  const market = useMarket(tab === 'market' || openId !== null || importOpen || overlay.win !== null);
+  const inv = useMemo(() => inventoryView(game.status, game.inventory, game.last, FISH_BY_NET, invTradePct, {
     supported: overlaySupported, open: overlayOpen, show: () => void showOverlay(), close: closeOverlay,
-  }) : null), [prefs.game, game.status, game.inventory, game.last, invTradePct, overlaySupported, overlayOpen, showOverlay, closeOverlay]);
-  const heldIds = useMemo(() => (inv?.rows ? new Set(inv.held.keys()) : null), [inv]);
+  }, market.data), [market.data, game.status, game.inventory, game.last, invTradePct, overlaySupported, overlayOpen, showOverlay, closeOverlay]);
+  const heldIds = useMemo(() => (inv.rows ? new Set(inv.held.keys()) : null), [inv]);
+
+  // "Načíst ze hry": the log the player picked; shown first, written only on a click
+  const { update: updateGame } = game;
+  const inspectLog = (log: GameLog) => ({
+    news: logNews(log, p.progress, LOG_IDS),
+    held: log.inventory && inventorySummary(inventoryRows(log.inventory, FISH_BY_NET, invTradePct, market.data)),
+    newer: isNewerInventory(log, game.inventory),
+  });
+  const applyLog = (log: GameLog) => {
+    const { total } = logNews(log, p.progress, LOG_IDS);
+    const { catches, sync: album } = logEntries(log, LOG_IDS);
+    const changed = [...addGameCatches(catches), ...addGameSync(album)];
+    updateGame(s => afterImport(s, log));
+    setImportOpen(false);
+    if (!changed.length) return showToast(t.game.imp.doneInventory);
+    // a fish can be in both lists: going backwards ends at its state before the import
+    showToast(t.game.toastMany(total), () => { for (const c of changed.toReversed()) restore(c.id, c.prev); });
+  };
+  const forgetInventory = () => {
+    updateGame(s => ({ ...s, inventory: null }));
+    changeMFilters({ inv: false });
+    showToast(t.game.inv.forgotten);
+  };
 
   const { set: setTimer } = timers;
   const changeTimer = useCallback((id: TimerId, at: number | null, text: (name: string) => string) => {
@@ -412,8 +444,6 @@ export default function App() {
   const notice = !p.persistent ? 'off' : p.status.blocked ? 'blocked' : p.status.recovered ? 'recovered' : null;
   const hint = p.persistent && !p.status.blocked && !sync.on && shouldShowHint(sum.caught, prefs);
   const openFish = openId ? fishById.get(openId) ?? null : null;
-  // today's prices: only fetched when the Trh tab or a fish detail needs them
-  const market = useMarket(tab === 'market' || openId !== null);
   // "Jen v plusu" compares with the trading price, so it needs the switch on
   const mTradePct = prefs.trade.on ? prefs.trade.pct : null;
   // the minute (ticking only while "Jen co teď bere" is on) and the UTC day: tiles count only fish in season
@@ -454,7 +484,7 @@ export default function App() {
             furniture={{ owned: ownedCount(p.progress, FURNITURE_IDS), total: FURNITURE.length, setsDone, sets: SET_COUNT }}
             zone={prefs.zone} onZone={z => setPrefs({ zone: z })} zoneAt={openedAt}
             overview={tab === 'fish' && view === 'progress'} mobile={mobile}
-            game={game.status} onGame={toggleGame}
+            game={game.status} onGame={toggleGame} onGameImport={() => setImportOpen(true)}
             sync={sync.enabled ? sync.status : null} onSync={() => { if (sync.on) void syncNow(); else setSyncOpen(true); }}
             onOverview={() => {
               setView(v => (v === 'progress' ? 'grid' : 'progress'));
@@ -463,7 +493,7 @@ export default function App() {
             }}
           />
           {notice ? <StorageNotice kind={notice} onBackup={() => setBackupOpen(true)} />
-            : game.status === 'down' && <BridgeNotice onUnlink={toggleGame} />}
+            : game.status === 'down' && <BridgeNotice onUnlink={toggleGame} onImport={() => setImportOpen(true)} />}
 
           {/* phone: no column for the index; the filters above the cards pick the collection */}
           {tab === 'furniture' && !mobile && (
@@ -516,7 +546,7 @@ export default function App() {
               <MarketView
                 rows={mRows} total={FISH.length} areas={AREAS} facets={mFacets!} market={market} best={mBest} filters={mFilters}
                 trade={prefs.trade} bestOpen={prefs.bestOpen} mobile={mobile} areaName={areaName}
-                inv={inv} invOpen={prefs.invOpen} onInvOpen={invOpen => setPrefs({ invOpen })}
+                inv={inv} invOpen={prefs.invOpen} onInvOpen={invOpen => setPrefs({ invOpen })} onImport={() => setImportOpen(true)} onForget={forgetInventory}
                 onFilters={changeMFilters} onTrade={trade => setPrefs({ trade })} onBestOpen={bestOpen => setPrefs({ bestOpen })} onOpen={setOpenId}
               />
             ) : tab === 'guides' ? (
@@ -590,13 +620,16 @@ export default function App() {
             onPick: showBreeder,
           } : undefined}
           market={openFish ? { today: todayOf(openFish, market.data), tradePct: prefs.trade.on ? prefs.trade.pct : null } : undefined}
-          held={openFish ? inv?.held.get(openFish.id) ?? null : null}
+          held={openFish ? inv.held.get(openFish.id) ?? null : null}
         />
-        {overlay.win && inv && <GameOverlay win={overlay.win} inv={inv} />}
+        {overlay.win && <GameOverlay win={overlay.win} inv={inv} />}
         <BackupDialog
           open={backupOpen} progress={p.progress} synced={sync.on} onClose={() => setBackupOpen(false)}
           onExported={() => setPrefs({ hintAckAt: sum.caught })} onImport={onImport}
         />
+        <Modal open={importOpen} onClose={() => setImportOpen(false)} title={t.game.imp.title} size="small">
+          <GameImport inspect={inspectLog} nameOf={id => fishName(FISH_BY_ID.get(id)!, lang)} onApply={applyLog} />
+        </Modal>
         <Modal open={syncOpen} onClose={() => setSyncOpen(false)} title={t.sync.title} size="small">{syncPanel}</Modal>
         <Toast toast={toast} onDone={clearToast} />
       </MotionConfig>
