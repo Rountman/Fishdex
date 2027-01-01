@@ -100,8 +100,9 @@
 .bad { color: var(--color-danger); }
 .bad i { background: var(--color-danger); }
 .warn { margin: var(--space-4) 0; padding: 10px 12px; border-left: 3px solid var(--color-warn); background: var(--color-paper); font-size: var(--fs-ui); }
-.conflict { display: grid; gap: var(--space-2); margin: var(--space-4) 0 0; padding: var(--space-3); border: 1.5px dashed var(--color-warn); font-size: var(--fs-ui); }
-.conflict p { margin: 0 0 var(--space-1); }
+/* two parts of the slip: the private journal and the public entry */
+.journal { margin: var(--space-4) 0; padding: var(--space-4) 0; border: 1px solid color-mix(in oklch, var(--color-ink) 20%, transparent); border-width: 1px 0; }
+.partTitle { margin: 0 0 var(--space-3); font: var(--fw-name) var(--fs-h4)/1.15 var(--font-display); }
 .remove { display: block; margin-top: var(--space-4); }
 
 @media (max-width: 1000px) {

@@ -19,7 +19,8 @@ web/           # samotná webovka (Vite + React + TS)
   src/bait/               # šance na nához podle návnady (odds.ts), nejlepší návnada na kartě
   src/guides/             # logika záložky Guides (ovoce, fosilie, sety z továrny) + testy
   src/online/             # výpočty záložky Hráči online (jen admin) + testy
-worker/        # Cloudflare Worker + D1: registr hráčů, ceny Trhu (market.ts) a hodinový počet hráčů online (online.ts)
+  src/sync/               # „Synchronizovat“: slučování deníku se serverem (doc.ts, engine.ts) + testy, useSync.ts
+worker/        # Cloudflare Worker + D1: soukromý deník (save.ts), registr hráčů, ceny Trhu (market.ts) a hodinový počet hráčů online (online.ts)
 bridge/        # most do hry: čte packets.log klienta Fishaa a posílá úlovky Fishdexu (Node, bez závislostí)
 prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 ```
@@ -79,8 +80,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Animace: Motion (framer-motion) pro UI, GSAP jen pro scroll efekty.
 - Bez backendu. Stav chycených ryb v `localStorage` (vše v try/catch),
   plus export/import do JSON souboru, ať uživatel nepřijde o progres.
-  **Jediné výjimky:** registr hráčů v záložce Hráči a dnešní ceny v záložce Trh (obojí Cloudflare Worker
-  + D1 ve `worker/`, viz sekce níže). Vše ostatní funguje bez přihlášení i bez dostupného serveru; Trh bez API
+  **Jediné výjimky:** synchronizace deníku (jen po kliknutí), registr hráčů v záložce Hráči a dnešní ceny v záložce Trh
+  (vše Cloudflare Worker + D1 ve `worker/`, viz sekce níže). Vše ostatní funguje bez přihlášení i bez dostupného serveru; Trh bez API
   ukáže náš odhad rozpětí.
 - Hosting: **GitHub Pages** (viz sekce níže).
 
@@ -231,7 +232,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   továrna na nábytek 2 dny (ověřeno uživatelem, bez popisku). Odpočet běží od kliknutí na „Vybráno“, čas jde ručně upravit.
 - Všechny timery počítají přesně od kliknutí (Sid 7 × 24 h, Bob 7 × 24 h, ověřeno uživatelem), žádné
   zaokrouhlování na herní dny / půlnoc UTC.
-- Uloženo jen v `fishdex:timers:v1` → `{ version, collectedAt: { [id]: epochMs } }`, mimo export progresu.
+- Uloženo v `fishdex:timers:v1` → `{ version, collectedAt: { [id]: epochMs } }`, mimo export progresu, ale se synchronizací deníku.
 - URL `tab=timers`.
 
 ## Záložka Aktuální
@@ -310,7 +311,26 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 - Poslední odpověď API v `fishdex:market:v1` (mimo export), nové ceny se stahují nejdřív po 15 min a jen když je
   otevřený Trh nebo detail ryby.
 
-## Záložka Hráči (dřív Chovatelé, jediná část s backendem)
+## Synchronizace deníku (rozhodnutí uživatele 2027-01-01)
+
+- **Jedno tlačítko „Synchronizovat“** v hlavičce (na mobilu v Nastavení) a v Hráči › Můj zápis (`SyncPanel`), místo dřívějších dvojic
+  „Převzít / Poslat“. Ukládá **celý deník** (ulovené, zářivé, za domem, odemčené vč. ovoce, fosilie, nábytek, data úlovků) a **timery**,
+  soukromě: nikdo jiný ho nevidí a s veřejným zápisem nesouvisí. Nastavení (jazyk, vzhled, pásmo, obchodní cena) se nesynchronizuje.
+- Nic neodejde před prvním kliknutím (nepřihlášený: dialog › „Přihlásit přes Discord a synchronizovat“, po návratu pokračuje samo,
+  `sync` v `fishdex:login:v1`). První klik oba deníky **sečte, nic neodškrtne**. Pak jde vše samo, i odškrtnutí: odeslání 3 s po změně,
+  novinky z jiných zařízení při otevření, návratu na stránku (nejdřív po 60 s) a po kliknutí.
+- **Nikdy se na nic neptá**: `merge3` porovná obě strany s poslední společnou verzí (`base`); každý stav je ano/ne, takže kdo se od ní liší,
+  ten změnil. Datum úlovku = dřívější, timer = pozdější.
+- `base` platí jen s deníkem, se kterým byla uložená (`local` = `updatedAt` deníku). Když nesedí (smazané úložiště, jiná karta), zahodí se
+  a jen se sčítá. **Bez téhle pojistky by prázdný deník smazal i ten na serveru.**
+- Server (`worker/src/save.ts`, tabulka `saves`): `GET /me/save?known=`, `PUT /me/save { base, doc }`, `DELETE /me/save`. Zápis musí říct, nad kterou
+  verzí vznikl, jinak 409 a prohlížeč nejdřív sloučí. Nejvýš 1 zápis za 3 s. Ukládá jen známá pole. Zablokovaný účet sync má dál.
+- **Při změně schématu progresu** zvednout i `SAVE_VERSION` ve Workeru (hlídá `sync.test.ts`) a přidat nové pole do `cleanSave`, `merge3` i `sameDoc`.
+  Starý web novější deník nepřepíše, řekne „načti stránku znovu“.
+- „Smazat deník ze serveru“ vypne sync i na ostatních zařízeních (neposílají ho zpátky), deníky v prohlížečích zůstanou.
+- Se zapnutým syncem se neukazuje připomínka zálohy. localStorage: `fishdex:sync:v1` (`{ version, owner, at, local, base }`, mimo export).
+
+## Záložka Hráči (dřív Chovatelé)
 
 - Veřejný registr toho, co hráči chovají za domem (`bred`), a **jen se zvláštním zaškrtnutím** v Můj zápis
   (výchozí vypnuto) i ulovených a zářivých ryb. Nic jiného se nezveřejňuje. Vypnutí úlovky na serveru smaže.
@@ -343,13 +363,14 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   ryby (`worker/src/fish.json`; oba generuje `build-data.ts` z `data/`), CORS a návrat z přihlášení jen Pages (localhost v produkci ne), rate limit zápisů a nahlášení.
 - Moderace: nahlášení, po 3 nahlášeních od různých účtů se zápis sám skryje; admin (`ADMIN_IDS` ve Workeru)
   skryje / obnoví / smaže / zabanuje přímo v záložce.
-- Uložené na serveru: Discord id, hash avataru, přezdívka, ID ryb za domem, časy a (opt-in) ID ulovených a zářivých. Popsané v patičce („Co ukládáme“).
+- Uložené na serveru: Discord id, hash avataru, přezdívka, ID ryb za domem, časy, (opt-in) ID ulovených a zářivých a po Synchronizovat
+  soukromý deník s timery. Popsané v patičce („Co ukládáme“).
 - localStorage: `fishdex:session:v1` (token, mimo export), `fishdex:breeders:v1` (zveřejněno, fronta změn).
   `fishdex:progress:v3` se kvůli tomu nemění. Bez dostupného API nefunguje tahle záložka (Trh jen ukáže odhad).
 - Client Secret Discordu jen ve `wrangler secret`, nikdy v repu ani v kódu webu. API URL přes `VITE_API_URL`.
-- Sync: posílá se, jen když server drží to, co tento prohlížeč naposledy poslal (`planSync`); jinak (nové
-  zařízení, změna jinde) ukáže volbu „Převzít z registru“ / „Poslat tento deník“, nikdy nepřepíše sám.
-  Úlovky mají stejné pravidlo zvlášť (`planCatches`): „Doplnit z registru“ jen přidává, nikdy neodškrtne.
+- Zveřejněné seznamy (`planSync`, `planCatches`): se zapnutou synchronizací deníku ho následují (až je deník srovnaný se serverem,
+  `RegisterMode`). Bez ní se posílá, jen když server drží to, co tento prohlížeč naposledy poslal; jinak se neodešle nic a lístek
+  odkáže na Synchronizovat. Když na serveru ještě deník není, první synchronizace přidá i to, co je v registru.
 - Lokálně bez Cloudflare: `worker/test/dev-server.ts --seed` (stejná aplikace nad node:sqlite, falešný Discord),
   web s `VITE_API_URL=http://localhost:8787`. Bez `VITE_API_URL` záložka jen řekne, že registr není zapnutý.
 - Mockup: `prototypes/c-chovatele/`.
@@ -360,7 +381,7 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
   `https://www.fishao.net/online` → `{"online": 560}`, ze kterého bere číslo úvodní stránka hry. `robots.txt` nic nezakazuje a z PC vrací 200
   (2026-12-26). **Z Cloudflare Workeru zatím neověřeno**; když odpoví 403, blokaci neobcházet (jiná IP, falešný User-Agent, headless).
 - Záložka `tab=online` (poslední, osmá) je vidět jen s `me.admin` (`PUBLIC_TABS` × `TABS`); ostatní odkaz pošle na Ryby. Skrytí v UI není
-  ochrana, data hlídá Worker. S osmi záložkami jde ovládání hlavičky vždy nahoru (`data-tabs="8"`).
+  ochrana, data hlídá Worker. Ovládání hlavičky je nahoře vedle názvu (vedle záložek se nevejde).
 - Stránka (`OnlineView`, výpočty `web/src/online/online.ts` + testy): období `odays=7|90|0` (výchozí 30 dní, 0 = vše), tři nejklidnější a nejrušnější
   měření za sebou (až když je změřená každá hodina dne), nejklidnější den v týdnu (až po celém týdnu), sloupce podle hodiny, mapa den × hodina
   („Ukázat čísla“), průběh (do 31 dní po hodinách, pak denní průměr), tabulky pod grafy. Hodiny v pásmu z hlavičky, posun podle data měření
@@ -471,8 +492,8 @@ prototypes/    # schválené mockupy a styleguide (fáze 1–2), DECISIONS.md
 
 ## Progres uživatele (localStorage)
 
-- Progres je per prohlížeč a zařízení, nesynchronizuje se. Každý
-  návštěvník vidí jen svůj.
+- Progres je per prohlížeč a zařízení, dokud hráč neklikne na Synchronizovat (viz Synchronizace deníku).
+  Každý návštěvník vidí jen svůj.
 - Schéma: `fishdex:progress:v3` → `{ version, updatedAt, fish: { [id]: { caught, caughtGlowing, bred?, unlocked?, fossils?, caughtAt? } }, furniture: { [id]: { owned, ownedAt? } } }`.
   v1 (bez `furniture`) a v2 (bez `fossils`) se migrují, starý klíč zůstává jako záloha.
   `bred` jen u ryb z Backyard, `unlocked` jen u ryb z Clubu, Lucky Raft a Jahniho ryb, `fossils` (kousky A–E, seřazené,

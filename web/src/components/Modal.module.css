@@ -5,6 +5,9 @@
   background: var(--color-slip); box-shadow: var(--shadow-dialog); overscroll-behavior: contain;
 }
 .dialog[data-size="narrow"] { width: min(720px, calc(100vw - 48px)); }
+.dialog[data-size="small"] { width: min(460px, calc(100vw - 32px)); }
+.dialog[data-size="small"] .body { padding: var(--space-5) var(--space-6) var(--space-6); background: none; }
+.dialog[data-size="small"] .title { font-size: var(--fs-h3); }
 /* [open] outweighs a parent's `> * { margin: 0 }`: the dialog stays centred wherever it is rendered */
 .dialog[open] { margin: auto; display: flex; animation: rise var(--dur-panel) var(--ease-out); }
 @keyframes rise { from { translate: 0 16px; scale: 0.98; opacity: 0; } }
@@ -31,6 +34,8 @@
 @media (max-width: 760px) {
   .dialog, .dialog[data-size="narrow"] { width: 100%; height: 100dvh; max-height: none; border-radius: 0; }
   .dialog[open] { margin: 0; }
+  .dialog[data-size="small"][open] { height: fit-content; margin: auto; border-radius: var(--radius-control); }
+  .dialog[data-size="small"] .body { padding: var(--space-4) var(--space-4) var(--space-5); }
   .head { padding: var(--space-4) var(--space-4) var(--space-3); }
   .title { font-size: 24px; }
   .body { padding: var(--space-5) var(--space-4) var(--space-6); }

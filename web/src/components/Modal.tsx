@@ -12,8 +12,8 @@ type Props = {
   /** One line under the title (a count, a source). */
   sub?: ReactNode;
   children: ReactNode;
-  /** narrow = a table (720 px), wide = a card grid (1180 px). */
-  size?: 'narrow' | 'wide';
+  /** small = a few lines and a button (460 px), narrow = a table (720 px), wide = a card grid (1180 px). */
+  size?: 'small' | 'narrow' | 'wide';
 };
 
 /**

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FossilPiece } from '../data/types';
-import { addCatches, addGameCatches, addGameSync, fishState, type GameCatch, type GameSyncIds, itemState, merge, replace, restore, restoreItem, setBred, toggle, toggleFossil, toggleOwned } from './progress';
+import { addGameCatches, addGameSync, fishState, type GameCatch, type GameSyncIds, itemState, merge, replace, restore, restoreItem, toggle, toggleFossil, toggleOwned } from './progress';
 import type { FishProgress, FurnitureProgress, Progress, ProgressField } from './schema';
 import { createProgressStore, type LoadResult, type ProgressStore } from './storage';
 
@@ -19,10 +19,10 @@ export type ProgressApi = {
   restoreItem: (id: string, prev: FurnitureProgress) => void;
   importMerge: (incoming: Progress) => void;
   importReplace: (incoming: Progress) => void;
-  /** `bred` becomes exactly `ids` among the backyard fish `scope` (Chovatelé: take the register version). */
-  setBred: (ids: readonly string[], scope: readonly string[]) => void;
-  /** Adds published catches (another device); never unchecks anything. */
-  addCatches: (caught: readonly string[], glowing: readonly string[]) => void;
+  /** The newest journal, also before React renders it (Synchronizovat). */
+  read: () => Progress;
+  /** Changes of other devices; `fn` has to return the same object when there are none. */
+  apply: (fn: (p: Progress) => Progress) => void;
   /** Most do hry: checks the reported catches; returns what changed with the state before (for undo). */
   addGameCatches: (catches: readonly GameCatch[]) => Array<{ id: string; glowing: boolean; prev: FishProgress }>;
   /** The game's album and pond: checks only; returns the fish that changed with their state before (for undo). */
@@ -84,8 +84,14 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     return Object.keys(after.fish).filter(id => after.fish[id] !== before.fish[id]).map(id => ({ id, prev: fishState(before, id) }));
   }, []);
 
+  const read = useCallback(() => latest.current, []);
+  const apply = useCallback((fn: (p: Progress) => Progress) => {
+    latest.current = fn(latest.current);
+    setProgress(fn);
+  }, []);
+
   return useMemo(() => ({
-    progress,
+    progress, read, apply,
     persistent: backend.available,
     status: { recovered: initial.recovered, blocked: initial.blocked, migratedFrom: initial.migratedFrom },
     state: (id: string) => fishState(progress, id),
@@ -96,9 +102,7 @@ export function useProgress(store?: ProgressStore): ProgressApi {
     restoreItem: (id: string, prev: FurnitureProgress) => setProgress(p => restoreItem(p, id, prev)),
     importMerge: (incoming: Progress) => setProgress(p => merge(p, incoming)),
     importReplace: (incoming: Progress) => setProgress(() => replace(incoming)),
-    setBred: (ids: readonly string[], scope: readonly string[]) => setProgress(p => setBred(p, ids, scope)),
-    addCatches: (caught: readonly string[], glowing: readonly string[]) => setProgress(p => addCatches(p, caught, glowing)),
     addGameCatches: addFromGame,
     addGameSync: syncFromGame,
-  }), [progress, toggleFish, toggleFossilPiece, toggleItem, addFromGame, syncFromGame, initial, backend]);
+  }), [progress, read, apply, toggleFish, toggleFossilPiece, toggleItem, addFromGame, syncFromGame, initial, backend]);
 }

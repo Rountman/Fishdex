@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useAgo } from '../hooks/useAgo';
 import type { Entry, ModAction } from '../breeders/api';
 import { sortEntries } from '../breeders/local';
 import type { BreedersApi } from '../breeders/useBreeders';
@@ -11,6 +12,8 @@ import styles from './BreedersView.module.css';
 
 type Props = {
   b: BreedersApi;
+  /** "Synchronizovat" in my slip, null when this build has no server. */
+  syncPanel: ReactNode;
   /** Backyard fish (names, and the "z 83" total). */
   backyard: Fish[];
   /** The journal grid (same cards as an area) for these fish, shown in a modal for an opened player. */
@@ -23,19 +26,6 @@ type Props = {
   mobile: boolean;
 };
 
-const HOUR = 3600e3;
-
-function useAgo() {
-  const { lang, t } = useI18n();
-  return (at: number, now = Date.now()) => {
-    const h = Math.floor((now - at) / HOUR);
-    if (h < 1) return t.br.agoNow;
-    if (h < 24) return t.br.agoHours(h);
-    const d = Math.floor(h / 24);
-    return d < 31 ? t.br.agoDays(d) : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'numeric', year: 'numeric' }).format(at);
-  };
-}
-
 export function Avatar({ src, nick, big }: { src: string | null; nick: string; big?: boolean }) {
   const [broken, setBroken] = useState(false);
   const cls = `${styles.avatar} ${big ? styles.avatarBig : ''}`;
@@ -43,7 +33,7 @@ export function Avatar({ src, nick, big }: { src: string | null; nick: string; b
   return <img className={cls} src={src} alt="" width={48} height={48} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
-export function BreedersView({ b, onToast, ...list }: Props) {
+export function BreedersView({ b, syncPanel, onToast, ...list }: Props) {
   const { t } = useI18n();
   const { ensureList } = b;
   useEffect(() => { ensureList(); }, [ensureList]);
@@ -60,14 +50,14 @@ export function BreedersView({ b, onToast, ...list }: Props) {
     <div className={styles.layout}>
       <Register b={b} onToast={onToast} {...list} />
       <aside className={styles.me} aria-labelledby="br-me-title">
-        <MySlip b={b} onToast={onToast} />
+        <MySlip b={b} syncPanel={syncPanel} onToast={onToast} />
       </aside>
     </div>
   );
 }
 
 // ---- the register: just the players, most fish first ------------------------------
-function Register({ b, backyard, renderFish, onToast, onCompare, total, mobile }: Props) {
+function Register({ b, backyard, renderFish, onToast, onCompare, total, mobile }: Omit<Props, 'syncPanel'>) {
   const { t } = useI18n();
   const byId = useMemo(() => new Map(backyard.map(f => [f.id, f])), [backyard]);
   const shown = useMemo(() => sortEntries(b.entries ?? []), [b.entries]);
@@ -184,7 +174,7 @@ function EntryRow({ e, b, byId, total, limit, renderFish, onToast, onCompare }: 
 }
 
 // ---- my entry ------------------------------------------------------------------
-function MySlip({ b, onToast }: { b: BreedersApi; onToast: (text: string) => void }) {
+function MySlip({ b, syncPanel, onToast }: Pick<Props, 'b' | 'syncPanel' | 'onToast'>) {
   const { t } = useI18n();
   const ago = useAgo();
   const entry = b.me?.entry ?? null;
@@ -207,7 +197,7 @@ function MySlip({ b, onToast }: { b: BreedersApi; onToast: (text: string) => voi
         {title}
         <p className={styles.lead}>{t.br.meLead}</p>
         {b.authError && <p className={styles.warn} role="alert">{b.authError === 'denied' ? t.br.authDenied : t.br.authFailed}</p>}
-        <button type="button" className="btn" onClick={b.login}>{t.br.login}</button>
+        <button type="button" className="btn" onClick={() => b.login()}>{t.br.login}</button>
         <p className={styles.fine}>{t.br.loginFine}</p>
       </div>
     );
@@ -234,7 +224,14 @@ function MySlip({ b, onToast }: { b: BreedersApi; onToast: (text: string) => voi
     );
   }
 
-  if (b.me.banned) return <div className={styles.slip}>{title}{who}<p className={styles.warn}>{t.br.banned}</p></div>;
+  const journal = syncPanel && (
+    <section className={styles.journal} aria-labelledby="br-sync-title">
+      <h3 id="br-sync-title" className={styles.partTitle}>{t.sync.title}</h3>
+      {syncPanel}
+    </section>
+  );
+
+  if (b.me.banned) return <div className={styles.slip}>{title}{who}{journal}<p className={styles.warn}>{t.br.banned}</p></div>;
 
   const nickField = (
     <label className={styles.nickField} htmlFor={nickId}>
@@ -252,7 +249,8 @@ function MySlip({ b, onToast }: { b: BreedersApi; onToast: (text: string) => voi
     const n = b.local.length;
     return (
       <div className={styles.slip}>
-        {title}{who}
+        {title}{who}{journal}
+        <h3 className={styles.partTitle}>{t.br.publicTitle}</h3>
         <form onSubmit={async ev => { ev.preventDefault(); if (await b.publish(nick, share)) { setDraft(null); onToast(t.br.published); } }}>
           {nickField}
           <p className={styles.preview}>{t.br.preview(n)}</p>
@@ -269,32 +267,17 @@ function MySlip({ b, onToast }: { b: BreedersApi; onToast: (text: string) => voi
   }
 
   const shared = !!entry.catches;
-  const status = b.plan.kind === 'conflict' || b.catchesPlan.kind === 'conflict' ? null
+  const status = b.plan.kind === 'conflict' || b.catchesPlan.kind === 'conflict' ? <p className={styles.warn}>{t.br.differs}</p>
     : b.sync === 'error' ? <p className={`${styles.status} ${styles.bad}`}><i aria-hidden="true" />{t.br.statusError}</p>
       : b.sync === 'waiting' || b.sync === 'sending' ? <p className={`${styles.status} ${styles.wait}`}><i aria-hidden="true" />{t.br.statusWaiting}</p>
         : <p className={`${styles.status} ${styles.ok}`}><i aria-hidden="true" />{t.br.statusOk(entry.fish.length)} · {ago(entry.updatedAt)}</p>;
 
   return (
     <div className={styles.slip}>
-      {title}{who}
+      {title}{who}{journal}
+      <h3 className={styles.partTitle}>{t.br.publicTitle}</h3>
       {entry.hidden === 'admin' && <p className={styles.warn}>{t.br.hiddenAdmin}</p>}
       {entry.hidden === 'reports' && <p className={styles.warn}>{t.br.hiddenReports}</p>}
-      {b.plan.kind === 'conflict' && (
-        <div className={styles.conflict} role="group" aria-label={t.br.conflictTitle}>
-          <p><strong>{t.br.conflictTitle}</strong><br />{t.br.conflict(b.plan.server.length, b.plan.local.length)}</p>
-          <button type="button" className="btn" disabled={b.busy} onClick={() => void b.resolveConflict('register')}>{t.br.useRegister}</button>
-          <button type="button" className="btn btn--quiet" disabled={b.busy} onClick={() => void b.resolveConflict('local')}>{t.br.useLocal}</button>
-        </div>
-      )}
-      {b.catchesPlan.kind === 'conflict' && (
-        <div className={styles.conflict} role="group" aria-label={t.cmp.conflictTitle}>
-          <p><strong>{t.cmp.conflictTitle}</strong><br />{t.cmp.conflict(
-            b.catchesPlan.server.caught.length, b.catchesPlan.server.glowing.length,
-            b.catchesPlan.local.caught.length, b.catchesPlan.local.glowing.length)}</p>
-          <button type="button" className="btn" disabled={b.busy} onClick={() => void b.resolveCatches('add')}>{t.cmp.useAdd}</button>
-          <button type="button" className="btn btn--quiet" disabled={b.busy} onClick={() => void b.resolveCatches('local')}>{t.cmp.useLocal}</button>
-        </div>
-      )}
       <div aria-live="polite">{status}</div>
       <label className={styles.share}>
         <input type="checkbox" checked={shared} disabled={b.busy}

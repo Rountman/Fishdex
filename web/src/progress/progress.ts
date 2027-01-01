@@ -48,33 +48,6 @@ export const fossilsComplete = (s: FishProgress | undefined) => s?.fossils?.leng
 export const restore = (p: Progress, id: string, prev: FishProgress, now = new Date()): Progress =>
   withFish(p, id, { ...prev }, now);
 
-/**
- * Chovatelé "use the register": `bred` becomes exactly `ids` among `scope` (the backyard fish).
- * Caught / glowing stay as they are.
- */
-export function setBred(p: Progress, ids: Iterable<string>, scope: Iterable<string>, now = new Date()): Progress {
-  const want = new Set(ids);
-  const fish = { ...p.fish };
-  for (const id of scope) {
-    const cur = fish[id] ?? NONE;
-    if (!!cur.bred === want.has(id)) continue;
-    const next: FishProgress = { ...cur };
-    if (want.has(id)) next.bred = true;
-    else delete next.bred;
-    if (hasAny(next)) fish[id] = next;
-    else delete fish[id];
-  }
-  return { ...p, updatedAt: now.toISOString(), fish };
-}
-
-/** Chovatelé "take from the register": checks the listed catches, never unchecks anything. */
-export function addCatches(p: Progress, caught: Iterable<string>, glowing: Iterable<string>, now = new Date()): Progress {
-  const fish = { ...p.fish };
-  for (const id of caught) if (!fish[id]?.caught) fish[id] = { ...(fish[id] ?? NONE), caught: true, caughtAt: now.toISOString() };
-  for (const id of glowing) if (!fish[id]?.caughtGlowing) fish[id] = { ...(fish[id] ?? NONE), caughtGlowing: true };
-  return { ...p, updatedAt: now.toISOString(), fish };
-}
-
 /** A catch reported by the game bridge: `glowing` checks the glowing state, otherwise "caught". */
 export type GameCatch = { id: string; glowing: boolean; at: number };
 

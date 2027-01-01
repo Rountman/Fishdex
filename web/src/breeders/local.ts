@@ -9,7 +9,7 @@ export const SESSION_KEY = 'fishdex:session:v1';
 /** { version, owner, sent?, catches? }: the lists last confirmed by the server for `owner` (Discord id). */
 export const BREEDERS_KEY = 'fishdex:breeders:v1';
 
-/** { version, nonce, at }: the login this browser started; the redirect back must carry the same nonce. */
+/** { version, nonce, at, sync? }: the login this browser started; the redirect back must carry the same nonce. */
 export const LOGIN_KEY = 'fishdex:login:v1';
 /** Query parameter with the nonce in the login's return URL. */
 export const LOGIN_PARAM = 'login';
@@ -78,37 +78,43 @@ export const sameList = (a: readonly string[], b: readonly string[]) => a.length
 
 export const sameCatches = (a: Catches, b: Catches) => sameList(a.caught, b.caught) && sameList(a.glowing, b.glowing);
 
-export type SyncPlan =
-  | { kind: 'off' }                                         // not logged in, nothing published, or banned
-  | { kind: 'synced' }                                      // the register matches this journal
-  | { kind: 'send'; fish: string[] }                        // this journal changed since the last sync: send it
-  | { kind: 'conflict'; server: string[]; local: string[] }; // both changed (another device): ask, never overwrite
-
 /**
- * Auto-sync decision. Local changes are sent only when the register still holds what this browser
- * last sent; otherwise (first login on a new device, edits elsewhere) the user picks a side.
+ * Where the published lists come from. follow = this journal is synced, so it is the truth; hold = it is being synced
+ * right now, wait; own = "Synchronizovat" is not on here, only what this browser published itself may be replaced.
  */
-export function planSync(me: Me | null, memory: SyncMemory | null, local: readonly string[]): SyncPlan {
+export type RegisterMode = 'own' | 'follow' | 'hold';
+
+export type SyncPlan =
+  | { kind: 'off' }                  // not logged in, nothing published, or banned
+  | { kind: 'synced' }               // the register matches this journal
+  | { kind: 'wait' }                 // the journal is being synced first
+  | { kind: 'send'; fish: string[] }
+  | { kind: 'conflict' };            // another device published something else: "Synchronizovat" settles it, never overwrite
+
+/** Local changes go out only from a synced journal, or when the register still holds what this browser last sent. */
+export function planSync(me: Me | null, memory: SyncMemory | null, local: readonly string[], mode: RegisterMode = 'own'): SyncPlan {
   if (!me?.entry || me.banned) return { kind: 'off' };
   const server = me.entry.fish;
   if (sameList(server, local)) return { kind: 'synced' };
-  if (memory?.owner === me.id && memory.sent && sameList(memory.sent, server)) return { kind: 'send', fish: [...local] };
-  return { kind: 'conflict', server, local: [...local] };
+  if (mode === 'hold') return { kind: 'wait' };
+  if (mode === 'follow' || (memory?.owner === me.id && memory.sent && sameList(memory.sent, server))) return { kind: 'send', fish: [...local] };
+  return { kind: 'conflict' };
 }
 
 export type CatchesPlan =
-  | { kind: 'off' }                                      // catches not published
-  | { kind: 'synced' }
+  | { kind: 'off' }                  // catches not published
+  | { kind: 'synced' } | { kind: 'wait' }
   | { kind: 'send'; catches: Catches }
-  | { kind: 'conflict'; server: Catches; local: Catches };
+  | { kind: 'conflict' };
 
-/** The same rule for published catches: never overwrite what this browser did not send itself. */
-export function planCatches(me: Me | null, memory: SyncMemory | null, local: Catches): CatchesPlan {
+/** The same rule for published catches. */
+export function planCatches(me: Me | null, memory: SyncMemory | null, local: Catches, mode: RegisterMode = 'own'): CatchesPlan {
   const server = me?.entry?.catches;
   if (!me || !server || me.banned) return { kind: 'off' };
   if (sameCatches(server, local)) return { kind: 'synced' };
-  if (memory?.owner === me.id && memory.catches && sameCatches(memory.catches, server)) return { kind: 'send', catches: local };
-  return { kind: 'conflict', server, local };
+  if (mode === 'hold') return { kind: 'wait' };
+  if (mode === 'follow' || (memory?.owner === me.id && memory.catches && sameCatches(memory.catches, server))) return { kind: 'send', catches: local };
+  return { kind: 'conflict' };
 }
 
 /** `#session=…` / `#auth_error=…` left by the login redirect. */
@@ -121,12 +127,13 @@ export function readAuthFragment(hash: string): { session: string } | { error: '
   return null;
 }
 
-export type PendingLogin = { nonce: string; at: number };
+/** `sync`: the login was part of "Přihlásit a synchronizovat", so the sync goes on after it. */
+export type PendingLogin = { nonce: string; at: number; sync?: boolean };
 
 /** Remembers a login about to start and returns its nonce. localStorage: the way back may open in another tab. */
-export function startLogin(now = Date.now()): string {
+export function startLogin(sync = false, now = Date.now()): string {
   const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-  try { browserStorage()?.setItem(LOGIN_KEY, JSON.stringify({ version: 1, nonce, at: now })); } catch { /* the login will fail with a message */ }
+  try { browserStorage()?.setItem(LOGIN_KEY, JSON.stringify({ version: 1, nonce, at: now, sync })); } catch { /* the login will fail with a message */ }
   return nonce;
 }
 
@@ -134,9 +141,9 @@ export function startLogin(now = Date.now()): string {
 export function takeLogin(): PendingLogin | null {
   try {
     const s = browserStorage();
-    const v = JSON.parse(s?.getItem(LOGIN_KEY) ?? 'null') as { version?: number; nonce?: unknown; at?: unknown } | null;
+    const v = JSON.parse(s?.getItem(LOGIN_KEY) ?? 'null') as { version?: number; nonce?: unknown; at?: unknown; sync?: unknown } | null;
     s?.removeItem(LOGIN_KEY);
-    return v?.version === 1 && typeof v.nonce === 'string' && typeof v.at === 'number' ? { nonce: v.nonce, at: v.at } : null;
+    return v?.version === 1 && typeof v.nonce === 'string' && typeof v.at === 'number' ? { nonce: v.nonce, at: v.at, sync: v.sync === true } : null;
   } catch {
     return null;
   }

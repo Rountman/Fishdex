@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addCatches, setBred } from '../progress/progress';
-import { emptyProgress, SCHEMA_VERSION, type Progress } from '../progress/schema';
+import { SCHEMA_VERSION, type Progress } from '../progress/schema';
 import type { Catches, Entry, Me } from './api';
 import { authAnswer, bredIds, breederCounts, catchesIn, LOGIN_TTL, planCatches, planSync, readAuthFragment, sortEntries } from './local';
 
@@ -41,11 +40,18 @@ describe('planSync', () => {
     expect(planSync(me(['ayu']), { owner: '42', sent: ['ayu'] }, [])).toEqual({ kind: 'send', fish: [] });
   });
 
-  it('asks instead of overwriting when the register changed elsewhere or this browser never synced', () => {
-    const conflict = { kind: 'conflict', server: ['ayu'], local: [] };
+  it('without the sync never overwrites what this browser did not send itself', () => {
+    const conflict = { kind: 'conflict' };
     expect(planSync(me(['ayu']), null, [])).toEqual(conflict);                              // new device, empty journal
     expect(planSync(me(['ayu']), { owner: '42', sent: ['discus'] }, [])).toEqual(conflict); // edited on another device
     expect(planSync(me(['ayu']), { owner: '7', sent: ['ayu'] }, [])).toEqual(conflict);     // another Discord account
+  });
+
+  it('follows a synced journal, and waits while it is being synced', () => {
+    expect(planSync(me(['ayu']), null, ['discus'], 'follow')).toEqual({ kind: 'send', fish: ['discus'] });
+    expect(planSync(me(['ayu']), null, ['ayu'], 'hold')).toEqual({ kind: 'synced' });
+    expect(planSync(me(['ayu']), { owner: '42', sent: ['ayu'] }, ['discus'], 'hold')).toEqual({ kind: 'wait' });
+    expect(planSync(me(null), null, ['discus'], 'follow')).toEqual({ kind: 'off' }); // the sync alone publishes nothing
   });
 });
 
@@ -75,40 +81,20 @@ describe('published catches', () => {
   it('are sent only over what this browser sent before, otherwise ask', () => {
     expect(planCatches(pub(c(['ayu'])), null, c(['ayu']))).toEqual({ kind: 'synced' });
     expect(planCatches(pub(c(['ayu'])), { owner: '42', catches: c(['ayu']) }, c(['ayu'], ['ayu']))).toEqual({ kind: 'send', catches: c(['ayu'], ['ayu']) });
-    const conflict = { kind: 'conflict', server: c(['ayu']), local: c([]) };
+    const conflict = { kind: 'conflict' };
     expect(planCatches(pub(c(['ayu'])), null, c([]))).toEqual(conflict);
     expect(planCatches(pub(c(['ayu'])), { owner: '42', sent: ['ayu'] }, c([]))).toEqual(conflict); // only the backyard was synced here
     expect(planCatches(pub(c(['ayu'])), { owner: '7', catches: c(['ayu']) }, c([]))).toEqual(conflict);
   });
 
+  it('follow a synced journal, but only once published', () => {
+    expect(planCatches(pub(c(['ayu'])), null, c([]), 'follow')).toEqual({ kind: 'send', catches: c([]) });
+    expect(planCatches(pub(c(['ayu'])), null, c([]), 'hold')).toEqual({ kind: 'wait' });
+    expect(planCatches(pub(null), null, c(['ayu']), 'follow')).toEqual({ kind: 'off' });
+  });
+
   it('a synced catches list does not settle a backyard conflict', () => {
     expect(planSync(pub(c([])), { owner: '42', catches: c([]) }, []).kind).toBe('conflict');
-  });
-
-  it('are added to the journal without unchecking anything', () => {
-    const p = doc({ ayu: { caught: true, caughtGlowing: false, caughtAt: '2026-01-01T00:00:00Z' }, discus: { caught: false, caughtGlowing: true, bred: true } });
-    expect(addCatches(p, ['ayu', 'discus'], ['fire-eel'], T0).fish).toEqual({
-      ayu: { caught: true, caughtGlowing: false, caughtAt: '2026-01-01T00:00:00Z' },
-      discus: { caught: true, caughtGlowing: true, bred: true, caughtAt: T0.toISOString() },
-      'fire-eel': { caught: false, caughtGlowing: true },
-    });
-  });
-});
-
-describe('setBred (take the register version)', () => {
-  it('sets bred exactly among the backyard fish and keeps the rest', () => {
-    const p = doc({
-      ayu: { caught: true, caughtGlowing: false, bred: true },
-      discus: { caught: false, caughtGlowing: false, bred: true },
-      'great-white-shark': { caught: true, caughtGlowing: false },
-    });
-    const next = setBred(p, ['fire-eel', 'ayu'], [...BACKYARD], T0);
-    expect(next.fish).toEqual({
-      ayu: { caught: true, caughtGlowing: false, bred: true },
-      'fire-eel': { caught: false, caughtGlowing: false, bred: true },
-      'great-white-shark': { caught: true, caughtGlowing: false },
-    });
-    expect(setBred(emptyProgress(T0), [], [...BACKYARD], T0).fish).toEqual({});
   });
 });
 

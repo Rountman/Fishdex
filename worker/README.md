@@ -1,6 +1,7 @@
-# fishdex-api — backend záložky Hráči
+# fishdex-api — synchronizace deníku a záložka Hráči
 
-Cloudflare Worker + D1. Jediná část Fishdexu se serverem: veřejný registr chovu za domem a (opt-in)
+Cloudflare Worker + D1. Jediná část Fishdexu se serverem: soukromý deník hráče pro tlačítko Synchronizovat
+(`/me/save`, `src/save.ts`), veřejný registr chovu za domem a (opt-in)
 úlovků pro porovnání deníků, přihlášení přes Discord (`identify`). Pravidla viz `CLAUDE.md` › Záložka Hráči.
 
 ## Lokálně (bez Cloudflare a Discordu)
@@ -26,6 +27,11 @@ Web proti němu: v `web/` spusť `VITE_API_URL=http://localhost:8787 npm run dev
 
 Další nasazení dělá GitHub Actions (`deploy.yml`, job `worker`) se secrety
 `CLOUDFLARE_API_TOKEN` a `CLOUDFLARE_ACCOUNT_ID`.
+
+## Soukromý deník
+
+Jeden řádek na účet v tabulce `saves`, vrací se jen svému majiteli. Kolik jich je a jak jsou velké:
+`npx wrangler d1 execute fishdex --remote --command "SELECT COUNT(*) AS n, MAX(LENGTH(doc)) AS max FROM saves"`
 
 ## Hráči online
 

@@ -1,0 +1,16 @@
+.panel { display: grid; gap: var(--space-3); justify-items: start; }
+.panel p { margin: 0; }
+.lead { font: italic var(--fw-regular) var(--fs-note)/1.3 var(--font-display); }
+.fine { margin: 0; color: var(--color-ink-soft); font-size: var(--fs-sm); line-height: 1.4; }
+.found { font-size: var(--fs-ui); line-height: 1.45; }
+.found strong { font-weight: var(--fw-strong); }
+.warn { margin: 0; padding: 10px 12px; border-left: 3px solid var(--color-warn); background: var(--color-paper); font-size: var(--fs-ui); }
+.panel :global(.btn):disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* the words say the state, the dot only repeats it */
+.status { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-ui); }
+.status i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--color-warn); }
+.status[data-status="ok"] i { background: var(--color-rise); }
+.status[data-status="error"] { color: var(--color-danger); }
+.status[data-status="error"] i { background: var(--color-danger); }
+.remove { color: var(--color-danger); font-size: var(--fs-sm); }

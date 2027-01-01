@@ -1,6 +1,8 @@
-// Client for our API (worker/): the Hráči register and the Fish Market prices. The only network calls the app makes.
+// Client for our API (worker/): the private save of the journal, the Hráči register and the Fish Market prices.
+// The only network calls the app makes, except for the game bridge on this computer.
 import type { MarketData } from '../market/market';
 import type { OnlineLog } from '../online/online';
+import type { Saved } from '../sync/engine';
 
 /** Empty = the register is not configured for this build; the tab says so instead of failing. */
 export const API_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/+$/, '');
@@ -67,6 +69,13 @@ export const api = {
   put: (token: string, body: { nick?: string; fish?: string[]; catches?: Catches | null }) => call<{ entry: MyEntry }>('PUT', '/me', token, body).then(r => r.entry),
   catches: (no: number, token?: string | null) => call<Catches>('GET', `/breeders/${no}/catches`, token),
   remove: (token: string) => call<unknown>('DELETE', '/me', token),
+  /** My private journal; `known` = the version this browser has, which comes back without the document. */
+  getSave: (token: string, known: number | null) =>
+    call<{ save: Saved | null }>('GET', `/me/save${known === null ? '' : `?known=${known}`}`, token).then(r => r.save),
+  /** Replaces version `base` (null = the first save); 409 save_changed when another device was faster. */
+  putSave: (token: string, base: number | null, doc: unknown) =>
+    call<{ updatedAt: number }>('PUT', '/me/save', token, { base, doc }).then(r => r.updatedAt),
+  removeSave: (token: string) => call<unknown>('DELETE', '/me/save', token),
   logout: (token: string) => call<unknown>('POST', '/auth/logout', token),
   report: (token: string, no: number) => call<unknown>('POST', `/breeders/${no}/report`, token),
   moderate: (token: string, no: number, action: ModAction) =>

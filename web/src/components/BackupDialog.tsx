@@ -12,6 +12,8 @@ import styles from './BackupDialog.module.css';
 type Props = {
   open: boolean;
   progress: Progress;
+  /** "Synchronizovat" is on: the journal is not only in this browser. */
+  synced: boolean;
   onClose: () => void;
   onExported: () => void;
   onImport: (how: 'merge' | 'replace', incoming: ImportPreview) => void;
@@ -19,7 +21,7 @@ type Props = {
 
 type Step = { kind: 'start' } | { kind: 'preview'; name: string; preview: ImportPreview } | { kind: 'error'; name: string; reason: Exclude<ImportResult, { ok: true }>['reason'] };
 
-export function BackupDialog({ open, progress, onClose, onExported, onImport }: Props) {
+export function BackupDialog({ open, progress, synced, onClose, onExported, onImport }: Props) {
   const [step, setStep] = useState<Step>({ kind: 'start' });
   const close = () => { setStep({ kind: 'start' }); onClose(); };
   const ref = useModal(open, close);
@@ -62,7 +64,7 @@ export function BackupDialog({ open, progress, onClose, onExported, onImport }: 
       <div className={styles.body}>
         <button type="button" className={`icon-btn icon-btn--close ${styles.close}`} aria-label={t.close} onClick={close}>×</button>
         <h2 id={titleId}>{t.bTitle}</h2>
-        <p className={styles.lead}>{t.bLead}</p>
+        <p className={styles.lead}>{synced ? t.bLeadSynced : t.bLead}</p>
 
         {step.kind !== 'preview' && (
           <section className={styles.part}>

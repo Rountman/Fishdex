@@ -9,6 +9,7 @@ import { SettingsIcon } from './icons';
 import styles from './Masthead.module.css';
 
 import type { Tab } from '../state/tabs';
+import type { SyncStatus } from '../sync/useSync';
 
 export type { Tab };
 export type FurnitureTally = { owned: number; total: number; setsDone: number; sets: number };
@@ -38,9 +39,12 @@ type Props = {
   /** Most do hry: link state; the button switches it on and off. */
   game: BridgeStatus;
   onGame: () => void;
+  /** "Synchronizovat", null when this build has no server. */
+  sync: SyncStatus | null;
+  onSync: () => void;
 };
 
-export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, tabs, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame }: Props) {
+export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup, tab, tabs, onTab, furniture: fu, zone, onZone, zoneAt, onOverview, overview, mobile, game, onGame, sync, onSync }: Props) {
   const { lang, t } = useI18n();
   const cities = useMemo(() => citiesByOffset(lang, zoneAt), [lang, zoneAt]);
   const value = pickerValue(zone, zoneAt);
@@ -103,10 +107,19 @@ export function Masthead({ total, caught, glow, dark, onLang, onTheme, onBackup,
         {t.game.status[game]}
       </button>
       <button type="button" className="link" onClick={() => { if (menu.current) menu.current.open = false; onBackup(); }}>{t.backup}</button>
+      {sync && (
+        <button
+          type="button" className={`link ${styles.sync}`} data-status={sync} title={sync === 'off' ? t.sync.hint.off : t.sync.hint.on}
+          onClick={() => { if (menu.current) menu.current.open = false; onSync(); }}
+        >
+          {sync !== 'off' && sync !== 'checking' && <span className={styles.gameDot} aria-hidden="true" />}
+          {t.sync.short[sync]}
+        </button>
+      )}
     </div>
   );
   return (
-    <header className={styles.head} data-tabs={tabs.length}>
+    <header className={styles.head}>
       <div className={styles.title}>
         <h1>Fishdex</h1>
         <p className={styles.subtitle}>{t.subtitle}</p>

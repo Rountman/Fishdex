@@ -153,3 +153,8 @@ prvky). Data, klíče a schéma v localStorage, URL parametry ani model ovládá
   tabulka je opravdová `<table>` (záhlaví pro čtečky), počet kusů zůstává i na mobilu, overlay má tlačítko i pro zavření.
 - **Nejlepší návnada** (schváleno 2026-12-25, bez mockupu): ikonka na kartě ryby a tabulka šancí v detailu. Oficiální wiki šance neuvádí,
   uživatel schválil odhad vzorcem fishao-tracker.cz se štítkem. Ikony z funwiki (na fishao.net scraper dostane 403, neobcházíme).
+- **Synchronizace jedním tlačítkem** (schváleno 2027-01-01, náhled v textu, bez mockupu): celý deník a timery soukromě na serveru,
+  tlačítko v hlavičce i v Můj zápis místo dvojic „Převzít / Poslat“. Nastavení zůstává pro každé zařízení zvlášť. Ovládání hlavičky je
+  kvůli tomu i na širokém monitoru nahoře vedle názvu, ne v řádku záložek.
+- **Šance jen z mých ryb** (rozhodnutí uživatele 2027-01-01): nejlepší návnada a tabulka šancí počítají jen ryby bez zámku, odemčené
+  a chované. Dřív všechny ryby místa jako wiki.

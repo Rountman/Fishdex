@@ -19,6 +19,8 @@ import { FurnitureView } from './components/FurnitureView';
 import { GuidesIndex } from './components/GuidesIndex';
 import { GuidesView } from './components/GuidesView';
 import { Masthead } from './components/Masthead';
+import { Modal } from './components/Modal';
+import { SyncPanel } from './components/SyncPanel';
 import { MarketView } from './components/MarketView';
 import { OnlineView } from './components/OnlineView';
 import { BackupHint, BridgeNotice, StorageNotice } from './components/Notices';
@@ -32,6 +34,8 @@ import { guidesTotals, parseGuides, serializeGuides, type GuidesFilters } from '
 import { areaScores, journalOf, split, WHATS, type What } from './breeders/compare';
 import type { Catches } from './breeders/api';
 import { useBreeders } from './breeders/useBreeders';
+import { useSession } from './breeders/useSession';
+import { useSync, type SyncResult } from './sync/useSync';
 import { marketFacets, marketRows, parseMarket, serializeMarket, todayOf, type MarketFilters } from './market/market';
 import { mmdd } from './current/current';
 import { useNow } from './hooks/useNow';
@@ -85,8 +89,7 @@ const PRICE_BOUNDS = { min: Math.min(...PRICES), max: Math.max(...PRICES) };
 const ITEM_BY_ID = new Map(FURNITURE.map(f => [f.id, f]));
 const SET_COUNT = COLLECTIONS.filter(c => c.kind === 'set').length;
 const BACKYARD_FISH = FISH.filter(isBackyard);
-const BACKYARD_LIST = BACKYARD_FISH.map(f => f.id);
-const BACKYARD_IDS: ReadonlySet<string> = new Set(BACKYARD_LIST);
+const BACKYARD_IDS: ReadonlySet<string> = new Set(BACKYARD_FISH.map(f => f.id));
 const parseVs = (v: string | null) => (v && /^\d{1,9}$/.test(v) ? Number(v) : null);
 const parseWhat = (v: string | null): What | null => ((WHATS as readonly string[]).includes(v ?? '') ? v as What : null);
 /** '' = all, an area id or '<area>:<Spot>' from the data. */
@@ -208,11 +211,42 @@ export default function App() {
     showToast(STRINGS[lang].toastOwned(itemName(ITEM_BY_ID.get(id)!, lang), !prev.owned), () => restoreItem(id, prev));
   }, [toggleItem, restoreItem, showToast, lang]);
 
-  // ---- Hráči: public register, the only part with a backend
-  const { setBred, addCatches } = p;
-  const breeders = useBreeders({
-    progress: p.progress, backyard: BACKYARD_IDS, known: FISH_IDS, addCatches, setBred: useCallback((ids: readonly string[]) => setBred(ids, BACKYARD_LIST), [setBred]),
+  // ---- Synchronizovat: the private journal on the server, the same in every browser of one Discord account
+  const timers = useTimers();
+  const session = useSession();
+  const sync = useSync({
+    session, usable: !p.status.blocked, progress: p.progress, readProgress: p.read, applyProgress: p.apply,
+    timers: timers.state, readTimers: timers.read, applyTimers: timers.merge,
   });
+  // a login that was part of the sync and failed says so in the dialog it started from
+  const [syncOpen, setSyncOpen] = useState(session.cameToSync && session.authError !== null);
+  const { read: readJournal } = p;
+  const syncToast = useCallback((result: SyncResult) => {
+    const s = STRINGS[lang].sync;
+    const c = totals(readJournal(), FISH_IDS);
+    showToast(result === 'ok' ? s.done(c.caught, c.caughtGlowing, c.unlocked) : s.failed);
+  }, [readJournal, showToast, lang]);
+  const syncNow = async () => {
+    const result = await sync.sync();
+    if (result === 'ok') setSyncOpen(false);
+    syncToast(result);
+  };
+  const { autoStarted } = sync;
+  const autoTold = useRef(false);
+  useEffect(() => {
+    if (!autoStarted || autoTold.current) return;
+    autoTold.current = true;
+    syncToast(autoStarted);
+  }, [autoStarted, syncToast]);
+  const syncPanel = sync.enabled ? (
+    <SyncPanel
+      sync={sync} session={session} onSync={() => void syncNow()}
+      onRemove={() => { if (window.confirm(t.sync.removeConfirm)) void sync.remove().then(ok => showToast(ok ? t.sync.removed : t.sync.failed)); }}
+    />
+  ) : null;
+
+  // ---- Hráči: the public register
+  const breeders = useBreeders({ session, mode: sync.register, progress: p.progress, backyard: BACKYARD_IDS, known: FISH_IDS });
   // Hráči online: the tab exists only for the admin. Until the login is checked nobody else gets past "loading".
   const onlineAccess = breeders.me ? (breeders.me.admin ? 'ok' : null) : !breeders.token ? null : breeders.meState === 'error' ? 'error' : 'checking';
   if (tab === 'online' && !onlineAccess) setTab('fish');
@@ -281,7 +315,6 @@ export default function App() {
   }) : null), [prefs.game, game.status, game.inventory, game.last, invTradePct, overlaySupported, overlayOpen, showOverlay, closeOverlay]);
   const heldIds = useMemo(() => (inv?.rows ? new Set(inv.held.keys()) : null), [inv]);
 
-  const timers = useTimers();
   const { set: setTimer } = timers;
   const changeTimer = useCallback((id: TimerId, at: number | null, text: (name: string) => string) => {
     const prev = setTimer(id, at);
@@ -377,7 +410,7 @@ export default function App() {
   };
 
   const notice = !p.persistent ? 'off' : p.status.blocked ? 'blocked' : p.status.recovered ? 'recovered' : null;
-  const hint = p.persistent && !p.status.blocked && shouldShowHint(sum.caught, prefs);
+  const hint = p.persistent && !p.status.blocked && !sync.on && shouldShowHint(sum.caught, prefs);
   const openFish = openId ? fishById.get(openId) ?? null : null;
   // today's prices: only fetched when the Trh tab or a fish detail needs them
   const market = useMarket(tab === 'market' || openId !== null);
@@ -422,6 +455,7 @@ export default function App() {
             zone={prefs.zone} onZone={z => setPrefs({ zone: z })} zoneAt={openedAt}
             overview={tab === 'fish' && view === 'progress'} mobile={mobile}
             game={game.status} onGame={toggleGame}
+            sync={sync.enabled ? sync.status : null} onSync={() => { if (sync.on) void syncNow(); else setSyncOpen(true); }}
             onOverview={() => {
               setView(v => (v === 'progress' ? 'grid' : 'progress'));
               setSheetOpen(false);
@@ -458,7 +492,7 @@ export default function App() {
                 onWhat={setVsWhat} onPlace={setVsArea} onBack={() => compareWith(null)} onOpen={setOpenId}
               />
             ) : tab === 'breeders' ? (
-              <BreedersView onCompare={compareWith} total={FISH.length}
+              <BreedersView onCompare={compareWith} total={FISH.length} syncPanel={syncPanel}
                 b={breeders} backyard={backyardSorted} onToast={text => showToast(text)} mobile={mobile}
                 renderFish={ids => (
                   <FishGrid
@@ -560,9 +594,10 @@ export default function App() {
         />
         {overlay.win && inv && <GameOverlay win={overlay.win} inv={inv} />}
         <BackupDialog
-          open={backupOpen} progress={p.progress} onClose={() => setBackupOpen(false)}
+          open={backupOpen} progress={p.progress} synced={sync.on} onClose={() => setBackupOpen(false)}
           onExported={() => setPrefs({ hintAckAt: sum.caught })} onImport={onImport}
         />
+        <Modal open={syncOpen} onClose={() => setSyncOpen(false)} title={t.sync.title} size="small">{syncPanel}</Modal>
         <Toast toast={toast} onDone={clearToast} />
       </MotionConfig>
     </I18nProvider>
